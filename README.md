@@ -7,7 +7,7 @@
 | Layer | `portal` |
 | Role | public portal and mission-facing federation surface |
 | Workspace | `AIFT/www.aifreedomtrust.com` |
-| Deployment | GitHub Pages |
+| Deployment | GitHub Pages (live); Cloudflare Pages planned, not live — see [`docs/custom-domain-setup.md`](docs/custom-domain-setup.md) |
 | Build model | static HTML/CSS; no dependency installation required |
 | Verification | local static preview, asset/link checks, and live Pages response |
 | Operating standards | local-first, inspectable, sovereign by default, AI behind governed provider interfaces |
@@ -78,7 +78,7 @@ Then open:
 http://127.0.0.1:4178/
 ```
 
-The dependency-free local gate is `python -m unittest discover -s tests -v && python scripts/validate_static_site.py`. It checks local files, fragments, unsafe navigation URL schemes, and remote HTML resources across all five public HTML pages (index, pages, atlas, constellations, and the organization map). Responsive image candidates in `img`/`source` `srcset` and image-preload `link` `imagesrcset` are checked individually for remote, unsafe, and missing local URLs; a local `src` fallback alone is not sufficient. This static gate does not inspect CSS `url()`/`@import`, resources dynamically added by JavaScript, external navigation destinations, or the live Pages deployment. Verification should also confirm that `index.html`, `styles.css`, `assets/aift-federation-hero.png`, documentation links, and the live GitHub Pages route resolve as expected. Project status and security boundaries live in `docs/status.md`, `docs/validation.md`, and `docs/security-and-privacy.md`.
+The dependency-free local gate is `python -m unittest discover -s tests -v && python scripts/validate_static_site.py && python scripts/generate_sitemap.py --check && python scripts/check_published_site.py`. The last two keep `sitemap.xml` generated from every public page and check every public page's local links and assets (including stylesheet `url()`/`@import` references), the `_headers` security headers, and that no tracked file looks like a credential or contains a recognizable secret. It checks local files, fragments, unsafe navigation URL schemes, and remote HTML resources across all five public HTML pages (index, pages, atlas, constellations, and the organization map). Responsive image candidates in `img`/`source` `srcset` and image-preload `link` `imagesrcset` are checked individually for remote, unsafe, and missing local URLs; a local `src` fallback alone is not sufficient. This static gate does not inspect CSS `url()`/`@import`, resources dynamically added by JavaScript, external navigation destinations, or the live Pages deployment. Verification should also confirm that `index.html`, `styles.css`, `assets/aift-federation-hero.png`, documentation links, and the live GitHub Pages route resolve as expected. Project status and security boundaries live in `docs/status.md`, `docs/validation.md`, and `docs/security-and-privacy.md`.
 
 ### Atlas and constellation verification boundaries
 
@@ -116,6 +116,8 @@ The Python static-site gate checks HTML references but **does not evaluate inlin
 The portal should never become a second, stale copy of every repository. Its task is orientation. It speaks in the same Federation voice, explains the same covenant, and gives enough context for the reader to understand how the parts fit together. Then it returns the reader to the project that owns the next level of detail.
 
 The live portal is published through GitHub Pages at <https://aifreedomtrustfederation.github.io/www.aifreedomtrust.com/>.
+
+**Cloudflare Pages migration — planned, not live.** GitHub remains the source of truth. A Git-connected Cloudflare Pages project (`aifreedomtrust`, production branch `main`, no build step, repository root published) is planned to become the public host for the canonical apex `https://aifreedomtrust.com/`, with `www.aifreedomtrust.com` redirecting to the apex. Until custom domains and DNS are separately approved and verified, the custom domain is **not** live, and GitHub Pages stays enabled as the fallback. See [`docs/custom-domain-setup.md`](docs/custom-domain-setup.md), [`docs/published-files.md`](docs/published-files.md) and [`docs/rollback.md`](docs/rollback.md).
 
 **Canonical URL metadata boundary.** The homepage `index.html` currently declares `https://aifreedomtrust.com/` in both its canonical-link and Open Graph URL metadata, while this checkout has no `CNAME` file and documents the GitHub Pages project URL above as its publication address. Those metadata values alone do not establish that a custom domain is configured, resolves, or serves this revision. Verify domain ownership, DNS, Pages settings, and the live response separately before claiming custom-domain publication; changing public-domain or publishing settings remains subject to the repository's approval requirements.
 

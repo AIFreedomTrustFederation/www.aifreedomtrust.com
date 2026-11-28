@@ -1,0 +1,11 @@
+# Cloudflare Pages response headers for the public portal.
+# HSTS is set at the Cloudflare zone (includeSubDomains), so it is not repeated here.
+# A Content-Security-Policy is intentionally deferred until remote modules and
+# runtime fetches (AIFT-Forge Tree Explorer, raw.githubusercontent.com manifests)
+# are inventoried. X-Frame-Options must stay SAMEORIGIN: the homepage embeds
+# same-origin interactive pages in iframes.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

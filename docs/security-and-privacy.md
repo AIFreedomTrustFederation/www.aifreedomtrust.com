@@ -7,11 +7,15 @@ This document records security, privacy, and public-claims boundaries for `www.a
 | Area | Status |
 | --- | --- |
 | Formal security audit | Not audited |
-| Runtime model | Static GitHub Pages site |
+| Runtime model | Static site on GitHub Pages (live); Cloudflare Pages planned, not live |
 | Server-side code | None in this repo |
 | Secrets required | None |
-| Custom domain | Not configured in repo |
+| Custom domain | Planned, not live (apex `aifreedomtrust.com` via Cloudflare Pages) |
 | Public data | Repository links, docs, public project descriptions, generated hero image |
+
+## Response headers
+
+`_headers` sets `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN` (the homepage embeds same-origin iframes), `Referrer-Policy` and `Permissions-Policy` on Cloudflare Pages. GitHub Pages ignores `_headers`. HSTS is set at the Cloudflare zone, not in this file. A Content-Security-Policy is deferred until remote modules and runtime fetches are inventoried. What gets published is documented in [`published-files.md`](published-files.md).
 
 ## No secrets in public source
 

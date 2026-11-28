@@ -7,11 +7,11 @@ This is the canonical status record for `www.aifreedomtrust.com`. It separates t
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Repository role | Active public portal | README, AGENTS, static site, and docs exist. |
-| Deployment model | GitHub Pages static site | README lists GitHub Pages deployment from `main` root. |
+| Deployment model | GitHub Pages static site (live); Cloudflare Pages planned, not live | README lists GitHub Pages deployment from `main` root. Cloudflare Pages plan: `docs/custom-domain-setup.md`. |
 | Build step | None required | Site is plain `index.html`, `styles.css`, and assets. |
 | Public project inventory | Active | `docs/public-repo-inventory.md` lists visible public repos. |
 | Public maturity labels | Active | Site separates empirical, production-facing revenue-unverified, and doctrinal/conceptual claims. |
-| Custom domain | Not configured in repo | No `CNAME` file is present. |
+| Custom domain | Planned, not live | Canonical target is the apex `https://aifreedomtrust.com/` via Cloudflare Pages; no custom domain or DNS record is configured yet. No GitHub `CNAME` file is used. |
 | Production claims | Limited | Public claims must defer to canonical repo evidence. |
 | Security audit | Not audited | No formal security audit is claimed. |
 
@@ -23,12 +23,13 @@ Checks appropriate for this static portal:
 
 - `git diff --check`
 - `python -m unittest discover -s tests -v` and `python scripts/validate_static_site.py` for local HTML targets, fragments, unsafe URL schemes, and prohibited remote HTML resources across the five published HTML pages
+- `python scripts/generate_sitemap.py --check` and `python scripts/check_published_site.py` for sitemap freshness, links/assets on every public page, `_headers`, and published-file secret checks
 - local HTTP preview with `python -m http.server`
 - HTTP checks for `/`, `/styles.css`, `/assets/aift-federation-hero.png`, and key docs
 
 ## Public claim boundaries
 
-- Do not claim custom-domain launch until a `CNAME` and DNS evidence exist.
+- Do not claim custom-domain launch until the Cloudflare Pages custom domain is active, DNS resolves to it, and HTTPS responses are verified.
 - Do not claim AetherCore external review until AI-Freedom-Trust records reviewer evidence.
 - Do not claim Capital City Provisions revenue verification until operating metrics are published.
 - Do not claim AIFT-Forge stable release until release artifacts, hashes, and approvals exist.
