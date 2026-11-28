@@ -73,7 +73,7 @@ class PublishedSiteCheckTests(unittest.TestCase):
         (self.root / "notes.md").write_text(f"token {token}", encoding="utf-8")
         failures = checker.check_publication(self.root, ["notes.md"])
         self.assertTrue(any("GitHub token" in f for f in failures))
-        (self.root / "notes.md").write_text("-----BEGIN OPENSSH PRIVATE KEY-----", encoding="utf-8")
+        (self.root / "notes.md").write_text("-----BEGIN OPENSSH " + "PRIVATE KEY-----", encoding="utf-8")
         self.assertTrue(checker.check_publication(self.root, ["notes.md"]))
 
     def test_headers_must_be_present_and_sameorigin(self):
