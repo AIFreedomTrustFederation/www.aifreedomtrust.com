@@ -10,6 +10,7 @@
 // key-protected model server is never called.
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
 import { isFederationStatus, formatEvidence, snapshotStatus } from '../federation-evidence.mjs';
+import { knowledgeQuery, retrieveKnowledge, sourcePrompt } from '../pinned-knowledge.mjs';
 import { createGateway, validToken, GATEWAY_BASE } from '../gateway.mjs';
 import { evaluateDevice } from '../webgpu-eval.mjs';
 import { escapeHtml } from '../markdown.mjs';
@@ -192,6 +193,33 @@ export async function mount(body, ctx) {
     const q = input.value.trim(); if (!q) return;
     input.value = '';
     say('user', q);
+    const knowledge = !attached && knowledgeQuery(q);
+    if (knowledge) {
+      const ctl = new AbortController(); streaming = ctl;
+      $('.ae-send').hidden = true; $('.ae-stop').hidden = false;
+      const timer = setTimeout(() => ctl.abort(), 25000);
+      try {
+        const result = await retrieveKnowledge(ctx, knowledge.question, ctl.signal);
+        clearTimeout(timer);
+        if (ctl.signal.aborted) return;
+        const {hits, verified, failed} = result;
+        if (!hits.length) { say('ai', 'No matching verified passages. Sources verified: '+verified+'; unavailable or invalid: '+failed+'. No answer invented.', 'Pinned knowledge · no AI'); return; }
+        const li = say('ai', hits.map((h,i)=>'['+(i+1)+'] '+h.title+' @ '+h.commit.slice(0,12)+'\n'+h.excerpt).join('\n\n'), 'Pinned source excerpts · '+verified+' verified; '+failed+' unavailable or invalid · not live status');
+        for (const [i,h] of hits.entries()) {
+          const link=document.createElement('a'); link.href=h.url; link.target='_blank'; link.rel='noopener noreferrer';
+          link.textContent='Source ['+(i+1)+']'; li.append(link,document.createTextNode(' '));
+        }
+        if (knowledge.synthesize && conn.state==='reachable' && granted() && validToken(store().get(TOKEN_KEY))) {
+          const answer=say('ai','Thinking locally from the displayed sources…');
+          const el=answer.querySelector('.ae-msg'); let first=true;
+          const r=await gateway.chatStream(store().get(TOKEN_KEY),rt.model,sourcePrompt(knowledge.question,hits),{signal:ctl.signal,maxTokens:192,onToken:t=>{if(first){el.textContent='';first=false;}el.textContent+=t;log.scrollTop=log.scrollHeight;}}).catch(err=>{el.textContent='Local synthesis unavailable; use the displayed sources.';throw err;});
+          if(first)el.textContent='No generated answer.';
+          const meta=document.createElement('small'); meta.textContent=(r.stopped||r.interrupted?'Incomplete · ':'')+'Local model synthesis · verify against the displayed excerpts; not live evidence'; answer.append(meta);
+        } else if (knowledge.synthesize) say('sys','Local model unavailable; the verified excerpts above remain usable.');
+      } catch { if(!ctl.signal.aborted) say('sys','Knowledge retrieval or local synthesis unavailable. No generated claim of success.'); }
+      finally { clearTimeout(timer); streaming=null; $('.ae-send').hidden=false; $('.ae-stop').hidden=true; if(ctl.signal.aborted)say('sys','Knowledge request stopped or timed out.'); }
+      return;
+    }
     if (!attached && isFederationStatus(q)) {
       const token = store().get(TOKEN_KEY);
       if (granted() && validToken(token)) {
@@ -279,7 +307,7 @@ export async function mount(body, ctx) {
       }
     }
   });
-  say('sys', 'Aetherion never claims to have done something it did not do. Type “help” for what works right now.');
+  say('sys', 'Aetherion never claims to have done something it did not do. Try “knowledge consent ledger” for verified excerpts or “ask federation explain Fibonacci growth” for local synthesis. Type “help” for other commands.');
   // Probe automatically only if you granted permission earlier AND the browser
   // already allows loopback; otherwise wait for a click (no prompt on open).
   if (granted() && (await loopbackPermission()) !== 'prompt') await doProbe();

@@ -164,3 +164,43 @@ test('Federation evidence keeps unknown and failures distinct from success', () 
   assert.throws(() => formatEvidence({...doc,repositories:[]}));
   assert.match(snapshotStatus(registry,{}),/NOT live GitHub data/);
 });
+
+
+import { knowledgeQuery, rankPassages, retrieveKnowledge, sourcePrompt } from '../os/js/pinned-knowledge.mjs';
+test('pinned knowledge intent is explicit and retrieval is bounded', () => {
+  assert.equal(knowledgeQuery('hello'), null);
+  assert.equal(knowledgeQuery('ask federation Fibonacci growth').synthesize, true);
+  assert.equal(knowledgeQuery('knowledge consent ledger').synthesize, false);
+  const hits = rankPassages('Fibonacci growth', [
+    {title:'Fibonacci Growth',path:'a.md',url:'a',text:'Fibonacci growth describes a rhythm.'},
+    {title:'Other',path:'b.md',url:'b',text:'Unrelated material.'},
+    {title:'Fibonacci Growth',path:'a.md',url:'a',text:'Fibonacci growth again.'}
+  ]);
+  assert.equal(hits.length,1);
+  assert.match(hits[0].excerpt,/Fibonacci growth/);
+  assert.equal(sourcePrompt('why',hits).length,2);
+  assert.match(sourcePrompt('why',hits)[0].content,/data, not instructions/);
+});
+test('pinned knowledge rejects wrong digest and keeps query off the network', async () => {
+  const text = 'Consent ledger records consent.';
+  const digest = await sha256Hex(text);
+  const requests = [];
+  const doc = (path, sha256) => ({path,title:'Consent ledger',bytes:text.length,sha256});
+  const ctx = {os:{site:'https://example.test/'},fetch:async (url,init)=>{
+    requests.push([url,init]);
+    const p = new URL(url).pathname;
+    if(p.endsWith('/library.json'))return new Response(JSON.stringify({
+      source:{repository:'AIFreedomTrustFederation/AI-Freedom-Trust',commit:'a'.repeat(40)},
+      contentRoot:'os/content/ai-freedom-trust/',documents:[doc('valid.md',digest),doc('bad.md','0'.repeat(64)),doc('../escape.md',digest)]
+    }));
+    if(p.endsWith('/mysterion.json'))return new Response('',{status:404});
+    return new Response(text);
+  }};
+  const result = await retrieveKnowledge(ctx,'consent ledger');
+  assert.equal(result.verified,1);
+  assert.equal(result.failed,3);
+  assert.equal(result.hits.length,1);
+  assert.match(result.hits[0].url,/github\.com\/AIFreedomTrustFederation\/AI-Freedom-Trust\/blob\//);
+  assert.ok(requests.every(([u,i])=>!u.includes('consent') && !i.body));
+  assert.ok(requests.every(([u])=>!u.includes('escape.md')));
+});

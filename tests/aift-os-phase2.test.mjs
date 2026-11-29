@@ -292,7 +292,8 @@ test('aetherion: the client has no legacy inference path — gateway 8796 only, 
   const core = await import('../os/js/aetherion-core.mjs');
   assert.deepEqual(Object.keys(core).sort(), ['deterministicReply', 'loopbackPermission']);
   const m = await read('federation/manifests/org.aift.aetherion.aift.app.json');
-  assert.deepEqual(m.network.origins, ['http://127.0.0.1:8796']);
+  assert.deepEqual(m.network.origins, ['http://127.0.0.1:8796', 'self']);
+  assert.ok(m.permissions.some(p => p.id === 'network.same-origin'));
   assert.ok(!m.storage.keys.some((k) => /companion/.test(k)));
   assert.deepEqual([...LOOPBACK_AI_ORIGINS], ['http://127.0.0.1:8796']);
 });
