@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createWindowManager } from '../os/js/wm.mjs';
 import { searchApps, isLaunchable, resolveSitePath } from '../os/js/registry.mjs';
 import { sanitizeSession, loadSettings, DEFAULT_SETTINGS } from '../os/js/session.mjs';
-import { renderMarkdown, escapeHtml } from '../os/js/markdown.mjs';
+import { renderMarkdown, escapeHtml, slugify } from '../os/js/markdown.mjs';
 import { sha256Hex, fetchVerified } from '../os/js/integrity.mjs';
 import { probe, deterministicReply } from '../os/js/aetherion-core.mjs';
 import { checkApp } from '../os/js/health.mjs';
@@ -95,6 +95,7 @@ test('markdown: escapes HTML and neutralises dangerous links', () => {
   assert.ok(html.includes('<table>'));
   assert.equal(headings[0].level, 1);
   assert.equal(escapeHtml('"<&>\''), '&quot;&lt;&amp;&gt;&#39;');
+  assert.equal(slugify('<scr<script>ipt> Héllo "x"'), 'scr-script-ipt-héllo-x');
 });
 
 test('integrity: pinned library files match their SHA-256 and tampering is refused', async () => {

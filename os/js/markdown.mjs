@@ -8,7 +8,8 @@ export function escapeHtml(s) {
 }
 
 export function slugify(text) {
-  return String(text).toLowerCase().replace(/<[^>]*>/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-');
+  // Keep only letters, digits, spaces and hyphens: no markup can survive.
+  return String(text).toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').trim().replace(/\s+/g, '-');
 }
 
 function safeHref(href, linkBase) {
