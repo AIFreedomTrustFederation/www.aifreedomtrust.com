@@ -7,6 +7,7 @@
 // * Permissions with no implementation in the hosted desktop are denied.
 // * network.loopback-ai additionally needs an explicit, revocable user grant.
 // * Network requests must also target an origin listed in manifest.network.origins.
+// * Loopback requests may target only the Aetherion gateway (LOOPBACK_AI_ORIGINS).
 // Every denial is written to the security log (shown in System Monitor).
 
 export const PRIVILEGED = new Set(['financial', 'admin', 'device.actuators']);
@@ -17,6 +18,12 @@ export const IMPLEMENTED = new Set([
 ]);
 export const GRANTS_KEY = 'aift-os.grants.v1';
 export const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+// The ONLY loopback origin any app may contact: the authenticated AIFT-Runtime
+// Aetherion gateway (aetherion-gateway/1). Enforced here regardless of what a
+// manifest lists, and mirrored by the /os/ CSP connect-src (_headers). Legacy
+// local services (8794 companion, 8080 llama.cpp, 18080 key-protected server)
+// are never contacted by the desktop.
+export const LOOPBACK_AI_ORIGINS = new Set(['http://127.0.0.1:8796']);
 const TOPIC = /^[a-z][a-z0-9-]{0,31}(\.[a-z][a-z0-9-]{0,31}){0,3}$/;
 const MAX_PAYLOAD = 64 * 1024;
 
@@ -134,6 +141,7 @@ export function createBroker({ getApp, siteOrigin, storage = null, now = () => n
       const c = classifyUrl(url, siteOrigin);
       if (!c.perm) deny(appId, 'network', c.reason);
       require(appId, c.perm);
+      if (c.perm === 'network.loopback-ai' && !LOOPBACK_AI_ORIGINS.has(c.origin)) deny(appId, c.perm, `loopback origin ${c.origin} is not the Aetherion gateway (only ${[...LOOPBACK_AI_ORIGINS].join(', ')} is allowed)`);
       const app = getApp(appId);
       const origins = app.network?.origins || [];
       if (!origins.includes(c.origin)) deny(appId, c.perm, `origin ${c.origin} is not listed in the manifest`);

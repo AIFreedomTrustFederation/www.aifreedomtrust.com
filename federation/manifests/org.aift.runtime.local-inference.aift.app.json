@@ -2,7 +2,7 @@
   "manifestVersion": "0.1",
   "id": "org.aift.runtime.local-inference",
   "name": "Aetherion Local Runtime (legacy 8080)",
-  "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). Kept as a compat fallback until the 8796 gateway passes physical acceptance. Runs on the owner's device, never on Cloudflare Pages.",
+  "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). The service is preserved on the owner's device until its replacement passes physical acceptance, but the desktop no longer calls it: browser inference goes only through the 8796 gateway. Runs on the owner's device, never on Cloudflare Pages.",
   "type": "intelligence-provider",
   "categories": [
     "artificial-intelligence",
@@ -88,11 +88,9 @@
     "obligations": "Keep the MIT notice when redistributing code."
   },
   "health": {
-    "kind": "loopback-probe",
-    "target": "http://127.0.0.1:8080/health",
-    "expect": {
-      "status": 200
-    }
+    "kind": "none",
+    "target": null,
+    "expect": {}
   },
   "lifecycle": {
     "install": "Not installable in this slice.",

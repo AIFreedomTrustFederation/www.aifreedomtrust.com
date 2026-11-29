@@ -86,6 +86,20 @@ class RegistryTests(unittest.TestCase):
         _, errors = br.assess(m)
         self.assertTrue(any("loopback" in e for e in errors))
 
+    def test_only_the_gateway_may_be_a_loopback_origin(self):
+        m = manifest("org.aift.aetherion")
+        self.assertEqual([o for o in m["network"]["origins"] if "127.0.0.1" in o or "localhost" in o],
+                         ["http://127.0.0.1:8796"])
+        for legacy in ("http://127.0.0.1:8794", "http://127.0.0.1:8080", "http://127.0.0.1:18080",
+                       "http://localhost:8794", "http://[::1]:8080", "http://127.0.0.2:8796"):
+            bad = copy.deepcopy(m)
+            bad["network"]["origins"].append(legacy)
+            _, errors = br.assess(bad)
+            self.assertTrue(any("loopback origin" in e for e in errors), legacy)
+        for f in sorted(br.MANIFESTS.glob("*.aift.app.json")):
+            _, errors = br.assess(json.loads(f.read_text(encoding="utf-8")))
+            self.assertFalse(any("loopback origin" in e for e in errors), f.name)
+
     def test_library_pin_check_passes(self):
         self.assertEqual(pin.check(), 0)
 

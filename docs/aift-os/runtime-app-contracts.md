@@ -122,17 +122,16 @@ failures as failures.
   content type and an expected string for pages; SHA-256 for pinned content; CORS
   status for external sites; builtin module availability. Loopback probes run only
   on user request.
-* **Aetherion** (`os/js/apps/aetherion.mjs`) connects, after your consent, in
-  this order: (1) the **Aetherion gateway** `aetherion-gateway/1` on
-  `http://127.0.0.1:8796` (§5.1) — the primary path; (2) only if 8796 does not
-  answer, the **legacy AIFT companion** `aift-companion/0.1` on
-  `http://127.0.0.1:8794` (§5.2); (3) then a **legacy direct**
-  llama.cpp-compatible server on `http://127.0.0.1:8080` (§5.3). Paths 2 and 3
-  are existing local services that stay supported until the gateway passes
-  physical acceptance on the owner's device (owner condition t41u); they are
-  not removed. Nothing on loopback is contacted until you allow it. When
-  nothing answers it uses a deterministic mode that answers only from the
-  registry, system state and the pinned library, and says so.
+* **Aetherion** (`os/js/apps/aetherion.mjs`) connects, after your consent,
+  **only** to the authenticated **Aetherion gateway** `aetherion-gateway/1` on
+  `http://127.0.0.1:8796` (§5.1). There is no other local inference path: the
+  former direct fallbacks to the legacy companion (8794) and the legacy
+  llama.cpp server (8080) were removed from the desktop (owner direction t44u,
+  §5.2). The broker (`LOOPBACK_AI_ORIGINS`), the registry builder and the CSP
+  each refuse any other loopback origin. Nothing on loopback is contacted until
+  you allow it. When the gateway does not answer, the panel uses a
+  deterministic mode that answers only from the registry, system state and the
+  pinned library, and says so.
 
 ### 5.1 Aetherion gateway connector — `aetherion-gateway/1` (primary)
 
@@ -173,7 +172,7 @@ desktop is fixed. Browser side: `os/js/gateway.mjs`. Test emulator:
   A body without `code` (relayed llama-server error) is reported by HTTP status
   (`http_<status>`), never by its text. A fetch `TypeError` (unreachable, LNA
   denied, or `403 origin_not_allowed`, which has no CORS headers) → truthful
-  offline state, then the legacy paths.
+  offline state (deterministic mode; no fallback).
 * **Streaming:** SSE `data:` deltas render as they arrive; *Stop* aborts the
   fetch (the gateway closes upstream). A stream that ends without
   `data: [DONE]` is labelled **Interrupted**, not complete.
@@ -184,106 +183,35 @@ desktop is fixed. Browser side: `os/js/gateway.mjs`. Test emulator:
   that one preview's exact HTTPS origin; **the `*.aifreedomtrust.pages.dev`
   pattern stays disabled** (owner condition t41u) and the desktop does not rely
   on it. Each origin pairs separately and its token works only from that origin.
-* **CSP:** `/os/*` `connect-src` includes `http://127.0.0.1:8796` (plus the
-  legacy `8794` and `8080`).
+* **CSP:** `/os/*` `connect-src` allows exactly one loopback origin,
+  `http://127.0.0.1:8796` (the client never uses `localhost:8796`, so it is not
+  listed). `8794`, `8080`, `18080` and every other loopback origin are blocked
+  (tested in `tests/test_os_csp_gateway_only.py`, `tests/aift-os-phase2.test.mjs`
+  and in a real browser by `tests/aift-os-phase2-browser.mjs`).
 
-### 5.2 Legacy AIFT companion connector — `aift-companion/0.1` (compat, kept)
+### 5.2 Removed: direct legacy inference fallbacks (8794, 8080)
 
-Kept as a fallback for the owner's existing local service on 8794 until the
-8796 gateway passes physical acceptance. Tried only when 8796 does not answer.
+Until head `979582d` the desktop fell back to the legacy AIFT companion
+(`aift-companion/0.1` on `127.0.0.1:8794`) and to a direct llama.cpp-compatible
+server (`127.0.0.1:8080`) when the gateway did not answer. Those client paths,
+`os/js/companion.mjs`, the companion token form, the `companionToken` storage key
+and their CSP/manifest entries were **removed** (owner direction t44u, Release
+Readiness gate "Desktop gateway security"), because they bypassed the gateway's
+pairing, origin-bound tokens and model acceptance check.
 
-The browser side is `os/js/companion.mjs`; a reference mock that passes the
-desktop's acceptance tests is `tests/mock-companion.mjs` (test fixture, not a
-product). A native daemon built in AIFT-Runtime / AIFT-OS should match this.
+**The services themselves are not affected.** The owner's existing 8794
+companion and 8080 llama.cpp server keep running on the device and are preserved
+until their replacements pass physical acceptance (AIFT-Runtime SPEC §8.1;
+owner condition t41u). The desktop simply no longer contacts them. A token left
+in browser storage by the old companion path is deleted locally on *Disconnect
+& revoke* and never sent. Registry Health no longer probes 8080
+(`org.aift.runtime.local-inference` has health `none`).
 
-**Transport.** HTTP/1.1 on `127.0.0.1:8794` (default; the model server stays on
-`127.0.0.1:8080`). JSON bodies (`content-type: application/json`), UTF-8.
-Request bodies ≤ 64 KiB except chat.
-
-| Method | Path | Auth | Response |
-|---|---|---|---|
-| GET | `/aift/v1/companion` | none | `{protocol: "aift-companion/0.1", name, version, pairing: "code" \| "token-only"}` — no secrets, no status |
-| POST | `/aift/v1/pair` | none | body `{client}` → `{pairingId, expiresAt}`; the daemon shows a one-time code **on the device** (terminal, tray or notification), never in the HTTP response |
-| POST | `/aift/v1/pair/confirm` | none | body `{pairingId, code}` → `{token, expiresAt, scopes: ["status","chat"]}`; 403 `{error}` on wrong/expired code |
-| GET | `/aift/v1/status` | Bearer | status document (below); 401 if the token is unknown/expired |
-| POST | `/aift/v1/chat/completions` | Bearer | OpenAI-compatible request/response (`choices[0].message.content`), non-streaming in v0.1; forwards only to the local model server |
-| DELETE | `/aift/v1/pair` | Bearer | 204; revokes that token |
-
-**Status document**
-
-```json
-{
-  "protocol": "aift-companion/0.1",
-  "state": "not-installed | installing | initializing | ready | stopped | error",
-  "progress": 0.0,
-  "message": "human-readable, ≤ 300 chars",
-  "runtime": { "name": "llama.cpp", "version": "b1234" },
-  "model": { "id": "aetherion", "sha256": "<64 hex>", "sizeBytes": 0, "installed": false, "verified": false },
-  "inference": { "ready": false, "openaiCompatible": true },
-  "updatedAt": "ISO-8601"
-}
-```
-
-* `ready` means the model file is installed **and** its SHA-256 matched the
-  release manifest **and** a test completion succeeded. The desktop downgrades
-  `ready` to *Initializing* unless `model.installed` and `inference.ready` are
-  both true; any malformed document is shown as *Error*, never *Ready*.
-* `progress` (0..1) is shown only for `installing`. The desktop polls every 3 s
-  while `installing`/`initializing`, and only while the Aetherion window is open.
-
-**Security requirements for the daemon (MUST)**
-
-1. Bind `127.0.0.1` only (never `0.0.0.0`, never a public or LAN interface; no
-   port forwarding, tunnels or UPnP).
-2. Exact-origin allowlist from local config, e.g.
-   `https://aifreedomtrust.com`, `https://<preview>.aifreedomtrust.pages.dev`
-   only while testing, `http://127.0.0.1:<port>` for local development. Reply
-   403 to any other `Origin`. Echo the allowed origin in
-   `Access-Control-Allow-Origin` (never `*`), send `Vary: Origin`, never send
-   `Access-Control-Allow-Credentials`.
-3. Check `Host` is `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding); 421 otherwise.
-4. Preflight (`OPTIONS`): allow `GET, POST, DELETE` and headers
-   `authorization, content-type`. Sending `Access-Control-Allow-Private-Network: true`
-   is optional (legacy PNA; Chrome's Local Network Access uses a permission prompt instead).
-5. Tokens: ≥ 256-bit random, URL-safe (32–512 chars), stored **hashed**,
-   expiry ≤ 30 days, bound to the origin that paired, revocable (`DELETE`).
-   Auth only via `Authorization: Bearer`; no cookies, no query-string tokens.
-6. Pairing codes: 6 digits, single use, expire in 2 minutes, ≤ 5 attempts,
-   bound to the requesting origin; rate-limit `/pair`.
-7. No external AI APIs or keys. Model and runtime downloads are verified against
-   a signed/pinned release manifest before `installed`/`verified` become true.
-8. The token unlocks only `status` and `chat`; there is no remote command
-   execution, file access or settings endpoint in v0.1.
-
-**Browser flow (what the desktop does)**
-
-1. Aetherion opens in deterministic mode and contacts nothing.
-2. *Connect local AI…* shows a consent dialog → on *Allow*, the desktop records
-   the `network.loopback-ai` grant and, inside that click, makes the first
-   loopback request so Chrome can show its **Local Network Access** prompt
-   (`loopback-network` permission). Other browsers may block mixed-content
-   `http://127.0.0.1` from an `https` page; that is shown as *Offline/Blocked*.
-3. `GET /aift/v1/companion` → *Companion found · not paired* → pairing form:
-   request a code, type the code shown on the device, or paste a token issued by
-   the daemon's CLI. The token is stored in `aift-os.app.org.aift.aetherion.companionToken`.
-4. `GET /aift/v1/status` → chip shows *Not installed / Installing N% /
-   Initializing / Ready / Stopped / Error* exactly as validated.
-5. *Disconnect & revoke* calls `DELETE /aift/v1/pair`, forgets the token and
-   removes the grant.
-
-Chip states and causes: *Not connected* (no grant), *Blocked by browser*
-(loopback permission denied and nothing answered), *Offline · nothing answered*,
-*Not paired*, *Token rejected*, then the daemon states above, each suffixed
-“· legacy companion 8794”.
-
-### 5.3 Legacy direct server — `127.0.0.1:8080` (compat, kept)
-
-A llama.cpp-compatible server started by AIFT-Runtime `runtime/ai/start.sh`
-(`/health`, `/v1/models`, `/v1/chat/completions`, non-streaming). Tried only
-when neither 8796 nor 8794 answers; it needs that server's own `--cors-origins`
-to name the exact page origin. Shown as *Ready · legacy server 8080* with no
-pairing, acceptance check or edition (the panel says so). Kept until the
-gateway passes physical acceptance.
+Negative proof in CI (`aift-os-desktop.yml`, step "Gateway-only negative
+acceptance"): with no gateway and decoy listeners on 8794 and 8080 that answer
+everything with permissive CORS, the desktop must contact only 8796, the decoys
+must receive zero requests, and direct page-script requests to 8794/8080/18080
+must be blocked by the CSP.
 
 ## 6. Hosting boundary
 

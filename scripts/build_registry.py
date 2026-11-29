@@ -40,6 +40,11 @@ SOURCES = ROOT / "federation" / "sources.json"
 SUPPORTED_APP_API = {"0.1"}
 EVIDENCE_MAX_AGE_DAYS = 45
 PRIVILEGED = ("financial", "admin", "device.actuators")
+# The only loopback origin an app may contact from the browser desktop: the
+# authenticated AIFT-Runtime Aetherion gateway (mirrors os/js/broker.mjs
+# LOOPBACK_AI_ORIGINS and the /os/ CSP connect-src in _headers).
+GATEWAY_ORIGINS = {"http://127.0.0.1:8796"}
+LOOPBACK_ORIGIN = re.compile(r"^https?://(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?$")
 # Entry kinds a repository may declare for itself. builtin/static-view run code or
 # serve files from *this* site, so only a reviewed central manifest may use them.
 REPO_ENTRY_KINDS = {"external-url", "local-service", "native", "none"}
@@ -136,6 +141,9 @@ def assess(m: dict, as_of: str | None = None) -> tuple[dict, list[str]]:
 
     e = m["entry"]
     kind = e["kind"]
+    for o in m["network"]["origins"]:
+        if LOOPBACK_ORIGIN.match(o) and o not in GATEWAY_ORIGINS:
+            errors.append(f"{m['id']}: loopback origin {o} is not allowed; the desktop may contact only the Aetherion gateway {sorted(GATEWAY_ORIGINS)}")
     if kind == "static-view":
         for p in [e["path"]] + [v["path"] for v in e["views"]]:
             try:

@@ -12,11 +12,12 @@
 # Inventory (docs/aift-os/security.md): no inline scripts, no inline style
 # attributes (colours applied via CSSOM), module scripts from /os/js only,
 # frames are same-origin Living Universe pages, connections are same-origin,
-# loopback Aetherion gateway 127.0.0.1:8796, plus legacy compat 8794/8080 (after user grant), raw.githubusercontent.com
+# the ONLY loopback origin is the authenticated Aetherion gateway http://127.0.0.1:8796
+# (after user grant; no legacy 8794/8080 and never 18080), raw.githubusercontent.com
 # (Verify buttons) and *.github.io health probes. Production note: the zone's
 # bot-detection inline script is blocked here (one reported violation per load).
 /os/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://127.0.0.1:8796 http://127.0.0.1:8794 http://127.0.0.1:8080 https://raw.githubusercontent.com https://aifreedomtrustfederation.github.io; frame-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://127.0.0.1:8796 https://raw.githubusercontent.com https://aifreedomtrustfederation.github.io; frame-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=()
   Cross-Origin-Opener-Policy: same-origin
 

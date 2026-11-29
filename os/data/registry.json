@@ -323,7 +323,7 @@
       "manifestVersion": "0.1",
       "id": "org.aift.aetherion",
       "name": "Aetherion",
-      "description": "Native intelligence panel. After you allow it, it uses the Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound token; ready/live/offline; edition badge; streaming with Stop), falling back to the legacy companion (8794) or model server (8080). Otherwise a labelled deterministic mode, with no AI.",
+      "description": "Native intelligence panel. After you allow it, it uses only the authenticated Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound, revocable token; ready/live/offline; edition badge; streaming with Stop). Otherwise a labelled deterministic mode, with no AI.",
       "type": "intelligence-provider",
       "categories": [
         "artificial-intelligence",
@@ -356,8 +356,7 @@
       ],
       "requiredServices": [],
       "optionalServices": [
-        "org.aift.runtime.aetherion-gateway",
-        "org.aift.runtime.local-inference"
+        "org.aift.runtime.aetherion-gateway"
       ],
       "runtime": {
         "kind": "browser-module",
@@ -366,12 +365,12 @@
       "permissions": [
         {
           "id": "network.loopback-ai",
-          "reason": "Only after you press Connect and allow it: talks to Aetherion on your own device — the gateway (127.0.0.1:8796), or the legacy companion (8794) / model server (8080) if the gateway does not answer. Prompts are sent only when you press Send.",
+          "reason": "Only after you press Connect and allow it: talks to Aetherion on your own device through the authenticated gateway (127.0.0.1:8796) only. Prompts are sent only when you press Send.",
           "required": true
         },
         {
           "id": "storage.local",
-          "reason": "Keeps the pairing token(s) in this browser (gateway; legacy companion), namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear.",
+          "reason": "Keeps the gateway pairing token in this browser, namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear.",
           "required": false
         },
         {
@@ -382,19 +381,16 @@
       ],
       "network": {
         "origins": [
-          "http://127.0.0.1:8796",
-          "http://127.0.0.1:8794",
-          "http://127.0.0.1:8080"
+          "http://127.0.0.1:8796"
         ],
-        "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Gateway 8796 first; legacy 8794/8080 only when it does not answer. The gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
+        "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
       },
       "storage": {
         "kind": "localStorage",
         "keys": [
-          "aift-os.app.org.aift.aetherion.gatewayToken",
-          "aift-os.app.org.aift.aetherion.companionToken"
+          "aift-os.app.org.aift.aetherion.gatewayToken"
         ],
-        "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796) and, for the legacy companion, its token (sent only to 127.0.0.1:8794)."
+        "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796). A token left by the removed legacy companion path is deleted on Disconnect & revoke and never sent."
       },
       "identity": {
         "required": "guest",
@@ -445,7 +441,7 @@
         ]
       },
       "status": "preview",
-      "statusReason": "The panel, companion connector and deterministic mode ship in this deployment; local inference depends on the AIFT companion or a model server on your device, which this site cannot provide or verify (see org.aift.runtime.local-inference).",
+      "statusReason": "The panel, gateway connector and deterministic mode ship in this deployment; local inference depends on the AIFT-Runtime Aetherion gateway running on your device, which this site cannot provide or verify (see org.aift.runtime.aetherion-gateway).",
       "readiness": {
         "declared": "preview",
         "effective": "preview",
@@ -3591,7 +3587,7 @@
       "manifestVersion": "0.1",
       "id": "org.aift.runtime.local-inference",
       "name": "Aetherion Local Runtime (legacy 8080)",
-      "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). Kept as a compat fallback until the 8796 gateway passes physical acceptance. Runs on the owner's device, never on Cloudflare Pages.",
+      "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). The service is preserved on the owner's device until its replacement passes physical acceptance, but the desktop no longer calls it: browser inference goes only through the 8796 gateway. Runs on the owner's device, never on Cloudflare Pages.",
       "type": "intelligence-provider",
       "categories": [
         "artificial-intelligence",
@@ -3677,11 +3673,9 @@
         "obligations": "Keep the MIT notice when redistributing code."
       },
       "health": {
-        "kind": "loopback-probe",
-        "target": "http://127.0.0.1:8080/health",
-        "expect": {
-          "status": 200
-        }
+        "kind": "none",
+        "target": null,
+        "expect": {}
       },
       "lifecycle": {
         "install": "Not installable in this slice.",
@@ -3724,6 +3718,10 @@
           },
           {
             "check": "local service: cannot be verified from the hosted site",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
             "ok": false
           },
           {

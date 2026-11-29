@@ -332,7 +332,7 @@ body.reduced-motion .my-edges line { transition: none; }
 .ae-chip[data-state="live"], .ae-chip[data-state="not-paired"] { border-color: var(--warn); color: var(--warn); }
 .ae-chip[data-state="offline"], .ae-chip[data-state="unreachable"], .ae-chip[data-state="error"], .ae-chip[data-state="blocked"] { border-color: var(--bad); color: var(--bad); }
 .ae-edition { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 8px; border: 1px solid var(--line); background: rgba(255,255,255,.08); }
-.ae-edition[hidden], .ae-legacy-token[hidden] { display: none; }
+.ae-edition[hidden] { display: none; }
 .ae-edition[data-edition="research"] { border-color: var(--warn); color: var(--warn); }
 .ae-stop[hidden], .ae-send[hidden] { display: none; }
 .ae-streaming .ae-msg::after { content: "▍"; opacity: .6; }

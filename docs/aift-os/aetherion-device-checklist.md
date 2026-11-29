@@ -1,8 +1,8 @@
 # Aetherion local AI — device test checklist
 
 Automated tests cover the browser side: CI runs the desktop against an
-emulator of the gateway (`tests/mock-gateway.mjs`) and of the legacy companion
-(`tests/mock-companion.mjs`); `tests/run-real-gateway-e2e.sh` ran the real
+emulator of the gateway (`tests/mock-gateway.mjs`) and a gateway-only negative
+run with decoys on 8794/8080 (`tests/legacy-port-decoy.mjs`); `tests/run-real-gateway-e2e.sh` ran the real
 AIFT-Runtime gateway with a real model on the operator box (loopback page
 origin, so no Local Network Access prompt). The steps below must be done on the
 owner's real device, from an HTTPS page, before anyone says "local inference
@@ -14,8 +14,10 @@ preview URL, pass/fail per step) in `docs/integration-ledger.md`.
 `aetherion-bootstrap serve --allow-origin https://<exact-preview>.aifreedomtrust.pages.dev`
 (production origins are built in). Do **not** enable the
 `*.aifreedomtrust.pages.dev` pattern. The gateway listens on `127.0.0.1:8796`;
-its model server is key-protected. Leave any existing 8794 companion / 8080
-server as they are. No API keys anywhere.
+its model server is key-protected. Leave the existing 8794 companion / 8080
+server running exactly as they are (they are preserved until their
+replacements pass physical acceptance; do not stop or reconfigure them for this
+test). No API keys anywhere.
 
 1. [ ] Open `/os/` on the preview. DevTools → Network: **no request to
    127.0.0.1** before you press anything.
@@ -46,9 +48,9 @@ server as they are. No API keys anywhere.
     removed, grant removed (Settings shows none).
 14. [ ] Research edition (only if the owner opts in): the badge shows
     "Research edition · non-commercial research/evaluation only".
-15. [ ] **Legacy compat (kept until this checklist passes):** stop the 8796
-    gateway; with the existing 8794 companion running, Aetherion falls back to
-    it (*· legacy companion 8794*); with only the 8080 server, to *Ready · legacy
-    server 8080*. Nothing about 8794/8080 is removed until the owner signs off.
+15. [ ] **Gateway only:** with the 8796 gateway stopped (the existing 8794 / 8080
+    services still running untouched), Aetherion stays in deterministic mode and
+    DevTools → Network shows **no request to 127.0.0.1:8794 or :8080**. The
+    desktop's direct fallbacks to them were removed (owner direction t44u).
 16. [ ] Repeat 1–8 on Android Chrome (mobile layout); keyboard-only and
     reduced-motion: consent, pairing and Stop are usable without a mouse.

@@ -5,7 +5,9 @@
 // an Aetherion gateway is listening on 127.0.0.1:8796 with this origin allowed:
 // tests/mock-gateway.mjs (emulator: offline → live → ready) or, with
 // AIFT_GATEWAY_REAL=1, the real AIFT-Runtime gateway + model (see
-// scripts/run_real_gateway_e2e.sh); the code file must receive the pairing code.
+// tests/run-real-gateway-e2e.sh); the code file must receive the pairing code.
+// With AIFT_LEGACY_DECOY_HITS set (and no gateway), it proves the desktop never
+// contacts the legacy 8794/8080 ports (tests/legacy-port-decoy.mjs).
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 
 let pw;
@@ -15,7 +17,7 @@ const base = (process.env.AIFT_OS_BASE || 'http://127.0.0.1:4179/').replace(/\/?
 const out = process.env.AIFT_OS_ARTIFACTS || 'artifacts/aift-os-phase2';
 const codeFile = process.env.AIFT_GATEWAY_CODE_FILE || '';
 const realGateway = process.env.AIFT_GATEWAY_REAL === '1';
-const legacyCodeFile = process.env.AIFT_LEGACY_COMPANION_CODE_FILE || ''; // legacy 8794 compat run (no gateway running)
+const legacyHitsFile = process.env.AIFT_LEGACY_DECOY_HITS || ''; // gateway-only run: no gateway, decoys on 8794/8080 (tests/legacy-port-decoy.mjs)
 await mkdir(out, { recursive: true });
 const launch = { headless: true, args: ['--no-sandbox'] };
 if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
@@ -200,26 +202,18 @@ async function openApp(page, id) {
     await ae.locator('.ae-revoke').click();
     await ae.locator('.ae-chip[data-state="not-connected"]').waitFor({ timeout: 5000 });
     check(P, `${G}: Disconnect & revoke unpairs and forgets the token and the grant`, await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.gatewayToken')));
-  } else if (legacyCodeFile) {
-    const G = 'legacy companion 8794 (compat, kept per t41u)';
+  } else if (legacyHitsFile) {
+    const G = 'gateway-only (no 8796 gateway; decoys on 8794/8080)';
     await ae.locator('.ae-allow').click();
-    await ae.locator('.ae-chip[data-state="not-paired"][data-via="companion"]').waitFor({ timeout: 15000 });
-    check(P, `${G}: with no 8796 gateway, the legacy companion is found and shown as not paired`, true, await ae.locator('.ae-chip').textContent());
-    await ae.locator('.ae-pair-start').click();
-    let code = '';
-    for (let i = 0; i < 40 && !/^\d{6,8}$/.test(code); i++) { await page.waitForTimeout(250); code = (await readFile(legacyCodeFile, 'utf8').catch(() => '')).trim(); }
-    await ae.locator('.ae-pair input[name="code"]').fill(code);
-    await ae.locator('.ae-pair button[type="submit"]').click();
-    await ae.locator('.ae-chip[data-state="ready"][data-via="companion"]').waitFor({ timeout: 15000 });
-    check(P, `${G}: paired; Ready only after the companion reports model + inference ready`, /legacy companion 8794/.test(await ae.locator('.ae-chip').textContent()), await ae.locator('.ae-chip').textContent());
-    await ae.locator('.ae-in').fill('hello');
-    await ae.locator('.ae-in').press('Enter');
-    await ae.locator('.ae-ai', { hasText: 'Mock companion reply' }).waitFor({ timeout: 10000 });
-    check(P, `${G}: chat works through the legacy companion`, /legacy AIFT companion/.test(await ae.locator('.ae-ai small').last().textContent()));
-    check(P, `${G}: gateway 8796 was tried first, then 8794`, sink.loopback[0]?.startsWith('http://127.0.0.1:8796/') && sink.loopback.some((u) => u.startsWith('http://127.0.0.1:8794/')), [...new Set(sink.loopback.map((u) => new URL(u).port))].join(','));
+    await page.waitForFunction((sel) => !['not-connected', ''].includes(document.querySelector(sel)?.dataset.state || ''), `${winSel('org.aift.aetherion')} .ae-chip`, { timeout: 15000 });
+    await page.waitForTimeout(3000); // give any (removed) fallback time to fire
+    check(P, `${G}: runtime shown as unreachable (nothing answered on 8796)`, ['unreachable', 'blocked'].includes(await ae.locator('.ae-chip').getAttribute('data-state')), await ae.locator('.ae-chip').getAttribute('data-state'));
+    check(P, `${G}: with no gateway the desktop stays in deterministic mode and reports it truthfully`, (await ae.locator('.ae').getAttribute('data-mode')) === 'deterministic' && /^Deterministic mode/.test(await ae.locator('.ae-text').textContent()), (await ae.locator('.ae-text').textContent()).slice(0, 120));
+    check(P, `${G}: the client contacted only 127.0.0.1:8796 (no legacy 8794/8080 fallback)`, sink.loopback.length > 0 && sink.loopback.every((u) => u.startsWith('http://127.0.0.1:8796/')), [...new Set(sink.loopback.map((u) => new URL(u).port))].join(','));
+    const hits = (await readFile(legacyHitsFile, 'utf8').catch(() => 'unreadable')).trim();
+    check(P, `${G}: the decoys on 8794 and 8080 received zero requests`, hits === '', hits.slice(0, 200));
     await ae.locator('.ae-revoke').click();
     await ae.locator('.ae-chip[data-state="not-connected"]').waitFor({ timeout: 5000 });
-    check(P, `${G}: Disconnect & revoke forgets the legacy token and the grant`, await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.companionToken')));
   } else {
     await ae.locator('.ae-cancel').click();
   }
@@ -228,6 +222,26 @@ async function openApp(page, id) {
   check(P, '0 JavaScript errors', sink.errors.length === 0 && osErrors.length === 0, [...sink.errors, ...osErrors].join(' | '));
   check(P, '0 same-origin HTTP errors', sink.http.length === 0, sink.http.join(', '));
   check(P, 'only the deliberately injected inline script violated CSP', (await page.evaluate(() => window.__aiftOS.state.cspViolations)) === cspBlocked.violations, String(await page.evaluate(() => window.__aiftOS.state.cspViolations)));
+  // Negative: even a page script that bypasses the broker cannot reach a legacy or internal
+  // loopback port: the CSP connect-src allows only the 8796 gateway.
+  const cspLoop = await page.evaluate(async () => {
+    const blocked = [];
+    const onV = (e) => { if (e.violatedDirective.startsWith('connect-src')) blocked.push(e.blockedURI); };
+    document.addEventListener('securitypolicyviolation', onV);
+    const out = {};
+    for (const u of ['http://127.0.0.1:8794/aift/v1/companion', 'http://127.0.0.1:8080/health', 'http://127.0.0.1:8080/v1/chat/completions', 'http://127.0.0.1:18080/v1/models', 'http://localhost:8796/aetherion/v1/status']) {
+      try { await fetch(u, { cache: 'no-store' }); out[u] = 'fetched'; } catch (e) { out[u] = e.name; }
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    document.removeEventListener('securitypolicyviolation', onV);
+    return { out, blocked };
+  });
+  const ports = ['8794', '8080', '18080'];
+  check(P, 'negative: CSP blocks direct requests to legacy 8794/8080 and internal 18080 (and localhost:8796)', Object.values(cspLoop.out).every((x) => x === 'TypeError') && ports.every((p) => cspLoop.blocked.some((u) => u.includes(`:${p}`))) && cspLoop.blocked.some((u) => u.includes('localhost:8796')), JSON.stringify(cspLoop));
+  if (legacyHitsFile) {
+    const hits = (await readFile(legacyHitsFile, 'utf8').catch(() => 'unreadable')).trim();
+    check(P, 'negative: the CSP-blocked requests never reached the 8794/8080 decoys', hits === '', hits.slice(0, 200));
+  }
 
   // Gateway
   const g = await page.goto(base + 'gateway/', { waitUntil: 'load' });
@@ -272,7 +286,7 @@ async function openApp(page, id) {
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
-const report = { base, at: new Date().toISOString(), gatewayE2E: codeFile ? (realGateway ? 'real' : 'emulator') : (legacyCodeFile ? 'legacy-companion' : 'none'), total: results.length, passed: results.length - failed.length, failed: failed.length, results };
+const report = { base, at: new Date().toISOString(), gatewayE2E: codeFile ? (realGateway ? 'real' : 'emulator') : (legacyHitsFile ? 'gateway-only-negative' : 'none'), total: results.length, passed: results.length - failed.length, failed: failed.length, results };
 await writeFile(`${out}/acceptance.json`, JSON.stringify(report, null, 2));
 console.log(`\n${report.passed}/${report.total} checks passed against ${base}`);
 process.exit(failed.length ? 1 : 0);

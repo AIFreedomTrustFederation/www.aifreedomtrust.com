@@ -8,8 +8,8 @@ import { createWindowManager } from '../os/js/wm.mjs';
 import { validate, outline } from '../os/js/jsonschema.mjs';
 import { runScenario, format } from '../os/js/aethercoin-sim-core.mjs';
 import { createGateway, normalizeStatus, parseSse, validToken, PROTOCOL, GATEWAY_BASE, ERROR_CODES } from '../os/js/gateway.mjs';
-import * as legacy from '../os/js/companion.mjs';
-import { probe } from '../os/js/aetherion-core.mjs';
+import { LOOPBACK_AI_ORIGINS } from '../os/js/broker.mjs';
+import { readdir } from 'node:fs/promises';
 import { evaluateDevice } from '../os/js/webgpu-eval.mjs';
 import { buildGraph } from '../os/js/apps/mysterion.mjs';
 
@@ -21,7 +21,9 @@ const app = (id, perms, origins = [], extra = {}) => ({ id, permissions: perms.m
 const apps = {
   a: app('a', ['network.same-origin', 'storage.local', 'messaging'], ['self']),
   b: app('b', ['messaging']),
-  ai: app('ai', ['network.loopback-ai'], ['http://127.0.0.1:8796', 'http://127.0.0.1:8794', 'http://127.0.0.1:8080']),
+  ai: app('ai', ['network.loopback-ai'], ['http://127.0.0.1:8796']),
+  // deliberately over-declared: proves the broker refuses legacy loopback ports even if a manifest lists them
+  aiLegacy: app('aiLegacy', ['network.loopback-ai'], ['http://127.0.0.1:8796', 'http://127.0.0.1:8794', 'http://127.0.0.1:8080', 'http://127.0.0.1:18080', 'http://localhost:8796']),
   evil: app('evil', ['financial', 'admin', 'device.actuators', 'identity.write', 'network.external'], ['https://example.org']),
   planned: app('planned', ['network.same-origin'], ['self'], { readiness: { launch: null } }),
 };
@@ -61,7 +63,7 @@ test('broker: loopback needs an explicit revocable grant and uses targetAddressS
   const r = await b.fetch('ai', 'http://127.0.0.1:8796/aetherion/v1/status', {}, okFetch);
   assert.equal(r.init.targetAddressSpace, 'loopback');
   assert.equal(r.init.credentials, 'omit');
-  await assert.rejects(b.fetch('ai', 'http://127.0.0.1:9999/', {}, okFetch), /not listed/);
+  await assert.rejects(b.fetch('ai', 'http://127.0.0.1:9999/', {}, okFetch), /not the Aetherion gateway/); // refused before the manifest check: only 8796 is ever a loopback target
   assert.ok(mkBroker(s).hasGrant('ai', 'network.loopback-ai'), 'grant persists');
   b.revoke('ai', 'network.loopback-ai');
   await assert.rejects(b.fetch('ai', 'http://127.0.0.1:8796/aetherion/v1/status', {}, okFetch), /explicit permission/);
@@ -253,61 +255,60 @@ test('aetherion: a denied capability is reported as not-permitted, never ready',
   assert.equal(r.state, 'not-permitted');
 });
 
-test('aetherion: gateway first; legacy 8794/8080 only when 8796 does not answer; 18080 never', async () => {
-  const src = await readFile(new URL('../os/js/apps/aetherion.mjs', import.meta.url), 'utf8');
-  const i = src.indexOf("if (s.state === 'unreachable' && await probeLegacy(");
-  assert.ok(i > 0 && src.indexOf('gateway.status(') < i, 'legacy probe only after the gateway status failed');
-  for (const f of ['os/js/gateway.mjs', 'os/js/apps/aetherion.mjs', 'os/js/aetherion-core.mjs', 'os/js/companion.mjs', 'os/js/health.mjs', 'os/js/main.mjs']) {
-    const s = await readFile(new URL(`../${f}`, import.meta.url), 'utf8');
-    assert.ok(!/127\.0\.0\.1:18080/.test(s), `${f} must not reference the key-protected model server`);
+test('aetherion: the client has no legacy inference path — gateway 8796 only, 8794/8080/18080 never referenced', async () => {
+  const dir = new URL('../os/js/', import.meta.url);
+  const files = ['apps/', ''].flatMap((d) => [d]);
+  const all = [];
+  for (const d of files) for (const f of await readdir(new URL(d, dir))) if (f.endsWith('.mjs')) all.push(`${d}${f}`);
+  assert.ok(all.includes('apps/aetherion.mjs') && all.includes('gateway.mjs'));
+  assert.ok(!all.includes('companion.mjs'), 'the legacy companion connector is removed');
+  for (const f of all) {
+    const s = await readFile(new URL(f, dir), 'utf8');
+    assert.ok(!/(127\.0\.0\.1|localhost|\[::1\]):(8794|8080|18080)\b/.test(s), `os/js/${f} must not address a legacy or internal loopback port`);
   }
+  const src = await readFile(new URL('apps/aetherion.mjs', dir), 'utf8');
+  for (const gone of ['probeLegacy', 'createCompanion', 'LEGACY_DIRECT_BASE', 'COMPANION_BASE', 'companion.chat', 'ae-legacy-token']) assert.ok(!src.includes(gone), gone);
+  const core = await import('../os/js/aetherion-core.mjs');
+  assert.deepEqual(Object.keys(core).sort(), ['deterministicReply', 'loopbackPermission']);
   const m = await read('federation/manifests/org.aift.aetherion.aift.app.json');
-  assert.deepEqual(m.network.origins, ['http://127.0.0.1:8796', 'http://127.0.0.1:8794', 'http://127.0.0.1:8080']);
+  assert.deepEqual(m.network.origins, ['http://127.0.0.1:8796']);
+  assert.ok(!m.storage.keys.some((k) => /companion/.test(k)));
+  assert.deepEqual([...LOOPBACK_AI_ORIGINS], ['http://127.0.0.1:8796']);
 });
 
-test('legacy companion (8794, kept per t41u): status is reported truthfully; malformed or over-claiming status is downgraded', () => {
-  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'ready', model: { installed: true }, inference: { ready: true } }).state, 'ready');
-  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'ready', model: { installed: false }, inference: { ready: true } }).state, 'initializing');
-  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'awesome' }).state, 'error');
-  assert.equal(legacy.normalizeStatus({ protocol: 'other/9', state: 'ready' }).state, 'error');
-  assert.equal(legacy.normalizeStatus(null).state, 'error');
-  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'installing', progress: 0.4 }).progress, 0.4);
-  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'installing', progress: 7 }).progress, null);
-  assert.equal(legacy.validToken('short'), false);
-  assert.equal(legacy.validToken('a'.repeat(43)), true);
+test('broker: loopback requests may target only the gateway, even when a manifest over-declares legacy ports', async () => {
+  const storage = memStore();
+  const b = mkBroker(storage);
+  b.grant('aiLegacy', 'network.loopback-ai');
+  const seen = [];
+  const rec = async (url, init) => { seen.push(url); return { ok: true, status: 200, url, init }; };
+  for (const u of ['http://127.0.0.1:8794/aift/v1/companion', 'http://127.0.0.1:8080/health', 'http://127.0.0.1:8080/v1/chat/completions',
+    'http://127.0.0.1:18080/v1/models', 'http://localhost:8796/aetherion/v1/status', 'http://[::1]:8796/aetherion/v1/status']) {
+    await assert.rejects(b.fetch('aiLegacy', u, {}, rec), (e) => e instanceof CapabilityError && /not the Aetherion gateway/.test(e.message), u);
+  }
+  assert.deepEqual(seen, [], 'no request reached the network for a legacy or non-gateway loopback origin');
+  const ok = await b.fetch('aiLegacy', 'http://127.0.0.1:8796/aetherion/v1/status', {}, rec);
+  assert.equal(ok.init.targetAddressSpace, 'loopback');
+  assert.equal(ok.init.credentials, 'omit');
+  assert.ok(b.log.filter((e) => e.kind === 'deny' && /not the Aetherion gateway/.test(e.reason)).length >= 6, 'every refusal is logged');
 });
 
-test('legacy companion (8794, kept per t41u): pairing, bearer auth, unauthorized and chat over a mock daemon', async () => {
-  const token = 'T'.repeat(43); const calls = [];
-  const daemon = async (url, init = {}) => {
-    calls.push([url, init]);
-    const path = new URL(url).pathname; const j = (o, s = 200) => ({ ok: s < 300, status: s, text: async () => JSON.stringify(o) });
-    if (path === '/aift/v1/companion') return j({ protocol: legacy.PROTOCOL, name: 'aiftd', version: '0.1.0', pairing: 'code' });
-    if (path === '/aift/v1/pair' && init.method === 'POST') return j({ pairingId: 'p1' });
-    if (path === '/aift/v1/pair/confirm') return JSON.parse(init.body).code === '123456' ? j({ token }) : j({ error: 'wrong code' }, 403);
-    if (init.headers?.authorization !== `Bearer ${token}`) return j({ error: 'no' }, 401);
-    if (path === '/aift/v1/status') return j({ protocol: legacy.PROTOCOL, state: 'ready', model: { id: 'aetherion', installed: true, verified: true, sha256: 'a'.repeat(64) }, inference: { ready: true } });
-    if (path === '/aift/v1/chat/completions') return j({ model: 'aetherion', choices: [{ message: { content: 'hi' } }] });
-    return j({}, 404);
-  };
-  const c = legacy.createCompanion(daemon);
-  assert.equal((await c.discover()).present, true);
-  const { pairingId } = await c.startPairing();
-  await assert.rejects(c.confirmPairing(pairingId, '000000'), /wrong code/);
-  await assert.rejects(c.confirmPairing(pairingId, 'abc'), /6–8 digits/);
-  const r = await c.confirmPairing(pairingId, '123456');
-  assert.equal((await c.status(r.token)).state, 'ready');
-  assert.equal((await c.status('x'.repeat(40))).state, 'unauthorized');
-  assert.equal((await c.chat(r.token, 'aetherion', [{ role: 'user', content: 'x' }])).text, 'hi');
-  assert.ok(!calls.some(([, i]) => i.credentials === 'include'), 'no cookies');
-  const down = legacy.createCompanion(async () => { throw new TypeError('Failed to fetch'); });
-  assert.equal((await down.discover()).present, false);
+test('aetherion: registry health never probes the legacy 8080 server', async () => {
+  const li = registry.apps.find((a) => a.id === 'org.aift.runtime.local-inference');
+  assert.equal(li.health.kind, 'none');
+  for (const a of registry.apps) {
+    if (a.health?.kind === 'loopback-probe') assert.match(a.health.target, /^http:\/\/127\.0\.0\.1:8796\//, a.id);
+  }
 });
 
-test('legacy direct 8080 (kept per t41u): a denied capability is reported as not-permitted', async () => {
-  const b = mkBroker();
-  const r = await probe((u, i) => b.fetch('ai', u, i, okFetch), 'http://127.0.0.1:8080');
-  assert.equal(r.state, 'not-permitted');
+test('csp: /os/ connect-src allows local inference only via the 8796 gateway', async () => {
+  const text = await readFile(new URL('../_headers', import.meta.url), 'utf8');
+  const block = text.split(/\n(?=\S)/).find((b) => b.startsWith('/os/*'));
+  const csp = block.match(/Content-Security-Policy:\s*(.+)/)[1];
+  const connect = csp.split(';').map((d) => d.trim().split(/\s+/)).find((d) => d[0] === 'connect-src').slice(1);
+  const loop = connect.filter((x) => /^(https?|wss?):\/\/(127\.|localhost|\[::1\]|0\.0\.0\.0)/.test(x));
+  assert.deepEqual(loop, ['http://127.0.0.1:8796']);
+  for (const p of ['8794', '8080', '18080']) assert.ok(!new RegExp(`:${p}\\b`).test(csp), p);
 });
 
 test('webgpu eval: detection only, works without a GPU', async () => {
