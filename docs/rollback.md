@@ -25,8 +25,9 @@ POST /accounts/{account_id}/pages/projects/aifreedomtrust/deployments/{deploymen
 A rollback only changes which existing deployment serves production. The next
 push to `main` deploys again, so follow up with a revert PR.
 
-To stop automatic deploys during an incident: **Settings → Builds → Branch
-control**, disable automatic production deployments; re-enable afterwards.
+To stop automatic deploys during an incident, disable the **Cloudflare Pages
+deploy** workflow (Actions → workflow → ⋯ → Disable workflow) and re-enable it
+afterwards. To redeploy a known-good commit, re-run that commit's workflow run.
 
 ## 3. Fall back to GitHub Pages
 

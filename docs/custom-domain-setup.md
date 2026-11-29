@@ -10,13 +10,14 @@ domain serves the site.
 | Item | Decision |
 | --- | --- |
 | Source of truth | This GitHub repository (`main`) |
-| Public host | Cloudflare Pages project `aifreedomtrust` (Git-connected, not Direct Upload) |
+| Public host | Cloudflare Pages project `aifreedomtrust` (Direct Upload, deployed by `.github/workflows/cloudflare-pages-deploy.yml` with Wrangler 4) |
 | Canonical URL | `https://aifreedomtrust.com/` (apex) |
 | Secondary host | `https://www.aifreedomtrust.com/` → 301 to the apex (later, separately approved) |
 | Production branch | `main` |
 | Build command | none (static site, no dependencies) |
-| Output directory | repository root (see [`published-files.md`](published-files.md)) |
-| Preview deployments | enabled for pull requests; to be protected with Cloudflare Access |
+| Output directory | `_site/`, staged from an allowlist by `scripts/stage_public_site.py` (see [`published-files.md`](published-files.md)) |
+| Preview deployments | same-repository pull requests (forks get validation only); to be protected with Cloudflare Access |
+| Deploy credentials | repo secret `CLOUDFLARE_API_TOKEN` (account-scoped, Cloudflare Pages Edit only) and `CLOUDFLARE_ACCOUNT_ID`; deploys are skipped until both exist |
 | Fallback | GitHub Pages, unchanged |
 
 `index.html` canonical/Open Graph URLs, `robots.txt` and `sitemap.xml` already

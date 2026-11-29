@@ -1,0 +1,147 @@
+name: Cloudflare Pages deploy
+
+# GitHub stays the source of truth. Validated commits on main deploy to the
+# Cloudflare Pages project `aifreedomtrust` (production); same-repository pull
+# requests get preview deployments. Fork PRs never receive secrets and only run
+# the gate. Deploys are skipped (not failed) until CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID are configured. GitHub Pages remains the fallback host.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONPYCACHEPREFIX: /tmp/aift-portal-pycache
+  PAGES_PROJECT: aifreedomtrust
+
+jobs:
+  gate:
+    name: Validate public site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Run validator regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate static portal
+        run: python scripts/validate_static_site.py
+      - name: Check sitemap.xml is generated from public pages
+        run: python scripts/generate_sitemap.py --check
+      - name: Check published-site links, assets, headers and secrets
+        run: python scripts/check_published_site.py
+      - name: Stage public files
+        run: python scripts/stage_public_site.py --out _site
+      - name: Check the staged upload
+        run: python scripts/check_published_site.py --root _site
+      - name: Upload staged site
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-site
+          path: _site/
+          include-hidden-files: false
+          if-no-files-found: error
+          retention-days: 7
+      - name: Decide whether to deploy
+        id: decide
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          SAME_REPO: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$SAME_REPO" != "true" ]; then
+            echo "Fork pull request: validation only, no deployment."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
+            echo "::notice::Cloudflare Pages deploy skipped: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not configured."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+    environment:
+      name: ${{ github.event_name == 'push' && 'cloudflare-pages-production' || 'cloudflare-pages-preview' }}
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Download staged site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-site
+          path: _site
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Deploy with Wrangler 4
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH: ${{ github.event_name == 'push' && github.ref_name || github.head_ref }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test -f _site/index.html
+          test ! -e _site/.github && test ! -e _site/scripts && test ! -e _site/tests
+          npx --yes wrangler@4 pages deploy _site \
+            --project-name "$PAGES_PROJECT" \
+            --branch "$BRANCH" \
+            --commit-hash "$COMMIT_SHA" \
+            --commit-dirty=true 2>&1 | tee /tmp/wrangler.log
+          url="$(grep -Eo 'https://[A-Za-z0-9.-]+\.pages\.dev' /tmp/wrangler.log | tail -n 1 || true)"
+          if [ "$BRANCH" = "main" ]; then url="https://${PAGES_PROJECT}.pages.dev"; fi
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Cloudflare Pages"
+            echo "- Branch: \`$BRANCH\`"
+            echo "- Commit: \`$COMMIT_SHA\`"
+            echo "- URL: ${url:-see wrangler log}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke-check deployment
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          [ -n "$URL" ] || { echo "no deployment URL"; exit 1; }
+          for _ in 1 2 3 4 5 6; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$URL/")" || true
+            [ "$code" = "200" ] && break
+            sleep 10
+          done
+          [ "$code" = "200" ] || { echo "homepage returned $code"; exit 1; }
+          curl -sI "$URL/" | grep -qi '^x-frame-options: *SAMEORIGIN' || { echo "missing X-Frame-Options"; exit 1; }
+          for path in /.git/config /scripts/validate_static_site.py /tests/test_static_site_validator.py /README.md; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$URL$path")"
+            # Without a 404.html, Pages answers unknown paths with index.html (200), so check the body too.
+            body="$(curl -s "$URL$path" | head -c 200)"
+            if [ "$code" = "200" ] && ! printf '%s' "$body" | grep -qi '<!doctype html'; then
+              echo "internal file served: $path"; exit 1
+            fi
+          done
+          echo "Smoke check passed for $URL"

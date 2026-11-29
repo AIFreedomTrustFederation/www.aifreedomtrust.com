@@ -1,41 +1,51 @@
 # What gets published
 
-The site has no build step. Both hosts publish the repository root of `main`:
+The site has no build step. Two hosts publish `main`:
 
-* **GitHub Pages** (legacy branch publishing from `main` `/`).
-* **Cloudflare Pages** project `aifreedomtrust` (planned), with the output
-  directory set to the repository root.
+* **GitHub Pages** (fallback): legacy branch publishing from `main` `/`, which
+  serves every tracked file in the repository root.
+* **Cloudflare Pages** project `aifreedomtrust`: deployed by
+  `.github/workflows/cloudflare-pages-deploy.yml`, which uploads only the
+  staging directory built by `scripts/stage_public_site.py`.
 
-## Ignore files
+## Cloudflare Pages allowlist
 
-Cloudflare Pages Git builds have no `.cfignore`/`.pagesignore` equivalent for a
-static output directory, and `_redirects` cannot return 404. Without a build
-step that copies an allowlist into a separate directory, every tracked file in
-the output directory is uploaded. Cloudflare Pages does not upload the `.git`
-directory. The repository is public on GitHub, so the published set adds no new
-exposure beyond what GitHub already serves.
+`scripts/stage_public_site.py` copies into `_site/`:
 
-## Published non-page content (reviewed)
+| Included | Notes |
+| --- | --- |
+| Root `*.html`, `*.css`, `*.js`, `*.mjs` | Except `*.test.*` and `*-acceptance.*` harnesses |
+| `robots.txt`, `sitemap.xml`, `_headers` | |
+| `assets/`, `data/`, `docs/` | `docs/` is public documentation linked from the pages |
+
+Everything else stays out of the Cloudflare upload: `.git`, `.github`, `.aift`,
+`scripts/`, `tests/`, `source/`, `release/`, `validation/`, root Markdown
+(`README.md`, `AGENTS.md`, `FEDERATION*.md`) and `aift.repo.json`. The deploy
+workflow re-runs `scripts/check_published_site.py --root _site` on the staged
+directory and its smoke check probes that internal paths are not served.
+
+Pages has no `.cfignore`; the staging step is how files are excluded. Without a
+`404.html`, Cloudflare Pages answers unknown paths with `index.html` (HTTP 200),
+so probes must check the response body, not only the status code.
+
+## GitHub Pages (fallback)
+
+The repository is public, so GitHub Pages serving the full tree adds no exposure
+beyond GitHub itself. Reviewed non-page content:
 
 | Path | What it is | Sensitive? |
 | --- | --- | --- |
-| `docs/` | Public documentation (status, validation, security notes, maps) | No — public by design |
-| `scripts/` | Validation and maintenance scripts | No secrets; `aift-pages-repair.sh` is documented as mutating and must not be run routinely |
-| `tests/` | Unit and browser test sources | No secrets |
-| `source/`, `release/`, `validation/`, `data/` | Living Universe source, release manifests, evidence data | No secrets |
-| `.aift/`, `.github/` | Federation metadata and CI workflows (dot-directories) | No secrets; workflows reference secret *names* only |
-| `AGENTS.md`, `FEDERATION*.md`, `aift.repo.json` | Governance and metadata | No |
+| `docs/` | Public documentation | No |
+| `scripts/`, `tests/` | Validation scripts and test sources | No secrets |
+| `source/`, `release/`, `validation/`, `data/` | Living Universe source, manifests, evidence data | No secrets |
+| `.aift/`, `.github/` | Federation metadata and CI workflows | Secret *names* only |
 
 ## Enforcement
 
-`scripts/check_published_site.py` (run in the Portal Validation CI job) fails if
-any tracked file:
-
-* has a credential-like name (`.env*`, `.dev.vars`, `.npmrc`, `.netrc`, private
-  keys, `*.pem`/`*.key`/`*.p12`, `credentials`/`secrets` files, `wrangler.*`);
-* contains a recognizable secret (private key block, GitHub/AWS/Slack/Google/Stripe
-  tokens, or an assigned API token value).
-
-Never commit secrets. If a future change needs non-public files in the repo,
-introduce a build step that copies an explicit allowlist into a `public/`
-directory and point the Pages output directory at it.
+`scripts/check_published_site.py` (Portal Validation and the deploy gate) fails
+if any published file has a credential-like name (`.env*`, `.dev.vars`,
+`.npmrc`, `.netrc`, private keys, `*.pem`/`*.key`/`*.p12`, `credentials`/
+`secrets` files, `wrangler.*`) or contains a recognizable secret (private key
+block, GitHub/AWS/Slack/Google/Stripe tokens, or an assigned API token value).
+To publish a new top-level directory, add it to `PUBLIC_DIRS` in
+`scripts/stage_public_site.py` deliberately.
