@@ -12,3 +12,6 @@ registry/*.json
 registry/*.rdf
 reports/
 var/events/
+
+# Cloudflare Pages staging output (scripts/stage_public_site.py)
+_site/

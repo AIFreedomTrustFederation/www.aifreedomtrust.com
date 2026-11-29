@@ -245,4 +245,8 @@ def main(root: Path = ROOT) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import argparse
+
+    cli = argparse.ArgumentParser(description="Check a site directory (default: repository root).")
+    cli.add_argument("--root", type=Path, default=ROOT)
+    raise SystemExit(main(cli.parse_args().root.resolve()))
