@@ -144,3 +144,23 @@ test('health: measures http-get entry points and reports failures honestly', asy
   const skipped = await checkApp(local, { siteRoot: 'https://s.example/', fetchImpl: async () => { throw new Error('should not be called'); } });
   assert.equal(skipped.ok, null, 'loopback is not probed without consent');
 });
+
+
+import { isFederationStatus, formatEvidence, snapshotStatus } from '../os/js/federation-evidence.mjs';
+test('Federation status recognizes owner question but not mutation requests', () => {
+  assert.equal(isFederationStatus('AI Freedom Trust status update please'), true);
+  assert.equal(isFederationStatus('AIFT status and merge PRs'), false);
+  assert.equal(isFederationStatus('what is ALOha?'), false);
+});
+test('Federation evidence keeps unknown and failures distinct from success', () => {
+  const repositories = ['AI-Freedom-Trust','AIFT-Genesis','AIFT-OS','AIFT-Runtime','AIFT-Forge','VPS','www.aifreedomtrust.com'].map(repository => ({repository, main_sha:null,pull_requests:null,workflow_runs:null}));
+  repositories[0].main_sha = 'a'.repeat(40);
+  repositories[0].workflow_runs = {runs:[{id:123,status:'completed',conclusion:'failure'}],total:1,truncated:false};
+  const doc = {schema:'aift.federation.public-evidence.v1',observed_at:'2026-11-29T00:00:00Z',cached:false,repositories};
+  const out = formatEvidence(doc);
+  assert.match(out,/1 failure/);
+  assert.match(out,/Exact-main workflows: unknown/);
+  assert.match(out,/actions\/runs\/123/);
+  assert.throws(() => formatEvidence({...doc,repositories:[]}));
+  assert.match(snapshotStatus(registry,{}),/NOT live GitHub data/);
+});
