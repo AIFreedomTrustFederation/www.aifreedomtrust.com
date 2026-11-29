@@ -12,7 +12,7 @@ here changes the homepage or the other published pages.
 | Cross-frame messages | Accepted only from frames the shell created, from the expected origin, with the `{aift:1,type:'publish',topic,data}` shape; everything else is logged and dropped | `validateFrameMessage` |
 | App capabilities | Declared + implemented + (for loopback) granted by you; `financial`/`admin`/`device.actuators` never granted | `createBroker` |
 | Network | Origin must be in the manifest and in CSP `connect-src`; cross-origin requests omit credentials and refuse redirects; loopback uses `targetAddressSpace:'loopback'` | `broker.fetch` |
-| Local AI | Nothing contacts 127.0.0.1 until you allow it; companion uses a paired bearer token; no API keys | `os/js/apps/aetherion.mjs`, `os/js/companion.mjs` |
+| Local AI | Nothing contacts 127.0.0.1 until you allow it; the 8796 gateway uses a device-confirmed pairing code and an origin-bound, revocable bearer token; errors matched on `code`; legacy 8794 companion / 8080 server kept as compat fallbacks only when 8796 does not answer; the gateway's key-protected model server is never called; no API keys | `os/js/apps/aetherion.mjs`, `os/js/gateway.mjs`, `os/js/companion.mjs` |
 | Storage | Per-app namespaced keys `aift-os.app.<id>.*`; virtual folder `aift-os.vfs.v1` (256 KiB/file, 2 MiB, 500 entries, `..` refused); *Reset desktop* clears all `aift-os.*` | `broker`, `vfs.mjs`, `session.mjs` |
 | Pinned content | Every document and data file is checked against its SHA-256 pin before display; mismatches are shown as failures | `integrity.mjs`, `collection.mjs` |
 | Code execution | The only dynamic `import()` is the AetherCoin policy module, after its SHA-256 matches the pin; nothing from other repositories is executed | `os/js/apps/aethercoin.mjs` |
@@ -22,7 +22,7 @@ here changes the homepage or the other published pages.
 
 ```
 default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:;
-font-src 'self'; connect-src 'self' http://127.0.0.1:8794 http://127.0.0.1:8080
+font-src 'self'; connect-src 'self' http://127.0.0.1:8796 http://127.0.0.1:8794 http://127.0.0.1:8080
 https://raw.githubusercontent.com https://aifreedomtrustfederation.github.io;
 frame-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self';
 object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
@@ -48,7 +48,10 @@ financial/admin/actuators never granted even when declared; tampered grant
 storage cannot grant non-user permissions; loopback requires an explicit
 revocable grant; messaging requires both sides to declare it, size-limited;
 postMessage from unknown windows, wrong origins or malformed data rejected;
-VFS traversal and quota refused; companion over-claiming or malformed status
+VFS traversal and quota refused; gateway over-claiming or malformed status
+downgraded (ready without health+acceptance); every SPEC §8.8 error `code`
+mapped, error text never interpreted; streams without `[DONE]` shown as
+interrupted; legacy companion over-claiming or malformed status
 downgraded; denied capability never reported as reachable; CSP has no
 `unsafe-*` or wildcards; no inline scripts/styles/eval in the desktop.
 

@@ -2,7 +2,7 @@
   "manifestVersion": "0.1",
   "id": "org.aift.aetherion",
   "name": "Aetherion",
-  "description": "Native intelligence panel. After you grant loopback access it connects to the AIFT local companion on 127.0.0.1:8794 (paired token; shows not installed / installing / initializing / ready truthfully) or, failing that, to a llama.cpp-compatible server on 127.0.0.1:8080. Otherwise it runs in a clearly labelled deterministic mode that answers from system state and the pinned library, with no AI.",
+  "description": "Native intelligence panel. After you allow it, it uses the Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound token; ready/live/offline; edition badge; streaming with Stop), falling back to the legacy companion (8794) or model server (8080). Otherwise a labelled deterministic mode, with no AI.",
   "type": "intelligence-provider",
   "categories": [
     "artificial-intelligence",
@@ -35,6 +35,7 @@
   ],
   "requiredServices": [],
   "optionalServices": [
+    "org.aift.runtime.aetherion-gateway",
     "org.aift.runtime.local-inference"
   ],
   "runtime": {
@@ -44,12 +45,12 @@
   "permissions": [
     {
       "id": "network.loopback-ai",
-      "reason": "Only after you press Connect and allow it: talks to the AIFT companion (127.0.0.1:8794) and/or a model server (127.0.0.1:8080) on your own device. Prompts are sent only when you press Send.",
+      "reason": "Only after you press Connect and allow it: talks to Aetherion on your own device — the gateway (127.0.0.1:8796), or the legacy companion (8794) / model server (8080) if the gateway does not answer. Prompts are sent only when you press Send.",
       "required": true
     },
     {
       "id": "storage.local",
-      "reason": "Keeps the companion pairing token in this browser (namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear).",
+      "reason": "Keeps the pairing token(s) in this browser (gateway; legacy companion), namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear.",
       "required": false
     },
     {
@@ -60,17 +61,19 @@
   ],
   "network": {
     "origins": [
+      "http://127.0.0.1:8796",
       "http://127.0.0.1:8794",
       "http://127.0.0.1:8080"
     ],
-    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. No external AI provider and no API keys."
+    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Gateway 8796 first; legacy 8794/8080 only when it does not answer. The gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
   },
   "storage": {
     "kind": "localStorage",
     "keys": [
+      "aift-os.app.org.aift.aetherion.gatewayToken",
       "aift-os.app.org.aift.aetherion.companionToken"
     ],
-    "notes": "Pairing token for the local companion only; never leaves the device except to 127.0.0.1:8794."
+    "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796) and, for the legacy companion, its token (sent only to 127.0.0.1:8794)."
   },
   "identity": {
     "required": "guest",

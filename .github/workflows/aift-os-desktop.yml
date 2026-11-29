@@ -80,19 +80,30 @@ jobs:
           node tests/aift-os-desktop-browser.mjs
           echo "Tested commit $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           node -e "const r=require('./artifacts/aift-os/acceptance.json');console.log('### AIFT-OS acceptance\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
-      - name: Start the reference mock companion (loopback only, exact-origin allowlist)
+      - name: Start the Aetherion gateway emulator (aetherion-gateway/1 on 127.0.0.1:8796, exact-origin allowlist)
         run: |
-          AIFT_COMPANION_ORIGINS=http://127.0.0.1:4179 node tests/mock-companion.mjs 8794 /tmp/aift-companion-code >/tmp/aift-companion.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8794/aift/v1/companion >/dev/null && exit 0; sleep 1; done
-          cat /tmp/aift-companion.log; exit 1
-      - name: Phase II acceptance (apps, workspaces, security negatives, companion pairing, mobile)
+          AIFT_GATEWAY_ORIGINS=http://127.0.0.1:4179 node tests/mock-gateway.mjs 8796 /tmp/aift-gateway-code >/tmp/aift-gateway.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8796/aetherion/v1/status >/dev/null && exit 0; sleep 1; done
+          cat /tmp/aift-gateway.log; exit 1
+      - name: Phase II acceptance (apps, workspaces, security negatives, gateway pairing/streaming/Stop, mobile)
         env:
           AIFT_OS_BASE: http://127.0.0.1:4179/
           AIFT_OS_ARTIFACTS: artifacts/aift-os/phase2
-          AIFT_COMPANION_CODE_FILE: /tmp/aift-companion-code
+          AIFT_GATEWAY_CODE_FILE: /tmp/aift-gateway-code
         run: |
           node tests/aift-os-phase2-browser.mjs
-          node -e "const r=require('./artifacts/aift-os/phase2/acceptance.json');console.log('### AIFT-OS Phase II acceptance\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
+          node -e "const r=require('./artifacts/aift-os/phase2/acceptance.json');console.log('### AIFT-OS Phase II acceptance (gateway emulator)\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Legacy compat acceptance (no gateway; AIFT companion emulator on 127.0.0.1:8794)
+        env:
+          AIFT_OS_BASE: http://127.0.0.1:4179/
+          AIFT_OS_ARTIFACTS: artifacts/aift-os/legacy
+          AIFT_LEGACY_COMPANION_CODE_FILE: /tmp/aift-companion-code
+        run: |
+          pkill -f tests/mock-gateway.mjs || true
+          AIFT_COMPANION_ORIGINS=http://127.0.0.1:4179 node tests/mock-companion.mjs 8794 /tmp/aift-companion-code >/tmp/aift-companion.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8794/aift/v1/companion >/dev/null && break; sleep 1; done
+          node tests/aift-os-phase2-browser.mjs
+          node -e "const r=require('./artifacts/aift-os/legacy/acceptance.json');console.log('### AIFT-OS legacy compat acceptance (companion 8794)\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

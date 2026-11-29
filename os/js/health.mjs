@@ -1,6 +1,7 @@
 // Registry health service: measures each app's entry point for real.
 import { resolveSitePath } from './registry.mjs';
 import { fetchVerified } from './integrity.mjs';
+import { normalizeStatus } from './gateway.mjs';
 
 async function timed(fetchImpl, url, init = {}, ms = 8000) {
   const ctl = new AbortController();
@@ -45,9 +46,13 @@ export async function checkApp(app, { siteRoot, fetchImpl = globalThis.fetch, lo
       return { ...base, ok: bad.length === 0, detail: bad.length ? bad.join('; ') : `${good}/${library.documents.length} documents match SHA-256 pins (${library.source.commit.slice(0, 7)})` };
     }
     if (h.kind === 'loopback-probe') {
-      if (!probeLoopback || !loopbackFetch) return { ...base, ok: null, detail: 'Not probed: needs your permission in Aetherion (Connect to local Aetherion) and the loopback box ticked.' };
+      if (!probeLoopback || !loopbackFetch) return { ...base, ok: null, detail: 'Not probed: needs your permission in Aetherion (Connect to Aetherion on this device) and the loopback box ticked.' };
       const { res, ms } = await timed(loopbackFetch, h.target, {}, 2500);
-      return { ...base, ok: res.ok, detail: `HTTP ${res.status} in ${ms} ms` };
+      let extra = '';
+      if (res.ok && /\/aetherion\/v1\/status$/.test(h.target)) {
+        try { const s = normalizeStatus(await res.json()); extra = ` · gateway reports ${s.state}${s.edition ? ` (${s.edition} edition)` : ''}`; } catch { extra = ' · not a gateway status document'; }
+      }
+      return { ...base, ok: res.ok, detail: `HTTP ${res.status} in ${ms} ms${extra}` };
     }
     if (h.kind === 'builtin-selftest') {
       const mod = resolveSitePath(`os/js/apps/${app.entry.module}.mjs`, siteRoot);

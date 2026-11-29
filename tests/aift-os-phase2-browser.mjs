@@ -1,8 +1,11 @@
 // Phase II real-browser acceptance: security headers/CSP, new read-only apps,
-// workspaces/tiling/drag-and-drop, Files, Aetherion consent + companion.
-// Usage: AIFT_OS_BASE=<site root> [AIFT_COMPANION_CODE_FILE=/tmp/code] node tests/aift-os-phase2-browser.mjs
-// The companion end-to-end block runs only when AIFT_COMPANION_CODE_FILE is set
-// (a mock companion must be running on 127.0.0.1:8794 with this origin allowed).
+// workspaces/tiling/drag-and-drop, Files, Aetherion consent + local gateway.
+// Usage: AIFT_OS_BASE=<site root> [AIFT_GATEWAY_CODE_FILE=/tmp/code] [AIFT_GATEWAY_REAL=1] node tests/aift-os-phase2-browser.mjs
+// The gateway end-to-end block runs only when AIFT_GATEWAY_CODE_FILE is set and
+// an Aetherion gateway is listening on 127.0.0.1:8796 with this origin allowed:
+// tests/mock-gateway.mjs (emulator: offline → live → ready) or, with
+// AIFT_GATEWAY_REAL=1, the real AIFT-Runtime gateway + model (see
+// scripts/run_real_gateway_e2e.sh); the code file must receive the pairing code.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 
 let pw;
@@ -10,7 +13,9 @@ try { pw = await import('playwright'); } catch { pw = await import('playwright-c
 const { chromium, devices } = pw;
 const base = (process.env.AIFT_OS_BASE || 'http://127.0.0.1:4179/').replace(/\/?$/, '/');
 const out = process.env.AIFT_OS_ARTIFACTS || 'artifacts/aift-os-phase2';
-const codeFile = process.env.AIFT_COMPANION_CODE_FILE || '';
+const codeFile = process.env.AIFT_GATEWAY_CODE_FILE || '';
+const realGateway = process.env.AIFT_GATEWAY_REAL === '1';
+const legacyCodeFile = process.env.AIFT_LEGACY_COMPANION_CODE_FILE || ''; // legacy 8794 compat run (no gateway running)
 await mkdir(out, { recursive: true });
 const launch = { headless: true, args: ['--no-sandbox'] };
 if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
@@ -21,8 +26,8 @@ const origin = new URL(base).origin;
 const winSel = (app) => `.win[data-app="${app}"]`;
 function watch(page, sink) {
   page.on('pageerror', (e) => sink.errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_CONNECTION_REFUSED|net::ERR|Failed to load resource|127\.0\.0\.1:8(080|794)/.test(m.text())) sink.console.push(m.text()); });
-  page.on('request', (r) => { if (/^http:\/\/(127\.0\.0\.1|localhost):(8080|8794)/.test(r.url())) sink.loopback.push(r.url()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_CONNECTION_REFUSED|net::ERR|Failed to load resource|127\.0\.0\.1:\d+/.test(m.text())) sink.console.push(m.text()); });
+  page.on('request', (r) => { const u = new URL(r.url()); if (/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && u.origin !== origin) sink.loopback.push(r.url()); });
   page.on('response', (r) => { if (r.url().startsWith(origin) && r.status() >= 400) sink.http.push(`${r.status()} ${r.url().slice(origin.length)}`); });
 }
 async function ready(page) {
@@ -151,29 +156,70 @@ async function openApp(page, id) {
   });
   check(P, 'negative: injected inline script is blocked by CSP and counted', !cspBlocked.ran && cspBlocked.violations >= 1, JSON.stringify(cspBlocked));
 
-  // Aetherion consent flow (no companion expected unless the e2e block runs)
+  // Aetherion consent flow (no gateway expected unless the e2e block runs)
   await ae.locator('.ae-connect').click();
   check(P, 'Aetherion shows an explicit consent dialog before any loopback request', await ae.locator('.ae-consent').isVisible() && sink.loopback.length === 0);
   if (codeFile) {
+    const G = realGateway ? 'gateway (real)' : 'gateway (emulator)';
     await ae.locator('.ae-allow').click();
     await ae.locator('.ae-chip[data-state="not-paired"]').waitFor({ timeout: 15000 });
-    check(P, 'companion: discovered on 127.0.0.1:8794 → “not paired” shown truthfully', true);
+    check(P, `${G}: found on 127.0.0.1:8796 → “Not paired” shown truthfully`, true, await ae.locator('.ae-rt-detail').textContent());
+    check(P, `${G}: edition badge shown from the gateway`, /Community edition/.test(await ae.locator('.ae-edition').textContent()), await ae.locator('.ae-edition').textContent());
     await ae.locator('.ae-pair-start').click();
-    await page.waitForTimeout(500);
-    const code = (await readFile(codeFile, 'utf8')).trim();
+    let code = '';
+    for (let i = 0; i < 40 && !/^\d{6}$/.test(code); i++) { await page.waitForTimeout(250); code = (await readFile(codeFile, 'utf8').catch(() => '')).trim(); }
+    await ae.locator('.ae-pair input[name="code"]').fill(code === '000000' ? '111111' : '000000');
+    await ae.locator('.ae-pair button[type="submit"]').click();
+    await ae.locator('.ae-sys', { hasText: 'Pairing failed' }).last().waitFor({ timeout: 5000 });
+    check(P, `${G}: a wrong pairing code is refused (403) and nothing is shown as paired`, (await ae.locator('.ae-chip').getAttribute('data-state')) === 'not-paired');
     await ae.locator('.ae-pair input[name="code"]').fill(code);
     await ae.locator('.ae-pair button[type="submit"]').click();
-    await ae.locator('.ae-chip[data-state="installing"]').waitFor({ timeout: 10000 });
-    check(P, 'companion: paired with a one-time code; status “Installing 50%” shown as reported', /50%/.test(await ae.locator('.ae-chip').textContent()));
-    await ae.locator('.ae-chip[data-state="ready"]').waitFor({ timeout: 10000 });
-    check(P, 'companion: transitions to Ready only when model + inference report ready', true, await ae.locator('.ae-rt-detail').textContent());
+    if (!realGateway) {
+      await ae.locator('.ae-chip[data-state="offline"]').waitFor({ timeout: 10000 });
+      check(P, `${G}: paired; runtime “Offline” shown as reported (no inference claimed)`, /Offline/.test(await ae.locator('.ae-chip').textContent()) && (await ae.locator('.ae').getAttribute('data-mode')) === 'deterministic', await ae.locator('.ae-chip').textContent());
+      await ae.locator('.ae-chip[data-state="live"]').waitFor({ timeout: 10000 });
+      check(P, `${G}: “Live · not accepted” shown, chat stays deterministic`, (await ae.locator('.ae').getAttribute('data-mode')) === 'deterministic');
+    }
+    await ae.locator('.ae-chip[data-state="ready"]').waitFor({ timeout: 20000 });
+    check(P, `${G}: Ready only when the gateway reports health + acceptance`, true, await ae.locator('.ae-rt-detail').textContent());
+    // Streaming + Stop
+    await ae.locator('.ae-in').fill('Write a long numbered list counting from 1 to 200, one number per line.');
+    await ae.locator('.ae-in').press('Enter');
+    await ae.locator('.ae-stop').waitFor({ state: 'visible', timeout: 5000 });
+    await page.waitForFunction(() => { const m = document.querySelector('.win[data-app="org.aift.aetherion"] .ae-streaming .ae-msg'); return m && m.textContent !== 'Thinking locally…' && m.textContent.length > 3; }, null, { timeout: 120000 });
+    const partial = await ae.locator('.ae-streaming .ae-msg').textContent();
+    await ae.locator('.ae-stop').click();
+    await ae.locator('.ae-ai small', { hasText: 'Stopped' }).last().waitFor({ timeout: 10000 });
+    check(P, `${G}: reply streams token by token and Stop ends it`, (await ae.locator('.ae-send').isVisible()) && partial.length > 0, partial.slice(0, 60).replace(/\n/g, ' '));
+    await ae.locator('.ae-in').fill('Reply with one short friendly sentence.');
+    await ae.locator('.ae-in').press('Enter');
+    await ae.locator('.ae-ai small', { hasText: /^Generated locally/ }).last().waitFor({ timeout: 180000 });
+    const reply = await ae.locator('.ae-ai').last().locator('.ae-msg').textContent();
+    check(P, `${G}: full streamed reply through the gateway with the bearer token`, reply.trim().length > 0 && (realGateway || /Mock gateway reply/.test(reply)), reply.slice(0, 80));
+    check(P, `${G}: with the gateway answering, only 127.0.0.1:8796 is contacted (legacy 8794/8080 not tried; 18080 never)`, sink.loopback.length > 0 && sink.loopback.every((u) => u.startsWith('http://127.0.0.1:8796/')), [...new Set(sink.loopback.map((u) => new URL(u).port))].join(','));
+    await ae.locator('.ae-revoke').click();
+    await ae.locator('.ae-chip[data-state="not-connected"]').waitFor({ timeout: 5000 });
+    check(P, `${G}: Disconnect & revoke unpairs and forgets the token and the grant`, await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.gatewayToken')));
+  } else if (legacyCodeFile) {
+    const G = 'legacy companion 8794 (compat, kept per t41u)';
+    await ae.locator('.ae-allow').click();
+    await ae.locator('.ae-chip[data-state="not-paired"][data-via="companion"]').waitFor({ timeout: 15000 });
+    check(P, `${G}: with no 8796 gateway, the legacy companion is found and shown as not paired`, true, await ae.locator('.ae-chip').textContent());
+    await ae.locator('.ae-pair-start').click();
+    let code = '';
+    for (let i = 0; i < 40 && !/^\d{6,8}$/.test(code); i++) { await page.waitForTimeout(250); code = (await readFile(legacyCodeFile, 'utf8').catch(() => '')).trim(); }
+    await ae.locator('.ae-pair input[name="code"]').fill(code);
+    await ae.locator('.ae-pair button[type="submit"]').click();
+    await ae.locator('.ae-chip[data-state="ready"][data-via="companion"]').waitFor({ timeout: 15000 });
+    check(P, `${G}: paired; Ready only after the companion reports model + inference ready`, /legacy companion 8794/.test(await ae.locator('.ae-chip').textContent()), await ae.locator('.ae-chip').textContent());
     await ae.locator('.ae-in').fill('hello');
     await ae.locator('.ae-in').press('Enter');
     await ae.locator('.ae-ai', { hasText: 'Mock companion reply' }).waitFor({ timeout: 10000 });
-    check(P, 'companion: chat goes through the companion with the bearer token', true);
+    check(P, `${G}: chat works through the legacy companion`, /legacy AIFT companion/.test(await ae.locator('.ae-ai small').last().textContent()));
+    check(P, `${G}: gateway 8796 was tried first, then 8794`, sink.loopback[0]?.startsWith('http://127.0.0.1:8796/') && sink.loopback.some((u) => u.startsWith('http://127.0.0.1:8794/')), [...new Set(sink.loopback.map((u) => new URL(u).port))].join(','));
     await ae.locator('.ae-revoke').click();
     await ae.locator('.ae-chip[data-state="not-connected"]').waitFor({ timeout: 5000 });
-    check(P, 'companion: Disconnect & revoke forgets the token and the grant', await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.companionToken')));
+    check(P, `${G}: Disconnect & revoke forgets the legacy token and the grant`, await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.companionToken')));
   } else {
     await ae.locator('.ae-cancel').click();
   }
@@ -226,7 +272,7 @@ async function openApp(page, id) {
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
-const report = { base, at: new Date().toISOString(), companionE2E: Boolean(codeFile), total: results.length, passed: results.length - failed.length, failed: failed.length, results };
+const report = { base, at: new Date().toISOString(), gatewayE2E: codeFile ? (realGateway ? 'real' : 'emulator') : (legacyCodeFile ? 'legacy-companion' : 'none'), total: results.length, passed: results.length - failed.length, failed: failed.length, results };
 await writeFile(`${out}/acceptance.json`, JSON.stringify(report, null, 2));
 console.log(`\n${report.passed}/${report.total} checks passed against ${base}`);
 process.exit(failed.length ? 1 : 0);

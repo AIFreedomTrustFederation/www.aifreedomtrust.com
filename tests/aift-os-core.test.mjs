@@ -7,7 +7,8 @@ import { searchApps, isLaunchable, resolveSitePath } from '../os/js/registry.mjs
 import { sanitizeSession, loadSettings, DEFAULT_SETTINGS } from '../os/js/session.mjs';
 import { renderMarkdown, escapeHtml, slugify } from '../os/js/markdown.mjs';
 import { sha256Hex, fetchVerified } from '../os/js/integrity.mjs';
-import { probe, deterministicReply } from '../os/js/aetherion-core.mjs';
+import { deterministicReply } from '../os/js/aetherion-core.mjs';
+import { createGateway } from '../os/js/gateway.mjs';
 import { checkApp } from '../os/js/health.mjs';
 
 const registry = JSON.parse(await readFile(new URL('../os/data/registry.json', import.meta.url), 'utf8'));
@@ -109,14 +110,14 @@ test('integrity: pinned library files match their SHA-256 and tampering is refus
   assert.equal(r.text, undefined, 'mismatched content is never returned');
 });
 
-test('aetherion: probe reports unreachable truthfully and reachable with models', async () => {
-  const down = await probe(async () => { throw new TypeError('Failed to fetch'); });
+test('aetherion: gateway status reports unreachable truthfully and ready only when the gateway proves it', async () => {
+  const down = await createGateway(async () => { throw new TypeError('Failed to fetch'); }).status();
   assert.equal(down.state, 'unreachable');
-  const up = await probe(async (url) => (url.endsWith('/health') ? new Response('{"status":"ok"}') : new Response('{"data":[{"id":"aetherion.gguf"}]}')));
-  assert.equal(up.state, 'reachable');
-  assert.deepEqual(up.models, ['aetherion.gguf']);
-  const bad = await probe(async () => new Response('', { status: 503 }));
-  assert.equal(bad.state, 'unreachable');
+  const doc = { service: 'aetherion-gateway', protocol: 'aetherion-gateway/1', version: '0.1.0', state: 'ready', health: true, accepted: true, edition: 'community', authorized: true, pairing: 'code-confirmation' };
+  const up = await createGateway(async () => new Response(JSON.stringify(doc))).status('x'.repeat(43));
+  assert.equal(up.state, 'ready'); assert.equal(up.edition, 'community');
+  const bad = await createGateway(async () => new Response(JSON.stringify({ error: 'host not allowed', code: 'host_not_allowed' }), { status: 421 })).status();
+  assert.equal(bad.state, 'unreachable'); assert.equal(bad.code, 'host_not_allowed');
 });
 
 test('aetherion deterministic mode only answers from known facts', () => {

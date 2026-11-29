@@ -27,7 +27,7 @@ evaluation* panel. It downloads nothing and runs no inference.
 
 ## Recommendation
 
-Defer. Use the native local companion (`runtime-app-contracts.md` §5.1) as the
+Defer. Use the native Aetherion gateway on 127.0.0.1:8796 (`runtime-app-contracts.md` §5.1) as the
 primary path. Revisit with a small, licence-cleared model (≤ 1–2B, 4-bit), a
 separate `/os/lab/` path with its own CSP/COEP, and device benchmarks recorded
 as evidence. Never fall back to external AI APIs.

@@ -7,10 +7,11 @@ import { createVfs, normalizePath, MAX_FILE } from '../os/js/vfs.mjs';
 import { createWindowManager } from '../os/js/wm.mjs';
 import { validate, outline } from '../os/js/jsonschema.mjs';
 import { runScenario, format } from '../os/js/aethercoin-sim-core.mjs';
-import { createCompanion, normalizeStatus, validToken, PROTOCOL } from '../os/js/companion.mjs';
+import { createGateway, normalizeStatus, parseSse, validToken, PROTOCOL, GATEWAY_BASE, ERROR_CODES } from '../os/js/gateway.mjs';
+import * as legacy from '../os/js/companion.mjs';
+import { probe } from '../os/js/aetherion-core.mjs';
 import { evaluateDevice } from '../os/js/webgpu-eval.mjs';
 import { buildGraph } from '../os/js/apps/mysterion.mjs';
-import { probe } from '../os/js/aetherion-core.mjs';
 
 const read = async (p) => JSON.parse(await readFile(new URL(`../${p}`, import.meta.url), 'utf8'));
 const registry = await read('os/data/registry.json');
@@ -20,7 +21,7 @@ const app = (id, perms, origins = [], extra = {}) => ({ id, permissions: perms.m
 const apps = {
   a: app('a', ['network.same-origin', 'storage.local', 'messaging'], ['self']),
   b: app('b', ['messaging']),
-  ai: app('ai', ['network.loopback-ai'], ['http://127.0.0.1:8794', 'http://127.0.0.1:8080']),
+  ai: app('ai', ['network.loopback-ai'], ['http://127.0.0.1:8796', 'http://127.0.0.1:8794', 'http://127.0.0.1:8080']),
   evil: app('evil', ['financial', 'admin', 'device.actuators', 'identity.write', 'network.external'], ['https://example.org']),
   planned: app('planned', ['network.same-origin'], ['self'], { readiness: { launch: null } }),
 };
@@ -55,15 +56,15 @@ test('negative: privilege escalation — financial/admin/actuators are never gra
 
 test('broker: loopback needs an explicit revocable grant and uses targetAddressSpace loopback', async () => {
   const s = memStore(); const b = mkBroker(s);
-  await assert.rejects(b.fetch('ai', 'http://127.0.0.1:8080/health', {}, okFetch), /explicit permission/);
+  await assert.rejects(b.fetch('ai', 'http://127.0.0.1:8796/aetherion/v1/status', {}, okFetch), /explicit permission/);
   b.grant('ai', 'network.loopback-ai');
-  const r = await b.fetch('ai', 'http://127.0.0.1:8080/health', {}, okFetch);
+  const r = await b.fetch('ai', 'http://127.0.0.1:8796/aetherion/v1/status', {}, okFetch);
   assert.equal(r.init.targetAddressSpace, 'loopback');
   assert.equal(r.init.credentials, 'omit');
   await assert.rejects(b.fetch('ai', 'http://127.0.0.1:9999/', {}, okFetch), /not listed/);
   assert.ok(mkBroker(s).hasGrant('ai', 'network.loopback-ai'), 'grant persists');
   b.revoke('ai', 'network.loopback-ai');
-  await assert.rejects(b.fetch('ai', 'http://127.0.0.1:8080/health', {}, okFetch), /explicit permission/);
+  await assert.rejects(b.fetch('ai', 'http://127.0.0.1:8796/aetherion/v1/status', {}, okFetch), /explicit permission/);
 });
 
 test('negative: tampered grant storage cannot grant non-user permissions', () => {
@@ -169,32 +170,127 @@ test('aethercoin: simulator reproduces the upstream biozoe-sim at the pinned com
   assert.throws(() => runScenario(policy, seed, { years: 60 }), /at most/);
 });
 
-test('companion: status is reported truthfully; malformed or over-claiming status is downgraded', () => {
-  assert.equal(normalizeStatus({ protocol: PROTOCOL, state: 'ready', model: { installed: true }, inference: { ready: true } }).state, 'ready');
-  assert.equal(normalizeStatus({ protocol: PROTOCOL, state: 'ready', model: { installed: false }, inference: { ready: true } }).state, 'initializing');
-  assert.equal(normalizeStatus({ protocol: PROTOCOL, state: 'awesome' }).state, 'error');
-  assert.equal(normalizeStatus({ protocol: 'other/9', state: 'ready' }).state, 'error');
+test('gateway: status is reported truthfully; malformed or over-claiming status is downgraded', () => {
+  const ok = { service: 'aetherion-gateway', protocol: PROTOCOL, version: '0.1.0', health: true, accepted: true, edition: 'community', authorized: true, pairing: 'code-confirmation' };
+  assert.equal(GATEWAY_BASE, 'http://127.0.0.1:8796');
+  assert.equal(normalizeStatus({ ...ok, state: 'ready' }).state, 'ready');
+  assert.equal(normalizeStatus({ ...ok, state: 'ready', accepted: false }).state, 'live', 'ready needs acceptance');
+  assert.equal(normalizeStatus({ ...ok, state: 'ready', health: false }).state, 'offline', 'ready needs health');
+  assert.equal(normalizeStatus({ ...ok, state: 'live', health: false }).state, 'offline');
+  assert.equal(normalizeStatus({ ...ok, state: 'offline', health: false }).state, 'offline');
+  assert.equal(normalizeStatus({ ...ok, state: 'awesome' }).state, 'error');
+  assert.equal(normalizeStatus({ ...ok, protocol: 'aift-companion/0.1', state: 'ready' }).state, 'error');
   assert.equal(normalizeStatus(null).state, 'error');
-  assert.equal(normalizeStatus({ protocol: PROTOCOL, state: 'installing', progress: 0.4 }).progress, 0.4);
-  assert.equal(normalizeStatus({ protocol: PROTOCOL, state: 'installing', progress: 7 }).progress, null);
+  assert.equal(normalizeStatus({ ...ok, state: 'ready', edition: 'research' }).edition, 'research');
+  assert.equal(normalizeStatus({ ...ok, state: 'ready', edition: '<b>x</b>' }).edition, null);
+  assert.equal(normalizeStatus({ ...ok, state: 'ready', authorized: 'yes' }).authorized, false);
   assert.equal(validToken('short'), false);
   assert.equal(validToken('a'.repeat(43)), true);
 });
 
-test('companion: pairing, bearer auth, unauthorized and chat over a mock daemon', async () => {
+test('gateway: SSE parsing handles chunks split anywhere and [DONE]', () => {
+  const chunk = (c) => `data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}\n\n`;
+  const all = chunk('Hel') + chunk('lo') + 'data: [DONE]\n\n';
+  let buf = ''; let out = ''; let done = false;
+  for (const piece of all.match(/.{1,7}/gs)) { buf += piece; const p = parseSse(buf); buf = p.rest; out += p.tokens.join(''); done ||= p.done; }
+  assert.equal(out, 'Hello'); assert.ok(done);
+});
+
+test('gateway: pairing, bearer auth, error codes, streaming and Stop over an emulated gateway', async () => {
+  const token = 'T'.repeat(43); const calls = [];
+  const sse = (parts, hang = false) => new ReadableStream({ start(c) { for (const p of parts) c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`)); if (!hang) { c.enqueue(new TextEncoder().encode('data: [DONE]\n\n')); c.close(); } } });
+  const gw = async (url, init = {}) => {
+    calls.push([url, init]);
+    const path = new URL(url).pathname; const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
+    const authed = init.headers?.authorization === `Bearer ${token}`;
+    if (path === '/aetherion/v1/status') return j({ service: 'aetherion-gateway', protocol: PROTOCOL, version: '0.1.0', state: 'ready', health: true, accepted: true, edition: 'community', authorized: authed, pairing: 'code-confirmation' });
+    if (path === '/aetherion/v1/pair/start') return calls.filter(([u]) => u.endsWith('/pair/start')).length > 1 ? j({ error: 'pairing temporarily limited', code: 'pairing_rate_limited' }, 429) : j({ pairing_id: 'p1', expires_in: 120 });
+    if (path === '/aetherion/v1/pair/complete') { const b = JSON.parse(init.body); return b.pairing_id === 'p1' && b.code === '123456' ? j({ token, expires_in: 2592000 }) : j({ error: 'pairing failed', code: 'pairing_failed' }, 403); }
+    if (!authed) return j({ error: 'unauthorized', code: 'unauthorized' }, 401);
+    if (path === '/v1/models') return j({ data: [{ id: 'qwen2.5-0.5b-instruct-q4km' }] });
+    if (path === '/v1/chat/completions') { const b = JSON.parse(init.body); if (b.stream !== true || !Number.isInteger(b.max_tokens)) return j({ error: 'invalid generation options', code: 'invalid_generation_options' }, 400); return new Response(sse(['Hi', ' there'], b.messages.at(-1).content === 'hang'), { status: 200, headers: { 'content-type': 'text/event-stream' } }); }
+    return j({ error: 'not found' }, 404);
+  };
+  const g = createGateway(gw);
+  const s0 = await g.status(); assert.equal(s0.state, 'ready'); assert.equal(s0.authorized, false);
+  const { pairingId, expiresIn } = await g.startPairing(); assert.equal(pairingId, 'p1'); assert.equal(expiresIn, 120);
+  await assert.rejects(g.startPairing(), (e) => e.code === 'pairing_rate_limited' && e.status === 429);
+  await assert.rejects(g.completePairing(pairingId, '000000'), (e) => e.code === 'pairing_failed' && e.status === 403);
+  await assert.rejects(g.completePairing(pairingId, '12345'), /exactly 6 digits/);
+  const r = await g.completePairing(pairingId, '123456');
+  assert.equal((await g.status(r.token)).authorized, true);
+  assert.deepEqual(await g.models(r.token), ['qwen2.5-0.5b-instruct-q4km']);
+  await assert.rejects(g.models('x'.repeat(40)), (e) => e.code === 'unauthorized');
+  const seen = [];
+  const out = await g.chatStream(r.token, null, [{ role: 'user', content: 'x' }], { onToken: (t) => seen.push(t) });
+  assert.equal(out.text, 'Hi there'); assert.deepEqual(seen, ['Hi', ' there']); assert.equal(out.stopped, false);
+  const stop = new AbortController();
+  const p = g.chatStream(r.token, null, [{ role: 'user', content: 'hang' }], { signal: stop.signal, onToken: () => stop.abort() });
+  const stopped = await p; assert.equal(stopped.stopped, true); assert.equal(stopped.text, 'Hi');
+  assert.ok(!calls.some(([, i]) => i.credentials === 'include'), 'no cookies');
+  assert.ok(calls.every(([u]) => u.startsWith('http://127.0.0.1:8796/')), 'only the 8796 gateway is called');
+  for (const [status, code] of [[400, 'invalid_request'], [400, 'invalid_generation_options'], [400, 'origin_required'], [401, 'unauthorized'], [403, 'origin_not_allowed'], [403, 'pairing_failed'], [404, 'not_found'], [421, 'host_not_allowed'], [429, 'pairing_rate_limited'], [503, 'runtime_offline'], [504, 'runtime_timeout']]) {
+    const e = await createGateway(async () => new Response(JSON.stringify({ error: 'misleading text: unauthorized', code }), { status })).status();
+    assert.equal(e.state, 'unreachable'); assert.equal(e.code, code, `${status} ${code}`); assert.equal(e.reason, ERROR_CODES[code]);
+  }
+  // matches on code, never on text; relayed llama-server errors (no code) fall back to the status
+  const relayed = await createGateway(async () => new Response(JSON.stringify({ error: { message: 'unauthorized-ish', type: 'invalid_request_error' } }), { status: 400 })).status();
+  assert.equal(relayed.code, 'http_400');
+  const textOnly = await createGateway(async () => new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })).status();
+  assert.equal(textOnly.code, 'http_401', 'error text alone is never interpreted');
+  // a stream that ends without [DONE] is interrupted, not complete
+  const cut = createGateway(async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: 'part' } }] })}\n\n`)); c.close(); } }), { status: 200 }));
+  const ci = await cut.chatStream(token, null, [{ role: 'user', content: 'x' }]);
+  assert.equal(ci.text, 'part'); assert.equal(ci.interrupted, true); assert.equal(ci.stopped, false);
+  assert.equal(out.interrupted, false);
+  const down = await createGateway(async () => { throw new TypeError('Failed to fetch'); }).status();
+  assert.equal(down.state, 'unreachable');
+});
+
+test('aetherion: a denied capability is reported as not-permitted, never ready', async () => {
+  const b = mkBroker();
+  const r = await createGateway((u, i) => b.fetch('ai', u, i, okFetch)).status();
+  assert.equal(r.state, 'not-permitted');
+});
+
+test('aetherion: gateway first; legacy 8794/8080 only when 8796 does not answer; 18080 never', async () => {
+  const src = await readFile(new URL('../os/js/apps/aetherion.mjs', import.meta.url), 'utf8');
+  const i = src.indexOf("if (s.state === 'unreachable' && await probeLegacy(");
+  assert.ok(i > 0 && src.indexOf('gateway.status(') < i, 'legacy probe only after the gateway status failed');
+  for (const f of ['os/js/gateway.mjs', 'os/js/apps/aetherion.mjs', 'os/js/aetherion-core.mjs', 'os/js/companion.mjs', 'os/js/health.mjs', 'os/js/main.mjs']) {
+    const s = await readFile(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.ok(!/127\.0\.0\.1:18080/.test(s), `${f} must not reference the key-protected model server`);
+  }
+  const m = await read('federation/manifests/org.aift.aetherion.aift.app.json');
+  assert.deepEqual(m.network.origins, ['http://127.0.0.1:8796', 'http://127.0.0.1:8794', 'http://127.0.0.1:8080']);
+});
+
+test('legacy companion (8794, kept per t41u): status is reported truthfully; malformed or over-claiming status is downgraded', () => {
+  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'ready', model: { installed: true }, inference: { ready: true } }).state, 'ready');
+  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'ready', model: { installed: false }, inference: { ready: true } }).state, 'initializing');
+  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'awesome' }).state, 'error');
+  assert.equal(legacy.normalizeStatus({ protocol: 'other/9', state: 'ready' }).state, 'error');
+  assert.equal(legacy.normalizeStatus(null).state, 'error');
+  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'installing', progress: 0.4 }).progress, 0.4);
+  assert.equal(legacy.normalizeStatus({ protocol: legacy.PROTOCOL, state: 'installing', progress: 7 }).progress, null);
+  assert.equal(legacy.validToken('short'), false);
+  assert.equal(legacy.validToken('a'.repeat(43)), true);
+});
+
+test('legacy companion (8794, kept per t41u): pairing, bearer auth, unauthorized and chat over a mock daemon', async () => {
   const token = 'T'.repeat(43); const calls = [];
   const daemon = async (url, init = {}) => {
     calls.push([url, init]);
     const path = new URL(url).pathname; const j = (o, s = 200) => ({ ok: s < 300, status: s, text: async () => JSON.stringify(o) });
-    if (path === '/aift/v1/companion') return j({ protocol: PROTOCOL, name: 'aiftd', version: '0.1.0', pairing: 'code' });
+    if (path === '/aift/v1/companion') return j({ protocol: legacy.PROTOCOL, name: 'aiftd', version: '0.1.0', pairing: 'code' });
     if (path === '/aift/v1/pair' && init.method === 'POST') return j({ pairingId: 'p1' });
     if (path === '/aift/v1/pair/confirm') return JSON.parse(init.body).code === '123456' ? j({ token }) : j({ error: 'wrong code' }, 403);
     if (init.headers?.authorization !== `Bearer ${token}`) return j({ error: 'no' }, 401);
-    if (path === '/aift/v1/status') return j({ protocol: PROTOCOL, state: 'ready', model: { id: 'aetherion', installed: true, verified: true, sha256: 'a'.repeat(64) }, inference: { ready: true } });
+    if (path === '/aift/v1/status') return j({ protocol: legacy.PROTOCOL, state: 'ready', model: { id: 'aetherion', installed: true, verified: true, sha256: 'a'.repeat(64) }, inference: { ready: true } });
     if (path === '/aift/v1/chat/completions') return j({ model: 'aetherion', choices: [{ message: { content: 'hi' } }] });
     return j({}, 404);
   };
-  const c = createCompanion(daemon);
+  const c = legacy.createCompanion(daemon);
   assert.equal((await c.discover()).present, true);
   const { pairingId } = await c.startPairing();
   await assert.rejects(c.confirmPairing(pairingId, '000000'), /wrong code/);
@@ -204,11 +300,11 @@ test('companion: pairing, bearer auth, unauthorized and chat over a mock daemon'
   assert.equal((await c.status('x'.repeat(40))).state, 'unauthorized');
   assert.equal((await c.chat(r.token, 'aetherion', [{ role: 'user', content: 'x' }])).text, 'hi');
   assert.ok(!calls.some(([, i]) => i.credentials === 'include'), 'no cookies');
-  const down = createCompanion(async () => { throw new TypeError('Failed to fetch'); });
+  const down = legacy.createCompanion(async () => { throw new TypeError('Failed to fetch'); });
   assert.equal((await down.discover()).present, false);
 });
 
-test('aetherion: a denied capability is reported as not-permitted, never reachable', async () => {
+test('legacy direct 8080 (kept per t41u): a denied capability is reported as not-permitted', async () => {
   const b = mkBroker();
   const r = await probe((u, i) => b.fetch('ai', u, i, okFetch), 'http://127.0.0.1:8080');
   assert.equal(r.state, 'not-permitted');

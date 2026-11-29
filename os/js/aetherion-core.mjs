@@ -1,7 +1,12 @@
-// Aetherion provider client + deterministic fallback.
-// The hosted desktop never calls an external AI service. It only talks to a
-// local Aetherion server on loopback, and only when that server answers.
+// Aetherion helpers: browser loopback permission, the LEGACY direct client and
+// the deterministic fallback. The hosted desktop never calls an external AI
+// service. Primary path: the Aetherion gateway on 127.0.0.1:8796
+// (os/js/gateway.mjs). Kept as compat paths until their replacement passes
+// physical acceptance (owner condition t41u): the AIFT companion on 8794
+// (os/js/companion.mjs) and a direct llama.cpp-compatible server on 8080 (here).
+// They are tried only when the 8796 gateway does not answer.
 export const AETHERION_BASE = 'http://127.0.0.1:8080';
+export const LEGACY_DIRECT_BASE = AETHERION_BASE;
 
 async function timed(fetchImpl, url, init = {}, ms = 2500) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -56,7 +61,7 @@ export function deterministicReply(input, ctx) {
   if (!q || lower === 'help' || lower === '?') {
     return res('Deterministic mode (no AI inference is running). Commands: "status", "apps", "open <app>", "search <words>", "health", "about".');
   }
-  if (lower === 'about') return res('Aetherion is the Federation\'s native intelligence. In this browser it can use a local Aetherion server at 127.0.0.1:8080 when one answers. Right now it is not connected, so I only answer from the registry, system status and the pinned Covenant Library.');
+  if (lower === 'about') return res('Aetherion is the Federation\'s native intelligence. In this browser it can use Aetherion on your own device through its local gateway (127.0.0.1:8796) after you allow it and pair this browser; older local setups (companion on 8794, model server on 8080) still work as fallbacks. Right now it is not connected, so I only answer from the registry, system status and the pinned Covenant Library.');
   if (lower === 'status') {
     const s = ctx.status || {};
     return res(`Registry: ${apps.length} apps (${Object.entries(s.byStatus || {}).map(([k, v]) => `${v} ${k}`).join(', ')}). Network: ${s.online ? 'online' : 'offline'}. Aetherion: ${s.aetherion || 'not probed'}. Last health run: ${s.health || 'not run yet'}.`);

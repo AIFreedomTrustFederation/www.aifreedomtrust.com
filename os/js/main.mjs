@@ -317,6 +317,7 @@ os.moveFocusedToWorkspace = (delta) => {
 
 // ------------------------------------------------------------------- dock
 function renderDock() {
+  if (!os.registry) return; // wm events can fire before the registry has loaded
   const pinned = os.registry.apps.filter((a) => isLaunchable(a) && a.readiness.launch !== 'new-tab');
   const running = new Set(wm.list().map((w) => w.appId));
   const focusedApp = wm.get(wm.focused())?.appId;
@@ -339,6 +340,7 @@ $('#dock').addEventListener('click', (e) => {
 
 // --------------------------------------------------------- desktop icons
 function renderDesktopIcons() {
+  if (!os.registry) return;
   const apps = os.registry.apps.filter(isLaunchable);
   const html = apps.map((a) => `<button type="button" class="desk-icon" draggable="${a.readiness.launch !== 'new-tab'}" data-app="${escapeHtml(a.id)}">${iconHtml(a)}<span>${escapeHtml(a.name)}</span>${a.readiness.launch === 'new-tab' ? '<small>opens new tab</small>' : ''}</button>`).join('');
   $('#desktop-icons').innerHTML = html;
@@ -422,7 +424,7 @@ const ENFORCEMENT = {
   'network.same-origin': 'Broker: same-origin only, and the /os/ Content-Security-Policy blocks every other origin not listed for an app.',
   'network.github-raw': 'Broker: raw.githubusercontent.com only, only when you press Verify; no credentials sent.',
   'network.github-pages': 'Broker: read-only probes to listed *.github.io origins when Registry Health runs.',
-  'network.loopback-ai': 'Needs your explicit grant (revocable in Settings) plus the browser\'s loopback permission; 127.0.0.1:8080 only; prompts sent only when you press Send.',
+  'network.loopback-ai': 'Needs your explicit grant (revocable in Settings) plus the browser\'s loopback permission; the Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound token), or the legacy companion 8794 / model server 8080 if it does not answer; prompts sent only when you press Send.',
   'network.external': 'Opens in a new tab with noopener after you confirm; AIFT-OS does not embed it.',
   'storage.local': 'Broker: keys namespaced to this app, on this device only; Settings → Clear removes them.',
   'filesystem.read': 'Broker: the AIFT-OS virtual folder in this browser only — not your computer\'s files.',
@@ -492,7 +494,7 @@ function commands() {
   for (const w of wm.list()) cmds.push({ label: `Switch to ${w.title}`, hint: 'window', run: () => wm.focus(w.id), keys: w.title });
   cmds.push(
     { label: 'Run registry health check', hint: 'system', run: () => os.openApp('org.aift.system.health', { view: 'run' }) },
-    { label: 'Aetherion: connect or probe (127.0.0.1:8080)', hint: 'system', run: () => os.openApp('org.aift.aetherion') },
+    { label: 'Aetherion: connect to this device (127.0.0.1:8796)', hint: 'system', run: () => os.openApp('org.aift.aetherion') },
     { label: 'Tile all windows', hint: 'windows · Alt+Shift+T', run: () => wm.tile() },
     { label: 'Snap focused window left', hint: 'windows · Alt+Shift+←', run: () => wm.focused() && wm.snap(wm.focused(), 'left') },
     { label: 'Snap focused window right', hint: 'windows · Alt+Shift+→', run: () => wm.focused() && wm.snap(wm.focused(), 'right') },

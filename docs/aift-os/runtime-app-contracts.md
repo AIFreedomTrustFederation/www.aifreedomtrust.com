@@ -122,14 +122,75 @@ failures as failures.
   content type and an expected string for pages; SHA-256 for pinned content; CORS
   status for external sites; builtin module availability. Loopback probes run only
   on user request.
-* **Aetherion** (`os/js/apps/aetherion.mjs`) first looks for the AIFT local
-  companion (§5.1) on `http://127.0.0.1:8794`, then for a direct
-  llama.cpp-compatible server on `http://127.0.0.1:8080` (`/health`,
-  `/v1/models`, `/v1/chat/completions`). Nothing on loopback is contacted until
-  you allow it. When neither answers it uses a deterministic mode that answers
-  only from the registry, system state and the pinned library, and says so.
+* **Aetherion** (`os/js/apps/aetherion.mjs`) connects, after your consent, in
+  this order: (1) the **Aetherion gateway** `aetherion-gateway/1` on
+  `http://127.0.0.1:8796` (§5.1) — the primary path; (2) only if 8796 does not
+  answer, the **legacy AIFT companion** `aift-companion/0.1` on
+  `http://127.0.0.1:8794` (§5.2); (3) then a **legacy direct**
+  llama.cpp-compatible server on `http://127.0.0.1:8080` (§5.3). Paths 2 and 3
+  are existing local services that stay supported until the gateway passes
+  physical acceptance on the owner's device (owner condition t41u); they are
+  not removed. Nothing on loopback is contacted until you allow it. When
+  nothing answers it uses a deterministic mode that answers only from the
+  registry, system state and the pinned library, and says so.
 
-### 5.1 AIFT local companion connector — `aift-companion/0.1`
+### 5.1 Aetherion gateway connector — `aetherion-gateway/1` (primary)
+
+**Authoritative contract:** AIFT-Runtime `docs/aetherion-bootstrap/SPEC.md` §8
+(branch `docs/aetherion-bootstrap-spec`, PR #21; implementation
+`runtime/bootstrap/aetherion_bootstrap/gateway.py`, PR #22). This section only
+records how the desktop implements it; if they differ, SPEC §8 wins and this
+desktop is fixed. Browser side: `os/js/gateway.mjs`. Test emulator:
+`tests/mock-gateway.mjs`. Real end-to-end runner: `tests/run-real-gateway-e2e.sh`.
+
+* **Endpoints used:** `GET /aetherion/v1/status` (optional bearer),
+  `POST /aetherion/v1/pair/start` (`{}`), `POST /aetherion/v1/pair/complete`
+  (`{pairing_id, code}` — exactly 6 digits), `GET /v1/models`,
+  `POST /v1/chat/completions` (`stream: true`, `max_tokens: 512`),
+  `DELETE /aetherion/v1/pair`. The gateway's own model server (port 18080) is
+  key-protected and never called by the desktop.
+* **Status:** `protocol` must be `aetherion-gateway/1` (anything else → *Error*).
+  The chip shows *Ready* only for `state == "ready"` **and** `health` and
+  `accepted` true; `ready` without them is downgraded to *Live* / *Offline*.
+  *Live · not accepted* and *Offline · runtime not running* keep the
+  deterministic mode; the panel re-checks every 5 s while open.
+  `authorized: false` → pairing form.
+* **Edition badge:** `community` → "Community edition"; `research` →
+  "Research edition · non-commercial research/evaluation only" (the notice
+  SPEC §8.5 requires); `null` → no badge.
+* **Pairing:** consent dialog → `pair/start` from the page origin → the code is
+  shown **on the device** only → the user types it → `pair/complete` from the
+  same origin → session token (30 days, bound to that exact origin) stored as
+  `aift-os.app.org.aift.aetherion.gatewayToken`, sent only as
+  `Authorization: Bearer`. *Disconnect & revoke* → `DELETE /aetherion/v1/pair`,
+  token and grant forgotten. The gateway **owner token** is never requested or
+  accepted by the web page.
+* **Errors:** every gateway error body is `{"error", "code"}`; the desktop
+  matches on `code` only: `invalid_request`, `invalid_generation_options`,
+  `origin_required`, `unauthorized` (token dropped → pair again),
+  `origin_not_allowed`, `pairing_failed`, `not_found`, `host_not_allowed`,
+  `pairing_rate_limited` (wait ≥ 2 s), `runtime_offline`, `runtime_timeout`.
+  A body without `code` (relayed llama-server error) is reported by HTTP status
+  (`http_<status>`), never by its text. A fetch `TypeError` (unreachable, LNA
+  denied, or `403 origin_not_allowed`, which has no CORS headers) → truthful
+  offline state, then the legacy paths.
+* **Streaming:** SSE `data:` deltas render as they arrive; *Stop* aborts the
+  fetch (the gateway closes upstream). A stream that ends without
+  `data: [DONE]` is labelled **Interrupted**, not complete.
+* **Origins:** the desktop works only from origins the owner allowlists
+  exactly in the gateway (`serve --allow-origin https://<exact-host>` or
+  `gateway.json`). Production `https://aifreedomtrust.com` /
+  `https://www.aifreedomtrust.com` are built in. For a Cloudflare preview, add
+  that one preview's exact HTTPS origin; **the `*.aifreedomtrust.pages.dev`
+  pattern stays disabled** (owner condition t41u) and the desktop does not rely
+  on it. Each origin pairs separately and its token works only from that origin.
+* **CSP:** `/os/*` `connect-src` includes `http://127.0.0.1:8796` (plus the
+  legacy `8794` and `8080`).
+
+### 5.2 Legacy AIFT companion connector — `aift-companion/0.1` (compat, kept)
+
+Kept as a fallback for the owner's existing local service on 8794 until the
+8796 gateway passes physical acceptance. Tried only when 8796 does not answer.
 
 The browser side is `os/js/companion.mjs`; a reference mock that passes the
 desktop's acceptance tests is `tests/mock-companion.mjs` (test fixture, not a
@@ -211,8 +272,18 @@ Request bodies ≤ 64 KiB except chat.
    removes the grant.
 
 Chip states and causes: *Not connected* (no grant), *Blocked by browser*
-(loopback permission denied and nothing answered), *Offline* (nothing answered),
-*Not paired*, *Token rejected*, then the daemon states above.
+(loopback permission denied and nothing answered), *Offline · nothing answered*,
+*Not paired*, *Token rejected*, then the daemon states above, each suffixed
+“· legacy companion 8794”.
+
+### 5.3 Legacy direct server — `127.0.0.1:8080` (compat, kept)
+
+A llama.cpp-compatible server started by AIFT-Runtime `runtime/ai/start.sh`
+(`/health`, `/v1/models`, `/v1/chat/completions`, non-streaming). Tried only
+when neither 8796 nor 8794 answers; it needs that server's own `--cors-origins`
+to name the exact page origin. Shown as *Ready · legacy server 8080* with no
+pairing, acceptance check or edition (the panel says so). Kept until the
+gateway passes physical acceptance.
 
 ## 6. Hosting boundary
 

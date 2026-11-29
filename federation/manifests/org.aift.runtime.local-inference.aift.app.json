@@ -1,8 +1,8 @@
 {
   "manifestVersion": "0.1",
   "id": "org.aift.runtime.local-inference",
-  "name": "Aetherion Local Runtime",
-  "description": "Local llama.cpp-compatible inference server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). Runs on the owner's device, never on Cloudflare Pages.",
+  "name": "Aetherion Local Runtime (legacy 8080)",
+  "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). Kept as a compat fallback until the 8796 gateway passes physical acceptance. Runs on the owner's device, never on Cloudflare Pages.",
   "type": "intelligence-provider",
   "categories": [
     "artificial-intelligence",
