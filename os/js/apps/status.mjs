@@ -1,0 +1,31 @@
+// System Status: only values the browser can actually measure.
+import { escapeHtml } from '../markdown.mjs';
+import { STATUS_TEXT } from '../registry.mjs';
+
+export function mount(body, ctx) {
+  const { os } = ctx;
+  body.classList.add('pad');
+  function render() {
+    const s = os.state, r = os.registry;
+    const st = s.storage ? `${(s.storage.usage / 1024).toFixed(0)} KB used of ~${(s.storage.quota / 1048576).toFixed(0)} MB quota` : 'not reported by this browser';
+    const rows = [
+      ['Deployment', 'Static files on Cloudflare Pages (no server code, no secrets)'],
+      ['Page origin', location.origin],
+      ['Registry', `${r.count} manifests · schema ${escapeHtml(r.manifestVersion)} · ${Object.entries(r.byStatus).map(([k, v]) => `${v} ${STATUS_TEXT[k].toLowerCase()}`).join(', ')}`],
+      ['Covenant Library pin', os.library ? `${escapeHtml(os.library.source.repository)}@${os.library.source.commit.slice(0, 12)} · ${os.library.documents.length} documents` : 'not loaded'],
+      ['Network', s.online ? 'online (navigator.onLine)' : 'offline'],
+      ['Aetherion', `${escapeHtml(s.aetherion)}${s.aetherionDetail ? ` — ${escapeHtml(s.aetherionDetail)}` : ''}`],
+      ['Last health run', escapeHtml(s.health || 'not run in this session')],
+      ['Open windows', String(os.wm.list().length)],
+      ['Session recovery', os.settings.restore ? `on · ${s.sessionRestored} windows restored at start` : 'off'],
+      ['Local storage', st],
+      ['Display mode', `${os.mobile ? 'mobile full-screen' : 'desktop windows'} · ${document.body.classList.contains('reduced-motion') ? 'reduced motion' : 'motion on'} · ${document.body.classList.contains('high-contrast') ? 'high contrast' : 'standard contrast'}`],
+      ['Script errors this session', String(s.errors.length)],
+      ['Not available yet', 'Sign-in, sync, workspaces, file system, installs, local runtime selection'],
+    ];
+    body.innerHTML = `<h3>System status</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      <p class="muted">Every value above is read live from this browser or from registry.json. Nothing is estimated.</p>`;
+  }
+  render();
+  const off = os.onChange(() => { if (body.isConnected) render(); else off(); });
+}

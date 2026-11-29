@@ -226,8 +226,13 @@ def check_sitemap(root: Path) -> list[str]:
     return []
 
 
+# Pages that are link-checked but deliberately kept out of sitemap.xml
+# (the AIFT-OS desktop preview is noindex until it is accepted).
+LINK_CHECKED_UNLISTED = ("os/index.html",)
+
+
 def main(root: Path = ROOT) -> int:
-    pages = public_pages(root)
+    pages = public_pages(root) + [p for p in LINK_CHECKED_UNLISTED if (root / p).is_file()]
     failures, checked = check_links(root, pages)
     failures += check_publication(root, tracked_files(root))
     failures += check_headers(root)

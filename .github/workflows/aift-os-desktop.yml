@@ -1,0 +1,85 @@
+name: AIFT-OS desktop
+
+# Contracts, registry and browser acceptance for the AIFT-OS Universal Desktop
+# slice under os/. Exact-head evidence: every job records the commit it tested.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aift-os-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: Registry, manifests and core unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Record tested commit
+        run: echo "Tested commit $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Validate manifests and check registry.json is current
+        run: python scripts/build_registry.py --check
+      - name: Verify pinned Covenant Library content
+        run: python scripts/pin_library_content.py --check
+      - name: Registry builder regression tests
+        run: python -m unittest tests.test_build_registry -v
+      - name: Syntax-check desktop modules
+        run: for f in os/js/*.mjs os/js/apps/*.mjs; do node --check "$f"; done
+      - name: Desktop core unit tests
+        run: node --test tests/aift-os-core.test.mjs
+
+  browser:
+    name: Browser acceptance (desktop + Pixel 7)
+    needs: contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Serve the staged public site locally
+        run: |
+          python scripts/stage_public_site.py --out _site
+          python3 -m http.server 4179 --bind 127.0.0.1 --directory _site >/tmp/aift-os-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4179/os/ >/dev/null && exit 0; sleep 1; done
+          cat /tmp/aift-os-server.log; exit 1
+      - name: Desktop and Pixel 7 acceptance
+        env:
+          AIFT_OS_BASE: http://127.0.0.1:4179/
+        run: |
+          node tests/aift-os-desktop-browser.mjs
+          echo "Tested commit $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          node -e "const r=require('./artifacts/aift-os/acceptance.json');console.log('### AIFT-OS acceptance\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: aift-os-acceptance
+          path: artifacts/aift-os/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,101 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.cloud-foundry",
+  "name": "Cloud App Foundry",
+  "description": "Infrastructure, deployment and node management from VPS. Operator-only; separated from general user features.",
+  "type": "infrastructure-provider",
+  "categories": [
+    "infrastructure"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/VPS",
+    "ref": "main",
+    "commit": "41bbc057f6264e3183cccdbadcb35000572206e3",
+    "releaseVersion": null,
+    "paths": [
+      "apps/",
+      "ops/"
+    ]
+  },
+  "icon": {
+    "glyph": "☁",
+    "color": "#4d908e",
+    "asset": null
+  },
+  "entry": {
+    "kind": "none",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "vps"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "node",
+    "requirements": [
+      "VPS host"
+    ]
+  },
+  "permissions": [
+    {
+      "id": "admin",
+      "reason": "Infrastructure administration; operator-only.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "operator",
+    "notes": "Requires an identity tier that does not exist yet."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "Unlicense",
+    "file": "LICENSE",
+    "obligations": "Vendored third-party files keep their own licenses."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "planned",
+  "statusReason": "Privileged; requires authentication and a protected service boundary that does not exist yet."
+}
