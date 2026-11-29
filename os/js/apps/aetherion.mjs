@@ -9,6 +9,7 @@
 // external AI provider, no keys, nothing on page load. The gateway's own
 // key-protected model server is never called.
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
+import { isFederationStatus, formatEvidence, snapshotStatus } from '../federation-evidence.mjs';
 import { createGateway, validToken, GATEWAY_BASE } from '../gateway.mjs';
 import { evaluateDevice } from '../webgpu-eval.mjs';
 import { escapeHtml } from '../markdown.mjs';
@@ -191,6 +192,30 @@ export async function mount(body, ctx) {
     const q = input.value.trim(); if (!q) return;
     input.value = '';
     say('user', q);
+    if (!attached && isFederationStatus(q)) {
+      const token = store().get(TOKEN_KEY);
+      if (granted() && validToken(token)) {
+        const ctl = new AbortController();
+        streaming = ctl;
+        $('.ae-send').hidden = true; $('.ae-stop').hidden = false;
+        const timer = setTimeout(() => ctl.abort(), 25000);
+        say('sys', 'Checking public GitHub repository evidence via your paired local gateway. No prompt or credentials are sent to GitHub.');
+        try {
+          const r = await ctx.fetch(GATEWAY_BASE + '/aetherion/v1/federation/status', {
+            headers: { authorization: 'Bearer ' + token }, cache: 'no-store', signal: ctl.signal });
+          if (!r.ok) throw new Error('Gateway evidence HTTP ' + r.status);
+          const report = formatEvidence(await r.json());
+          if (!ctl.signal.aborted && granted()) say('ai', report, 'Read-only GitHub evidence · no model inference');
+        } catch {
+          if (!ctl.signal.aborted && granted()) say('ai', snapshotStatus(os.registry, os.state), 'Live evidence unavailable · no AI');
+        } finally {
+          clearTimeout(timer); streaming = null;
+          $('.ae-send').hidden = false; $('.ae-stop').hidden = true;
+          if (ctl.signal.aborted) say('sys', 'Evidence request stopped or timed out; no live report returned.');
+        }
+      } else say('ai', snapshotStatus(os.registry, os.state), 'Bundled snapshot · no AI');
+      return;
+    }
     if (conn.state === 'reachable' && granted()) {
       const content = attached ? `${q}\n\n--- File ${attached.path} ---\n${attached.text}` : q;
       history.push({ role: 'user', content });
