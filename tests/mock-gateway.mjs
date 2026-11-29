@@ -11,6 +11,11 @@
 // * /v1/models and /v1/chat/completions need a bearer token (401); body rules
 //   (one Content-Length, JSON object, int max_tokens, bool stream → 400)
 // * streaming SSE; prompts containing "long" stream slowly (for Stop tests)
+// * idle unload (opt-in, mirrors gateway.py GatewayState.maybe_unload/runtime_acquire):
+//   AIFT_GATEWAY_IDLE_MS=<ms> → after reaching ready and <ms> without a model
+//   request, status reports state "idle" (health false, model unloaded); the next
+//   /v1/* request reloads it. AIFT_GATEWAY_RELOAD_FAIL=1 → that reload is refused
+//   with 503 insufficient_resources (the gateway stays idle).
 // Usage: AIFT_GATEWAY_ORIGINS=http://127.0.0.1:4179 node tests/mock-gateway.mjs [port] [codeFile]
 import http from 'node:http';
 import { randomBytes, randomInt, createHash } from 'node:crypto';
@@ -25,6 +30,12 @@ const edition = process.env.AIFT_GATEWAY_EDITION || 'community';
 const SEQ = ['offline', 'live', 'ready'];
 const pending = new Map(); const sessions = new Map(); const lastPair = new Map();
 let paired = false; let step = 0;
+const idleMs = Number(process.env.AIFT_GATEWAY_IDLE_MS || 0);
+const reloadFail = process.env.AIFT_GATEWAY_RELOAD_FAIL === '1';
+let lastActivity = Date.now(); let loads = 0; let inflight = 0;
+const isIdle = () => idleMs > 0 && step >= 3 && inflight === 0 && Date.now() - lastActivity >= idleMs;
+// runtime_acquire: reload an unloaded model or refuse; true when the request may proceed
+const acquire = () => { if (isIdle()) { if (reloadFail) return false; loads += 1; } lastActivity = Date.now(); return true; };
 const h = (t) => createHash('sha256').update(t).digest('hex');
 const authorized = (tok, origin) => { if (!tok) return false; const s = sessions.get(h(tok)); return Boolean(s && s.expires > Date.now() && s.origin === origin); };
 http.createServer((req, res) => {
@@ -40,8 +51,10 @@ http.createServer((req, res) => {
   }
   const url = req.url;
   if (req.method === 'GET' && url === '/aetherion/v1/status') {
+    if (isIdle()) return send(200, { service: 'aetherion-gateway', protocol: 'aetherion-gateway/1', version: '0.1.0-mock', state: 'idle', health: false, accepted: true, edition, authorized: authorized(tok, origin), pairing: 'code-confirmation', mock_loads: loads });
     const st = SEQ[Math.min(step, 2)]; if (paired) step += 1;
-    return send(200, { service: 'aetherion-gateway', protocol: 'aetherion-gateway/1', version: '0.1.0-mock', state: st, health: st !== 'offline', accepted: st === 'ready', edition, authorized: authorized(tok, origin), pairing: 'code-confirmation' });
+    if (st === 'ready' && step === 3) lastActivity = Date.now(); // first ready: the model was just loaded
+    return send(200, { service: 'aetherion-gateway', protocol: 'aetherion-gateway/1', version: '0.1.0-mock', state: st, health: st !== 'offline', accepted: st === 'ready', edition, authorized: authorized(tok, origin), pairing: 'code-confirmation', mock_loads: loads });
   }
   if (req.method === 'DELETE') {
     if (url !== '/aetherion/v1/pair') return send(404, { error: 'not found', code: 'not_found' });
@@ -55,6 +68,7 @@ http.createServer((req, res) => {
     if (req.method === 'GET') {
       if (url !== '/v1/models') return send(404, { error: 'not found', code: 'not_found' });
       if (!authorized(tok, origin)) return send(401, { error: 'unauthorized', code: 'unauthorized' }, { 'www-authenticate': 'Bearer' });
+      if (!acquire()) return send(503, { error: 'aetherion runtime could not be loaded: not enough RAM headroom', code: 'insufficient_resources' });
       return send(200, { object: 'list', data: [{ id: 'aetherion', object: 'model' }] });
     }
     if (req.method !== 'POST') return send(404, { error: 'not found', code: 'not_found' });
@@ -86,16 +100,18 @@ http.createServer((req, res) => {
     }
     if (url !== '/v1/chat/completions') return send(404, { error: 'not found', code: 'not_found' });
     if (!authorized(tok, origin)) return send(401, { error: 'unauthorized', code: 'unauthorized' }, { 'www-authenticate': 'Bearer' });
+    if (!acquire()) return send(503, { error: 'aetherion runtime could not be loaded: not enough RAM headroom', code: 'insufficient_resources' });
     const mt = body.max_tokens ?? 1024;
     if (!Number.isInteger(mt) || mt <= 0 || typeof (body.stream ?? false) !== 'boolean') return send(400, { error: 'invalid generation options', code: 'invalid_generation_options' });
     const last = String(body.messages?.at?.(-1)?.content || '');
     const words = /long/.test(last) ? Array.from({ length: 200 }, (_, i) => ` word${i}`) : ['Mock', ' gateway', ' reply', ' (not', ' a', ' model).'];
     if (!body.stream) return send(200, { model: 'mock', choices: [{ message: { role: 'assistant', content: words.join('') } }] });
     res.writeHead(200, { ...cors, 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'close' });
-    let i = 0; let closed = false; res.on('close', () => { closed = true; });
+    let i = 0; let closed = false; inflight += 1;
+    res.on('close', () => { closed = true; inflight -= 1; lastActivity = Date.now(); });
     const tick = () => {
       if (closed) return;
-      if (i >= words.length) { res.end('data: [DONE]\n\n'); return; }
+      if (i >= words.length) { lastActivity = Date.now(); res.end('data: [DONE]\n\n'); return; }
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: words[i++] } }] })}\n\n`);
       setTimeout(tick, /long/.test(last) ? 150 : 40);
     };

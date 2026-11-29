@@ -17,6 +17,7 @@ const base = (process.env.AIFT_OS_BASE || 'http://127.0.0.1:4179/').replace(/\/?
 const out = process.env.AIFT_OS_ARTIFACTS || 'artifacts/aift-os-phase2';
 const codeFile = process.env.AIFT_GATEWAY_CODE_FILE || '';
 const realGateway = process.env.AIFT_GATEWAY_REAL === '1';
+const idleMs = Number(process.env.AIFT_GATEWAY_IDLE_MS || 0); // gateway idle-unload timeout (emulator: same env)
 const legacyHitsFile = process.env.AIFT_LEGACY_DECOY_HITS || ''; // gateway-only run: no gateway, decoys on 8794/8080 (tests/legacy-port-decoy.mjs)
 await mkdir(out, { recursive: true });
 const launch = { headless: true, args: ['--no-sandbox'] };
@@ -199,6 +200,24 @@ async function openApp(page, id) {
     const reply = await ae.locator('.ae-ai').last().locator('.ae-msg').textContent();
     check(P, `${G}: full streamed reply through the gateway with the bearer token`, reply.trim().length > 0 && (realGateway || /Mock gateway reply/.test(reply)), reply.slice(0, 80));
     check(P, `${G}: with the gateway answering, only 127.0.0.1:8796 is contacted (legacy 8794/8080 not tried; 18080 never)`, sink.loopback.length > 0 && sink.loopback.every((u) => u.startsWith('http://127.0.0.1:8796/')), [...new Set(sink.loopback.map((u) => new URL(u).port))].join(','));
+    if (idleMs > 0) {
+      // Idle lifecycle: the gateway unloads the model after inactivity; the desktop
+      // must show that truthfully (not Error/Offline), stay usable, and the next
+      // message must reload the model and answer, keeping the conversation.
+      const before = await ae.locator('.ae-log li').count();
+      await page.waitForTimeout(idleMs + 1000);
+      await ae.locator('.ae-probe').click();
+      await ae.locator('.ae-chip[data-state="idle"]').waitFor({ timeout: 10000 });
+      check(P, `${G}: idle (model unloaded) is shown as Idle, not Error or Offline, and stays usable`, /Idle/.test(await ae.locator('.ae-chip').textContent()) && (await ae.locator('.ae').getAttribute('data-mode')) === 'local-inference', await ae.locator('.ae-rt-detail').textContent());
+      await ae.locator('.ae-in').fill('Reply with one short friendly sentence.');
+      await ae.locator('.ae-in').press('Enter');
+      await ae.locator('.ae-ai small', { hasText: /^Generated locally/ }).nth(1).waitFor({ timeout: 180000 });
+      const woke = await ae.locator('.ae-ai').last().locator('.ae-msg').textContent();
+      check(P, `${G}: the next message reloads the idle model and replies locally`, woke.trim().length > 0 && (realGateway || /Mock gateway reply/.test(woke)), woke.slice(0, 80));
+      await ae.locator('.ae-chip[data-state="ready"]').waitFor({ timeout: 10000 });
+      check(P, `${G}: after the reload the runtime is Ready again and earlier messages are kept`, (await ae.locator('.ae-log li').count()) >= before + 2, `${before} → ${await ae.locator('.ae-log li').count()} messages`);
+      check(P, `${G}: idle and reload used only 127.0.0.1:8796`, sink.loopback.every((u) => u.startsWith('http://127.0.0.1:8796/')));
+    }
     await ae.locator('.ae-revoke').click();
     await ae.locator('.ae-chip[data-state="not-connected"]').waitFor({ timeout: 5000 });
     check(P, `${G}: Disconnect & revoke unpairs and forgets the token and the grant`, await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.gatewayToken')));

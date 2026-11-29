@@ -73,7 +73,11 @@ export async function mount(body, ctx) {
   const rt = { state: 'not-connected', edition: null, model: null, via: null };
   let pairing = null; let poll = null; let streaming = null;
   const LABEL = { 'not-connected': 'Not connected', blocked: 'Blocked by browser', unreachable: 'Offline · nothing answered', offline: 'Offline · runtime not running',
-    'not-paired': 'Not paired', live: 'Live · not accepted', ready: 'Ready', error: 'Error' };
+    'not-paired': 'Not paired', live: 'Live · not accepted', ready: 'Ready', idle: 'Idle · model resting',
+    loading: 'Loading model…', error: 'Error' };
+  // States in which an authorized browser may send a message: the gateway
+  // reloads and re-verifies an idle (unloaded) model on the next request.
+  const USABLE = ['ready', 'idle'];
   function showRuntime(state, detail = '', edition = null) {
     rt.state = state; rt.edition = edition;
     const chip = $('.ae-chip'); chip.dataset.state = state; chip.dataset.via = rt.via || '';
@@ -82,10 +86,13 @@ export async function mount(body, ctx) {
     $('.ae-rt-detail').textContent = detail;
     $('.ae-pair').hidden = state !== 'not-paired';
     body.dataset.runtime = state;
-    os.setState({ aetherion: state === 'ready' ? 'reachable' : state, aetherionDetail: detail });
+    os.setState({ aetherion: USABLE.includes(state) || state === 'loading' ? 'reachable' : state, aetherionDetail: detail });
     clearTimeout(poll);
     // While the gateway answers but the runtime is not ready, re-check every 5 s (only while open).
     if (['offline', 'live'].includes(state) && body.isConnected && granted()) poll = setTimeout(doProbe, 5000);
+    // While usable, re-check gently so Ready ↔ Idle transitions made by the gateway's
+    // idle-unload stay truthful. /status never loads the model.
+    else if (USABLE.includes(state) && body.isConnected && granted()) poll = setTimeout(() => { if (!streaming) doProbe(); }, 30000);
   }
   async function doProbe() {
     if (!body.isConnected) return;
@@ -121,6 +128,13 @@ export async function mount(body, ctx) {
       conn = { state: 'reachable' };
       showRuntime('ready', `${ver}${rt.model ? ` · model ${rt.model}` : ''} · model verified and self-test passed`, s.edition);
       show('reachable', `Connected to Aetherion on this device${rt.model ? ` · ${rt.model}` : ''}. Replies are generated locally and stream in; press Stop to end one.`);
+      return;
+    }
+    if (s.state === 'idle') {
+      // Do not call /v1/models here: any model request would wake the runtime.
+      conn = { state: 'reachable' };
+      showRuntime('idle', `${ver}${rt.model ? ` · model ${rt.model}` : ''} · ${s.reason}`, s.edition);
+      show('reachable', `Connected to Aetherion on this device. The model is resting to save memory; your next message wakes it (the first reply takes a little longer).`);
       return;
     }
     showRuntime(s.state, `${ver} · ${s.reason}`, s.edition);
@@ -180,7 +194,9 @@ export async function mount(body, ctx) {
     if (conn.state === 'reachable' && granted()) {
       const content = attached ? `${q}\n\n--- File ${attached.path} ---\n${attached.text}` : q;
       history.push({ role: 'user', content });
-      const li = say('ai', 'Thinking locally…'); li.classList.add('ae-streaming');
+      const waking = rt.state === 'idle';
+      const li = say('ai', waking ? 'Waking Aetherion — loading the model on your device…' : 'Thinking locally…'); li.classList.add('ae-streaming');
+      if (waking) showRuntime('loading', 'reloading and re-verifying the model for your message', rt.edition);
       const msgEl = li.querySelector('.ae-msg');
       streaming = new AbortController();
       $('.ae-send').hidden = true; $('.ae-stop').hidden = false;
@@ -198,6 +214,13 @@ export async function mount(body, ctx) {
         if (r.interrupted) li.classList.add('ae-interrupted');
         li.append(meta);
       } catch (err) {
+        if (err.code === 'insufficient_resources') {
+          // The gateway declined to reload; it is still idle and nothing is broken.
+          li.remove(); history.pop();
+          say('sys', `Aetherion could not wake: ${err.message}. Nothing was lost — send again when more memory is free.`);
+          await doProbe();
+          return;
+        }
         li.remove(); say('sys', `The local model failed: ${err.message}. Switching to deterministic mode.`);
         if (err.code === 'unauthorized') store().remove(TOKEN_KEY);
         show('unreachable', `Deterministic mode — the local model failed (${err.message}).`);
@@ -206,6 +229,8 @@ export async function mount(body, ctx) {
         li.classList.remove('ae-streaming'); streaming = null;
         $('.ae-send').hidden = false; $('.ae-stop').hidden = true;
       }
+      // After a reply from a woken model, re-read the real state (normally Ready).
+      if (rt.state === 'loading') await doProbe();
       attached = null; $('.ae-attach').hidden = true;
       return;
     }

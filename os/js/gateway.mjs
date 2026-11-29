@@ -9,10 +9,13 @@
 // * Auth: a per-origin session token from the pairing-code flow, sent as
 //   Authorization: Bearer. No cookies, no API keys.
 // * State is reported exactly as the gateway reports it, after validation:
-//   ready (healthy + accepted) | live (healthy, not accepted) | offline.
+//   ready (healthy + accepted) | live (healthy, not accepted) | idle (model
+//   deliberately unloaded to free memory; the gateway reloads and re-verifies it
+//   on the next authorized model request) | offline.
+//   Idle is a normal resting state, not an error and not offline.
 export const GATEWAY_BASE = 'http://127.0.0.1:8796';
 export const PROTOCOL = 'aetherion-gateway/1';
-export const STATES = ['ready', 'live', 'offline'];
+export const STATES = ['ready', 'live', 'idle', 'offline'];
 export const EDITIONS = ['community', 'research', 'genesis'];
 export const MAX_TOKENS = 512; // the gateway caps at its own limit (default 1024)
 const TOKEN = /^[A-Za-z0-9_-]{32,512}$/;
@@ -31,6 +34,7 @@ export const ERROR_CODES = {
   host_not_allowed: 'the gateway rejected the Host header (DNS-rebinding protection)',
   pairing_rate_limited: 'pairing is temporarily limited — wait a few seconds and try again',
   runtime_offline: 'the gateway is running but the Aetherion runtime is offline',
+  insufficient_resources: 'the device does not have enough free memory to load the model right now — close some apps and try again',
   runtime_timeout: 'the Aetherion runtime did not respond in time',
 };
 export class GatewayError extends Error {
@@ -78,6 +82,9 @@ export function normalizeStatus(doc) {
   if (state === 'ready' && !(health && accepted)) { state = health ? 'live' : 'offline'; reason = 'gateway said ready without health and acceptance'; }
   if (state === 'live' && !health) { state = 'offline'; reason = 'gateway said live without health'; }
   if (state === 'live' && !reason) reason = 'runtime is healthy but startup acceptance (verified model + self-test) has not passed';
+  // Idle: upstream health is expected to be false (llama-server is stopped on
+  // purpose). Reported as idle regardless of health; acceptance is re-proven on reload.
+  if (state === 'idle') reason = 'model unloaded to save memory — it reloads automatically (and is re-verified) on your next message';
   if (state === 'offline' && !reason) reason = 'gateway is running; the Aetherion runtime is not answering';
   return {
     state, reason, health, accepted,

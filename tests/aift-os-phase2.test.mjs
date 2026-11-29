@@ -190,6 +190,27 @@ test('gateway: status is reported truthfully; malformed or over-claiming status 
   assert.equal(validToken('a'.repeat(43)), true);
 });
 
+test('gateway: idle (model unloaded by the gateway) is a normal state, not an error or offline', () => {
+  const base = { service: 'aetherion-gateway', protocol: PROTOCOL, version: '0.1.0', edition: 'community', authorized: true, pairing: 'code-confirmation' };
+  // Exactly what AIFT-Runtime gateway.py sends after idle unload: health false, acceptance retained.
+  const s = normalizeStatus({ ...base, state: 'idle', health: false, accepted: true });
+  assert.equal(s.state, 'idle');
+  assert.equal(s.authorized, true);
+  assert.equal(s.edition, 'community');
+  assert.match(s.reason, /reloads automatically/);
+  assert.equal(normalizeStatus({ ...base, state: 'idle', health: false, accepted: false }).state, 'idle', 'acceptance is re-proven on reload');
+  assert.equal(normalizeStatus({ ...base, state: 'idle', health: true, accepted: true }).state, 'idle');
+  assert.notEqual(normalizeStatus({ ...base, state: 'idle', health: false }).state, 'error');
+});
+
+test('gateway: a refused reload (insufficient_resources) surfaces as a known, human error code', async () => {
+  assert.ok(ERROR_CODES.insufficient_resources);
+  const fetchImpl = async () => new Response(JSON.stringify({ error: 'aetherion runtime could not be loaded: not enough RAM headroom', code: 'insufficient_resources' }), { status: 503 });
+  const gw = createGateway(fetchImpl);
+  await assert.rejects(gw.chatStream('a'.repeat(43), null, [{ role: 'user', content: 'hi' }]),
+    (e) => e.name === 'GatewayError' && e.code === 'insufficient_resources' && e.status === 503 && /memory/.test(e.message));
+});
+
 test('gateway: SSE parsing handles chunks split anywhere and [DONE]', () => {
   const chunk = (c) => `data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}\n\n`;
   const all = chunk('Hel') + chunk('lo') + 'data: [DONE]\n\n';

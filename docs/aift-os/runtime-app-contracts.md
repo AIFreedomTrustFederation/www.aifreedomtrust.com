@@ -153,6 +153,13 @@ desktop is fixed. Browser side: `os/js/gateway.mjs`. Test emulator:
   `accepted` true; `ready` without them is downgraded to *Live* / *Offline*.
   *Live · not accepted* and *Offline · runtime not running* keep the
   deterministic mode; the panel re-checks every 5 s while open.
+  `state == "idle"` (the gateway unloaded the model after inactivity or memory
+  pressure; `health` is false by design) → *Idle · model resting*. Idle is a
+  normal state, not *Error* or *Offline*: an authorized browser stays in local
+  mode, the desktop does **not** call `/v1/models` while idle (that would wake
+  the model), and the next message is sent as usual — the gateway reloads and
+  re-verifies the model (chip *Loading model…*), then the status is re-read
+  (normally *Ready*). While *Ready* or *Idle* the panel re-checks every 30 s.
   `authorized: false` → pairing form.
 * **Edition badge:** `community` → "Community edition"; `research` →
   "Research edition · non-commercial research/evaluation only" (the notice
@@ -168,7 +175,9 @@ desktop is fixed. Browser side: `os/js/gateway.mjs`. Test emulator:
   matches on `code` only: `invalid_request`, `invalid_generation_options`,
   `origin_required`, `unauthorized` (token dropped → pair again),
   `origin_not_allowed`, `pairing_failed`, `not_found`, `host_not_allowed`,
-  `pairing_rate_limited` (wait ≥ 2 s), `runtime_offline`, `runtime_timeout`.
+  `pairing_rate_limited` (wait ≥ 2 s), `runtime_offline`, `runtime_timeout`,
+  `insufficient_resources` (503: an idle model could not be reloaded for lack of
+  memory — the message is not lost, the chip stays *Idle*, the user can retry).
   A body without `code` (relayed llama-server error) is reported by HTTP status
   (`http_<status>`), never by its text. A fetch `TypeError` (unreachable, LNA
   denied, or `403 origin_not_allowed`, which has no CORS headers) → truthful
