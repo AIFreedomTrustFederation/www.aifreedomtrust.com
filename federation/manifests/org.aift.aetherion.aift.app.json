@@ -56,13 +56,19 @@
       "id": "messaging",
       "reason": "Receives a text file you drag onto the panel from Files.",
       "required": false
+    },
+    {
+      "id": "network.same-origin",
+      "reason": "Reads only bundled public Covenant and Mysterion knowledge collections when explicitly requested.",
+      "required": false
     }
   ],
   "network": {
     "origins": [
-      "http://127.0.0.1:8796"
+      "http://127.0.0.1:8796",
+      "self"
     ],
-    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
+    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. No external AI provider and no API keys. Public pinned knowledge is read from the same site; explicit Federation status requests may contact the public GitHub API through the local gateway."
   },
   "storage": {
     "kind": "localStorage",
