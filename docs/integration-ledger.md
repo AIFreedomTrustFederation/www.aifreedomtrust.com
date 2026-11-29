@@ -153,3 +153,47 @@ Per-repo `aift.app.json` PRs (documented how; none opened) · IndexedDB-backed V
 ### Not claimed
 
 No local inference was verified on a real device; the companion path was verified only against the mock daemon in CI/local. No deployment to production, no DNS change, no financial capability.
+
+---
+
+## Entry 3 — Aetherion connector switched to the AIFT-Runtime gateway (`aetherion-gateway/1`, 127.0.0.1:8796); legacy 8794/8080 kept
+
+| Field | Value |
+| --- | --- |
+| PR | [#69](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/pull/69), branch `feat/aift-os-phase1-desktop` |
+| Evidence commit (exact head when tested) | `f51e6b6b15601083beb9e415434bb0c54e8758ed` |
+| Commits | `f51e6b6` gateway connector · next commit: this ledger only (verify `git diff f51e6b6 HEAD --stat`) |
+| Contract | AIFT-Runtime `docs/aetherion-bootstrap/SPEC.md` §8 (PR #21 branch @ `2445bb5`), implementation `gateway.py` (PR #22 @ `6d0e49d`) |
+| Approvals | Switch approved by the owner (t39s337); owner conditions t41u applied: exact HTTPS preview origins only (no `*.pages.dev` pattern), error bodies matched on `code`, **8080 and 8794 compat paths preserved** until the gateway passes physical acceptance |
+| Merge status | **Open. Hold merge.** No production, DNS, settings or financial change. |
+| Preview (immutable, head `f51e6b6`) | https://b373263a.aifreedomtrust.pages.dev/os/ · https://b373263a.aifreedomtrust.pages.dev/gateway/ |
+| Recorded | 2026-11-29 ~1:50 AM PT |
+
+### What changed
+
+* `os/js/gateway.mjs`: status (`ready` only with `health` + `accepted`, otherwise *Live* / *Offline*), edition badge (Community / Research with the non-commercial notice), device-confirmed 6-digit pairing → origin-bound bearer token, `DELETE` revoke, SSE streaming with **Stop**, streams without `[DONE]` shown as **Interrupted**, every SPEC §8.8 error matched on `code` (never on text).
+* Order: gateway 8796 first; **legacy** AIFT companion 8794 (`aift-companion/0.1`, incl. token paste) and direct server 8080 are tried only when 8796 does not answer. Nothing was removed for them. The gateway's key-protected model server is never called.
+* CSP `connect-src` adds `http://127.0.0.1:8796` (keeps 8794, 8080). New manifest `org.aift.runtime.aetherion-gateway` (pinned to AIFT-Runtime `6d0e49d`, effective *experimental*); `org.aift.runtime.local-inference` kept and labelled legacy 8080.
+* Tests: gateway emulator `tests/mock-gateway.mjs` (SPEC §8 codes, offline → live → ready), legacy companion browser run, real-gateway runner `tests/run-real-gateway-e2e.sh` (local only).
+* Docs: `runtime-app-contracts.md` §5.1 gateway / §5.2 legacy companion / §5.3 legacy 8080; device checklist; security inventory.
+
+### Exact-head test evidence (head `f51e6b6`)
+
+| Check | Result | Where |
+| --- | --- | --- |
+| PR check runs | **11 genuine checks pass + 2 skipped reviews** (Devin, CodeRabbit) | PR #69 checks |
+| `AIFT-OS desktop` workflow | success — run [46248945405](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46248945405) | GitHub Actions |
+| Registry | 30 manifests valid; 6 available · 10 preview · 2 experimental · 10 planned · 2 unavailable | CI + local |
+| Unit | Python 70 OK · Node core 10/10 · Phase II 26/26 (gateway status/edition/pairing/429/403/401/400/421/503/504 codes, code-not-text, SSE split chunks, Stop, interrupted, legacy companion + 8080 kept) | CI + local |
+| Browser, CI | Phase 1 43/43 · Phase II with **gateway emulator 45/45** · **legacy companion 8794 compat 40/40** | run 46248945405 |
+| **Real gateway end-to-end (local, operator box)** | **43/43**: real AIFT-Runtime gateway (PR #22 @ `6d0e49d`) + llama.cpp `b12843` + Qwen2.5-0.5B-Instruct Q4_K_M (community, Apache-2.0, sha256 `74a4da8c…`, startup self-test passed). Not paired → wrong code refused → paired → Ready → streamed reply → Stop → full reply → only 8796 contacted → revoke. Loopback page origin `http://127.0.0.1:4179` (no LNA prompt); **not** a device test | `tests/run-real-gateway-e2e.sh`, 2026-11-29 ~1:30 AM PT |
+| Cloudflare preview `b373263a` | Phase 1 43/43 · Phase II 35/35 (no gateway reachable from the box's browser to an https page; nothing claimed) · CSP `connect-src` verified | operator box, ~1:48 AM PT |
+| 19 public pages on `b373263a` | 38 loads, all 200, 0 JS errors, no mobile overflow; `/atlas` iframe without `src` pre-existing | `accept.mjs` |
+
+### Not claimed
+
+No physical/device acceptance yet (checklist: `docs/aift-os/aetherion-device-checklist.md`). No CI run of the real gateway (it needs the runtime build + a 491 MB model; CI uses the emulator). The real run was with the 0.5B community model only.
+
+### Rollback
+
+`git revert f51e6b6` on the branch restores the companion-first connector (no force-push). CSP: drop `http://127.0.0.1:8796` from `_headers`.
