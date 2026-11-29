@@ -204,7 +204,7 @@ export async function mount(body, ctx) {
         if (ctl.signal.aborted) return;
         const {hits, verified, failed} = result;
         if (!hits.length) { say('ai', 'No matching verified passages. Sources verified: '+verified+'; unavailable or invalid: '+failed+'. No answer invented.', 'Pinned knowledge · no AI'); return; }
-        const li = say('ai', hits.map((h,i)=>'['+(i+1)+'] '+h.title+' @ '+h.commit.slice(0,12)+'\\n'+h.excerpt).join('\\n\\n'), 'Pinned source excerpts · '+verified+' verified; '+failed+' unavailable or invalid · not live status');
+        const li = say('ai', hits.map((h,i)=>'['+(i+1)+'] '+h.title+' @ '+h.commit.slice(0,12)+'\n'+h.excerpt).join('\n\n'), 'Pinned source excerpts · '+verified+' verified; '+failed+' unavailable or invalid · not live status');
         for (const [i,h] of hits.entries()) {
           const link=document.createElement('a'); link.href=h.url; link.target='_blank'; link.rel='noopener noreferrer';
           link.textContent='Source ['+(i+1)+']'; li.append(link,document.createTextNode(' '));
@@ -212,7 +212,7 @@ export async function mount(body, ctx) {
         if (knowledge.synthesize && conn.state==='reachable' && granted() && validToken(store().get(TOKEN_KEY))) {
           const answer=say('ai','Thinking locally from the displayed sources…');
           const el=answer.querySelector('.ae-msg'); let first=true;
-          const r=await gateway.chatStream(store().get(TOKEN_KEY),rt.model,sourcePrompt(knowledge.question,hits),{signal:ctl.signal,maxTokens:192,onToken:t=>{if(first){el.textContent='';first=false;}el.textContent+=t;}});
+          const r=await gateway.chatStream(store().get(TOKEN_KEY),rt.model,sourcePrompt(knowledge.question,hits),{signal:ctl.signal,maxTokens:192,onToken:t=>{if(first){el.textContent='';first=false;}el.textContent+=t;log.scrollTop=log.scrollHeight;}}).catch(err=>{el.textContent='Local synthesis unavailable; use the displayed sources.';throw err;});
           if(first)el.textContent='No generated answer.';
           const meta=document.createElement('small'); meta.textContent=(r.stopped||r.interrupted?'Incomplete · ':'')+'Local model synthesis · verify against the displayed excerpts; not live evidence'; answer.append(meta);
         } else if (knowledge.synthesize) say('sys','Local model unavailable; the verified excerpts above remain usable.');
