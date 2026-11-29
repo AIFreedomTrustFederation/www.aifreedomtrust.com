@@ -135,12 +135,14 @@ jobs:
             sleep 10
           done
           [ "$code" = "200" ] || { echo "homepage returned $code"; exit 1; }
-          curl -sI "$URL/" | grep -qi '^x-frame-options: *SAMEORIGIN' || { echo "missing X-Frame-Options"; exit 1; }
+          # Write responses to files instead of piping into head/grep -q: with
+          # pipefail, an early-closing reader makes curl exit 23 (write error).
+          curl -sS -D /tmp/headers.txt -o /dev/null "$URL/"
+          grep -qi '^x-frame-options: *SAMEORIGIN' /tmp/headers.txt || { echo "missing X-Frame-Options"; exit 1; }
           for path in /.git/config /scripts/validate_static_site.py /tests/test_static_site_validator.py /README.md; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "$URL$path")"
             # Without a 404.html, Pages answers unknown paths with index.html (200), so check the body too.
-            body="$(curl -s "$URL$path" | head -c 200)"
-            if [ "$code" = "200" ] && ! printf '%s' "$body" | grep -qi '<!doctype html'; then
+            code="$(curl -sS -o /tmp/probe.txt -w '%{http_code}' "$URL$path")"
+            if [ "$code" = "200" ] && ! grep -qi '<!doctype html' /tmp/probe.txt; then
               echo "internal file served: $path"; exit 1
             fi
           done
