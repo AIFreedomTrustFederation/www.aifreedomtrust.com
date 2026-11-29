@@ -197,3 +197,60 @@ No physical/device acceptance yet (checklist: `docs/aift-os/aetherion-device-che
 ### Rollback
 
 `git revert f51e6b6` on the branch restores the companion-first connector (no force-push). CSP: drop `http://127.0.0.1:8796` from `_headers`.
+
+## Entry 4 — Desktop gateway security: gateway-only local inference (CSP `connect-src` loopback = `127.0.0.1:8796` only; 8794/8080 client fallbacks removed)
+
+Supersedes the "legacy 8794/8080 kept" parts of Entry 3 **for the desktop client only**.
+
+| Field | Value |
+| --- | --- |
+| PR | [#69](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/pull/69), branch `feat/aift-os-phase1-desktop` |
+| Evidence commit (exact head when tested) | `b11db8a91204cddc2226169f0a8d7ddac5b10c26` (parent `979582d`) |
+| Commits | `b11db8a` gateway-only fix · next commit: this ledger only (verify `git diff b11db8a HEAD --stat`) |
+| Direction | Owner Release Readiness review t44u, gate **"Desktop gateway security"** (was BLOCKED at `979582d`). The owner's existing 8794 companion and 8080 llama.cpp services are **not** stopped, changed or contacted by this work (t41u: preserved until their replacements pass physical acceptance) — only the desktop's fallback path is gone |
+| Coordination | `git fetch` before push: no new commits from other engines on the branch; normal push, no force-push |
+| Merge status | **Open. Hold merge.** No production deploy, DNS or settings change. |
+| Preview (Pages preview only, head `b11db8a`) | https://645e2194.aifreedomtrust.pages.dev/os/ · branch alias https://feat-aift-os-phase1-desktop.aifreedomtrust.pages.dev/os/ |
+| Recorded | 2026-11-29 ~8:50 AM PT |
+
+### CSP diff (`_headers`, `/os/*`, `connect-src`)
+
+```diff
+- connect-src 'self' http://127.0.0.1:8796 http://127.0.0.1:8794 http://127.0.0.1:8080 https://raw.githubusercontent.com https://aifreedomtrustfederation.github.io;
++ connect-src 'self' http://127.0.0.1:8796 https://raw.githubusercontent.com https://aifreedomtrustfederation.github.io;
+```
+
+The only loopback origin is the authenticated gateway `http://127.0.0.1:8796`. `localhost:8796` is not listed (the client never uses it). `18080` (key-protected model server behind the gateway) was never listed. All other directives unchanged. Served header on the preview verified with `curl -I` (identical on the immutable URL and the branch alias).
+
+### What was removed / changed
+
+* Client: `os/js/companion.mjs` (legacy `aift-companion/0.1` connector, 8794) deleted; legacy direct 8080 probe/chat (`AETHERION_BASE`, `LEGACY_DIRECT_BASE`, `probe`, `chat`) removed from `os/js/aetherion-core.mjs`; companion token form, legacy pairing/states and every fallback branch removed from `os/js/apps/aetherion.mjs`. With no gateway the panel stays in deterministic mode and says so. A leftover `companionToken` in browser storage is only deleted locally on revoke, never sent.
+* Broker: `LOOPBACK_AI_ORIGINS = {http://127.0.0.1:8796}` — any other loopback origin is refused and logged even if a manifest lists it.
+* Registry: builder rejects a manifest whose `network.origins` lists a loopback origin other than the gateway; `org.aift.aetherion` origins are `[8796]` only; `org.aift.runtime.local-inference` health is `none` (Registry Health no longer probes 8080). 30 manifests, counts unchanged.
+* Tests: `tests/mock-companion.mjs` removed; `tests/legacy-port-decoy.mjs` added (permissive-CORS listeners on 8794/8080 that record every hit); `tests/test_os_csp_gateway_only.py` added; CI step "Legacy compat acceptance" replaced by "Gateway-only negative acceptance" (fails if the decoys receive any request).
+* Docs: `runtime-app-contracts.md` §5 / §5.2 (removed paths), `security.md`, `aetherion-device-checklist.md` (step 15 now checks that no request goes to 8794/8080).
+
+### Exact-head test evidence (head `b11db8a`)
+
+| Check | Result | Where |
+| --- | --- | --- |
+| PR check runs | **11 genuine checks pass + 2 skipped reviews**: CodeRabbit "Review skipped: manual review required", Devin "Full review skipped: trial expired" — recorded as **skipped**, not as reviews | PR #69 checks |
+| `AIFT-OS desktop` | success — run [46285751799](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46285751799): Phase 1 43/43 · Phase II gateway emulator 46/46 · **gateway-only negative 41/41, decoy hits 0** | GitHub Actions |
+| Other workflows | Portal Validation [46285751789](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46285751789) · Living Universe [46285751781](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46285751781) · Evidence Odyssey [46285751787](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46285751787) · Cloudflare Pages deploy (preview) [46285751807](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46285751807) · CodeQL — all success | GitHub Actions |
+| Unit (local + CI) | Python 74 OK (incl. CSP gate and registry loopback guard) · Node Phase II + core 36/36 (source scan: no `host:8794/8080/18080` in `os/js`; broker refuses 8794/8080/18080/localhost/other loopback even when a manifest lists them, no fetch reaches the network, refusals logged; registry never probes 8080; CSP) | local, 2026-11-29 ~8:45 AM PT |
+| Browser CSP negative | page-script `fetch` to `127.0.0.1:8794`, `:8080`, `:18080` and `localhost:8796` → `TypeError` + `securitypolicyviolation` for each | CI + local + preview |
+| **Negative control (old head `979582d`, decoy mode)** | **35/41 — 6 FAIL**: old client hit the 8794 and 8080 decoys (incl. `/v1/chat/completions`), reported "Connected to a legacy local model server", old CSP allowed the fetches. Proves the tests discriminate | local |
+| Cloudflare preview `645e2194` | gateway-only decoy run from the box's browser: **41/41, decoy hits 0**; CSP header as above; `/os/js/companion.mjs` no longer served (falls back to HTML) | operator box, ~8:47 AM PT |
+| **Real gateway end-to-end (local, operator box)** | **44/44** at exact head `b11db8a`: real AIFT-Runtime gateway (PR #22 @ `e25cd3b`) + Qwen2.5-0.5B-Instruct (community). Ready only with health + acceptance → streamed reply → Stop → full reply → **only 127.0.0.1:8796 contacted** → revoke. Loopback page origin (no LNA prompt); **not** a device test. All test ports closed afterwards | `tests/run-real-gateway-e2e.sh`, ~8:48 AM PT |
+
+### Not claimed
+
+No physical/device acceptance (checklist `docs/aift-os/aetherion-device-checklist.md`). No bot code review (both skipped). The 8794/8080 services on the owner's device were not exercised or modified; the box had none running (decoys only, test-only, stopped afterwards).
+
+### Follow-up
+
+AIFT-Runtime #22 now can report runtime `state: "idle"` (commit `edfed3d`); `os/js/gateway.mjs` does not yet map it and would show it as an unknown state. Not changed here (out of scope).
+
+### Rollback
+
+`git revert b11db8a` (no force-push) restores the 8794/8080 client fallbacks and their CSP entries.
