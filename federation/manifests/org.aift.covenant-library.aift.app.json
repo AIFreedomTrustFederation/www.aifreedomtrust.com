@@ -141,6 +141,12 @@
         "ref": "scripts/pin_library_content.py --check",
         "result": "pass",
         "date": "2026-11-28"
+      },
+      {
+        "kind": "browser-acceptance",
+        "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024 (opened in the desktop, desktop + Pixel 7)",
+        "result": "pass",
+        "date": "2026-11-28"
       }
     ]
   },
