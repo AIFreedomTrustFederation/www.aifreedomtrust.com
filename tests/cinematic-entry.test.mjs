@@ -8,7 +8,7 @@ test('published homepage opens with playable canonical HTML world before editori
  const hero=index.indexOf('<section class="cinematic-entry"');
  assert.ok(hero>0);
  assert.ok(hero<index.indexOf('class="lineage-gateway"'));
- assert.match(index.slice(hero,hero+700),/iframe[^>]+src="cinematic-world.html"/);
+ assert.match(index.slice(hero,hero+700),/iframe[^>]+src="cinematic-world\.html(?:\?embedded=1)?"/);
  assert.match(index,/href="cinematic-world.html"/);
  assert.match(index,/href="#umbrella"/);
  assert.match(index,/href="cinematic-entry.css"/);
