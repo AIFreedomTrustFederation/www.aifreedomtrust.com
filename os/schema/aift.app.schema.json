@@ -256,7 +256,15 @@
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "description": "Hard dependencies (app ids). If a dependency is not ready, this app is downgraded to the dependency's effective readiness."
+    },
+    "optionalServices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Soft dependencies (app ids) used when present. Checked for existence only; they never block or downgrade this app."
     },
     "runtime": {
       "type": "object",
@@ -304,6 +312,7 @@
               "identity.write",
               "filesystem.read",
               "filesystem.write",
+              "messaging",
               "notifications",
               "clipboard",
               "device.sensors",

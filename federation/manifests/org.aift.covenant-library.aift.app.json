@@ -58,6 +58,11 @@
       "id": "storage.local",
       "reason": "Remembers the last document you opened.",
       "required": true
+    },
+    {
+      "id": "messaging",
+      "reason": "Opens a document when another app (e.g. Mysterion) asks via the doc.open topic.",
+      "required": false
     }
   ],
   "network": {

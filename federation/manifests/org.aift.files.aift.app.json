@@ -1,0 +1,120 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.files",
+  "name": "Files",
+  "description": "A private virtual folder in this browser: create, edit, import (drag a text file in) and export text files, and drag files to other apps. Nothing is uploaded.",
+  "type": "system-service",
+  "categories": [
+    "system",
+    "productivity"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+    "ref": "main",
+    "commit": "self",
+    "releaseVersion": null,
+    "paths": [
+      "os/js/apps/files.mjs",
+      "os/js/vfs.mjs"
+    ]
+  },
+  "icon": {
+    "glyph": "🗀",
+    "color": "#8fd3ff",
+    "asset": null
+  },
+  "entry": {
+    "kind": "builtin",
+    "module": "files",
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "browser-static"
+  ],
+  "requiredServices": [],
+  "optionalServices": [],
+  "runtime": {
+    "kind": "browser-module",
+    "requirements": []
+  },
+  "permissions": [
+    {
+      "id": "filesystem.read",
+      "reason": "Lists and opens files in the AIFT-OS virtual folder on this device.",
+      "required": true
+    },
+    {
+      "id": "filesystem.write",
+      "reason": "Saves, imports and deletes files in the virtual folder on this device.",
+      "required": true
+    },
+    {
+      "id": "messaging",
+      "reason": "Sends a file to another app when you drag it there.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "localStorage",
+    "keys": [
+      "aift-os.vfs.v1"
+    ],
+    "notes": "Text only, 2 MiB quota, never leaves the device; Settings → Clear removes it."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "full",
+    "notes": "Works offline once loaded."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+  },
+  "health": {
+    "kind": "builtin-selftest",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "local-test",
+        "ref": "tests/aift-os-phase2.test.mjs: VFS quota, traversal refusal, persistence; broker gating — 31/31 node tests pass locally",
+        "result": "pass",
+        "date": "2026-11-29"
+      }
+    ]
+  },
+  "status": "preview",
+  "statusReason": "Works fully offline. Text files only; no access to your computer's own files except ones you drag in."
+}

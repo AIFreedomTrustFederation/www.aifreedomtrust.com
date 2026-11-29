@@ -4,11 +4,32 @@ Contributor notes for Federation repositories and automation engines.
 
 ## Where manifests live
 
-For now all manifests are kept **centrally** in this repository at
-`federation/manifests/<id>.aift.app.json`, so there is one registry and no
-competing copies. A repository may also keep an `aift.app.json` at its root as
-its own declaration; the central copy is what the registry builds from until a
-discovery step that reads repo-root manifests is added (planned, see the ledger).
+There is **one** registry (`os/data/registry.json`), built by
+`scripts/build_registry.py` from two inputs:
+
+1. **Central manifests** in this repository:
+   `federation/manifests/<id>.aift.app.json`.
+2. **Repo-owned manifests**: an `aift.app.json` at the root of the app's own
+   repository. `python scripts/build_registry.py --discover` downloads it from
+   `raw.githubusercontent.com` **at the pinned commit only** (the central
+   manifest's `source.commit`, or the 40-hex `commit` in
+   `federation/sources.json` for repos without a central manifest), caps it at
+   256 KiB and records its bytes and SHA-256 in `federation/repo-manifests/`
+   (`lock.json`). Commit those files in a PR; the offline build and CI never
+   touch the network.
+
+When a valid repo-owned manifest exists it is preferred; otherwise the central
+copy is used (`readiness.manifest` in the registry says which, and App info
+shows it). A repo-owned manifest:
+
+* must validate against `os/schema/aift.app.schema.json` and keep the same `id`;
+* may only use `entry.kind` `external-url`, `local-service`, `native` or `none`
+  (builtin modules and same-origin views need code reviewed in this repository);
+* is data only — nothing from the repository is executed by the builder or the desktop.
+
+To add a repository that has no central manifest, append
+`{"repository": "Owner/Repo", "commit": "<40-hex>"}` to
+`federation/sources.json` and run `--discover`.
 
 ## Steps
 
@@ -36,10 +57,11 @@ discovery step that reads repo-root manifests is added (planned, see the ledger)
    python scripts/build_registry.py          # regenerates os/data/registry.json
    python scripts/build_registry.py --check  # what CI runs
    python -m unittest tests.test_build_registry
-   node --test tests/aift-os-core.test.mjs
-   # with a local server on the staged site:
-   python scripts/stage_public_site.py --out _site && python3 -m http.server 4179 --directory _site &
+   node --test tests/aift-os-core.test.mjs tests/aift-os-phase2.test.mjs
+   # with a local server on the staged site (applies _headers, so the CSP is enforced):
+   python scripts/stage_public_site.py --out _site && node tests/serve-with-headers.mjs _site 4179 &
    AIFT_OS_BASE=http://127.0.0.1:4179/ node tests/aift-os-desktop-browser.mjs
+   AIFT_OS_BASE=http://127.0.0.1:4179/ node tests/aift-os-phase2-browser.mjs
    ```
 
 9. **Open a PR** and add a row to `docs/integration-ledger.md`. Do not merge
@@ -50,6 +72,14 @@ discovery step that reads repo-root manifests is added (planned, see the ledger)
 * The builder can only lower your declared status; do not hand-edit
   `os/data/registry.json`.
 * No secrets, tokens, API keys or external AI providers in manifests or apps.
+* Builtin apps must work under the `/os/*` CSP: no inline `<script>`, no inline
+  `style=""` attributes, no `eval`/`new Function`, and only origins listed in
+  both the manifest's `network.origins` and the CSP `connect-src`.
+* Readiness ceilings (applied by the builder): no entry → planned; no health
+  check, no passing evidence, stale evidence (> 45 days), latest evidence failed,
+  privileged permission or content-hash mismatch → experimental; external URL →
+  preview; local service → experimental; native → unavailable; unsupported
+  `aiftAppApi` → unavailable; a hard dependency caps its dependents.
 * `financial`, `admin`, `device.actuators` permissions require explicit owner
   approval and stay disabled in the hosted desktop.
 * Private repositories: list only what the owner has approved to be public.

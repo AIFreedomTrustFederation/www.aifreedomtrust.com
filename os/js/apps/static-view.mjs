@@ -1,6 +1,7 @@
 // Hosts same-origin static views (the Living Universe pages) in a window.
 import { resolveSitePath } from '../registry.mjs';
 import { escapeHtml } from '../markdown.mjs';
+import { sandboxFor } from '../broker.mjs';
 
 export function mount(body, ctx) {
   const { app, os } = ctx;
@@ -13,9 +14,15 @@ export function mount(body, ctx) {
       <a class="sv-pop" target="_blank" rel="noopener">Open full page ↗</a>
       <span class="sv-state" aria-live="polite">Loading…</span>
     </div>
-    <iframe class="sv-frame" title="" loading="lazy" referrerpolicy="same-origin"
-      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>`;
+    <iframe class="sv-frame" title="" loading="lazy" referrerpolicy="same-origin"></iframe>`;
   const frame = body.querySelector('iframe');
+  // Minimal sandbox from the manifest's permissions (see broker.sandboxFor);
+  // set before src so the policy applies to the first navigation.
+  const tokens = sandboxFor(app);
+  frame.setAttribute('sandbox', tokens);
+  frame.setAttribute('allow', '');
+  body.dataset.sandbox = tokens;
+  ctx.registerFrame?.(frame, !tokens.includes('allow-same-origin'));
   const state = body.querySelector('.sv-state');
   const pop = body.querySelector('.sv-pop');
   function show(view) {

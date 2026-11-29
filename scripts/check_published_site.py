@@ -228,7 +228,7 @@ def check_sitemap(root: Path) -> list[str]:
 
 # Pages that are link-checked but deliberately kept out of sitemap.xml
 # (the AIFT-OS desktop preview is noindex until it is accepted).
-LINK_CHECKED_UNLISTED = ("os/index.html",)
+LINK_CHECKED_UNLISTED = ("os/index.html", "gateway/index.html")
 
 
 def main(root: Path = ROOT) -> int:

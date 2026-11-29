@@ -9,6 +9,15 @@ async function timed(fetchImpl, url, init = {}, ms = 2500) {
   try { return await fetchImpl(url, { ...init, signal: ctl?.signal, cache: 'no-store' }); } finally { if (t) clearTimeout(t); }
 }
 
+// Browser permission for loopback requests (Chrome Local Network Access).
+// Returns 'granted' | 'prompt' | 'denied' | 'unsupported'. Never throws.
+export async function loopbackPermission(nav = globalThis.navigator) {
+  try {
+    const s = await nav.permissions.query({ name: 'loopback-network' });
+    return s.state;
+  } catch { return 'unsupported'; }
+}
+
 export async function probe(fetchImpl = globalThis.fetch, base = AETHERION_BASE, ms = 2500) {
   const at = new Date().toISOString();
   try {
@@ -21,7 +30,8 @@ export async function probe(fetchImpl = globalThis.fetch, base = AETHERION_BASE,
     } catch { /* models are optional */ }
     return { state: 'reachable', at, models };
   } catch (e) {
-    return { state: 'unreachable', at, reason: e?.name === 'AbortError' ? 'no answer within timeout' : 'connection refused, blocked by the browser, or CORS not enabled' };
+    if (e?.name === 'CapabilityError') return { state: 'not-permitted', at, reason: e.message };
+    return { state: 'unreachable', at, reason: e?.name === 'AbortError' ? 'no answer within timeout' : 'connection refused, blocked by the browser (loopback permission), or this site is not in the server\'s --cors-origins' };
   }
 }
 

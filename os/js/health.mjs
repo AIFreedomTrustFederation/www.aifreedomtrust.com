@@ -12,7 +12,7 @@ async function timed(fetchImpl, url, init = {}, ms = 8000) {
   } finally { clearTimeout(t); }
 }
 
-export async function checkApp(app, { siteRoot, fetchImpl = globalThis.fetch, library, probeLoopback = false }) {
+export async function checkApp(app, { siteRoot, fetchImpl = globalThis.fetch, loopbackFetch = null, library, probeLoopback = false }) {
   const h = app.health || {};
   const base = { id: app.id, name: app.name, kind: h.kind, at: new Date().toISOString() };
   try {
@@ -31,7 +31,11 @@ export async function checkApp(app, { siteRoot, fetchImpl = globalThis.fetch, li
       return { ...base, ok: problems.length === 0, detail: problems.length ? problems.join('; ') : `HTTP ${res.status} in ${ms} ms`, target: url };
     }
     if (h.kind === 'content-hash') {
-      if (!library) return { ...base, ok: false, detail: 'library index not loaded' };
+      if (h.target && h.target !== 'os/data/library.json') {
+        const r = await fetchImpl(resolveSitePath(h.target, siteRoot), { cache: 'no-store' });
+        library = r.ok ? await r.json() : null;
+      }
+      if (!library) return { ...base, ok: false, detail: 'pinned index not loaded' };
       let good = 0;
       const bad = [];
       for (const doc of library.documents) {
@@ -41,8 +45,8 @@ export async function checkApp(app, { siteRoot, fetchImpl = globalThis.fetch, li
       return { ...base, ok: bad.length === 0, detail: bad.length ? bad.join('; ') : `${good}/${library.documents.length} documents match SHA-256 pins (${library.source.commit.slice(0, 7)})` };
     }
     if (h.kind === 'loopback-probe') {
-      if (!probeLoopback) return { ...base, ok: null, detail: 'Not probed: loopback probes run only when you open Aetherion or press Probe.' };
-      const { res, ms } = await timed(fetchImpl, h.target, {}, 2500);
+      if (!probeLoopback || !loopbackFetch) return { ...base, ok: null, detail: 'Not probed: needs your permission in Aetherion (Connect to local Aetherion) and the loopback box ticked.' };
+      const { res, ms } = await timed(loopbackFetch, h.target, {}, 2500);
       return { ...base, ok: res.ok, detail: `HTTP ${res.status} in ${ms} ms` };
     }
     if (h.kind === 'builtin-selftest') {

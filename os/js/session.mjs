@@ -27,10 +27,16 @@ export function sanitizeSession(raw, isAllowed) {
       appId: w.appId, title: String(w.title || w.appId).slice(0, 80), view: typeof w.view === 'string' ? w.view : null,
       x: Number(w.x) || 0, y: Number(w.y) || 0, w: Number(w.w) || 800, h: Number(w.h) || 560,
       state: ['normal', 'minimized', 'maximized'].includes(w.state) ? w.state : 'normal',
+      ws: [1, 2, 3, 4].includes(w.ws) ? w.ws : 1,
     }));
   const app = raw.app && typeof raw.app === 'object' ? raw.app : {};
   return { v: 1, windows, app };
 }
 export function loadSession(storage, isAllowed) { return sanitizeSession(safeParse(storage?.getItem(SESSION_KEY) || 'null'), isAllowed); }
 export function saveSession(storage, windows, app = {}) { storage?.setItem(SESSION_KEY, JSON.stringify({ v: 1, savedAt: new Date().toISOString(), windows, app })); }
-export function clearAll(storage) { storage?.removeItem(SESSION_KEY); storage?.removeItem(SETTINGS_KEY); }
+export function clearAll(storage) {
+  if (!storage) return;
+  const keys = [];
+  for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && k.startsWith('aift-os.')) keys.push(k); }
+  keys.forEach((k) => storage.removeItem(k));
+}

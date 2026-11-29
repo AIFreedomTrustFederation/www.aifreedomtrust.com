@@ -16,7 +16,7 @@ export function mount(body, ctx) {
   function render() {
     const apps = searchApps(os.registry.apps, body.querySelector('.ac-q').value, { status: body.querySelector('.ac-s').value });
     list.innerHTML = apps.map((a) => `<li class="ac-item">
-      <span class="app-icon" style="--app-color:${escapeHtml(a.icon.color)}" aria-hidden="true">${escapeHtml(a.icon.glyph)}</span>
+      <span class="app-icon" data-color="${escapeHtml(a.icon.color)}" aria-hidden="true">${escapeHtml(a.icon.glyph)}</span>
       <div><strong>${escapeHtml(a.name)}</strong> <span class="status-chip s-${a.readiness.effective}">${STATUS_TEXT[a.readiness.effective]}</span>
       <p>${escapeHtml(a.description)}</p><small>${escapeHtml(a.source.repository.split('/')[1])} · ${escapeHtml(a.type)} · ${a.permissions.length} permission${a.permissions.length === 1 ? '' : 's'}</small></div>
       <div class="ac-actions">${isLaunchable(a) ? `<button type="button" class="primary" data-open="${escapeHtml(a.id)}">${a.readiness.launch === 'new-tab' ? 'Visit' : 'Open'}</button>` : ''}<button type="button" data-info="${escapeHtml(a.id)}">Details</button></div></li>`).join('') || '<li class="empty">No matches.</li>';

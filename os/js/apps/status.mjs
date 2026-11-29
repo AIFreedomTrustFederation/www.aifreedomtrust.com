@@ -16,12 +16,14 @@ export function mount(body, ctx) {
       ['Network', s.online ? 'online (navigator.onLine)' : 'offline'],
       ['Aetherion', `${escapeHtml(s.aetherion)}${s.aetherionDetail ? ` — ${escapeHtml(s.aetherionDetail)}` : ''}`],
       ['Last health run', escapeHtml(s.health || 'not run in this session')],
-      ['Open windows', String(os.wm.list().length)],
+      ['Open windows', `${os.wm.list().length} · workspace ${os.wm.workspace()}`],
+      ['Content-Security-Policy', 'Enforced for /os/ by the site headers (scripts and styles from this site only)'],
+      ['Permissions you granted', Object.entries(os.broker.grants()).flatMap(([a, g]) => Object.keys(g).map((p) => `${escapeHtml(a)}: ${escapeHtml(p)}`)).join(', ') || 'none'],
       ['Session recovery', os.settings.restore ? `on · ${s.sessionRestored} windows restored at start` : 'off'],
       ['Local storage', st],
       ['Display mode', `${os.mobile ? 'mobile full-screen' : 'desktop windows'} · ${document.body.classList.contains('reduced-motion') ? 'reduced motion' : 'motion on'} · ${document.body.classList.contains('high-contrast') ? 'high contrast' : 'standard contrast'}`],
       ['Script errors this session', String(s.errors.length)],
-      ['Not available yet', 'Sign-in, sync, workspaces, file system, installs, local runtime selection'],
+      ['Not available yet', 'Sign-in, sync across devices, installs, local runtime selection'],
     ];
     body.innerHTML = `<h3>System status</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       <p class="muted">Every value above is read live from this browser or from registry.json. Nothing is estimated.</p>`;

@@ -50,6 +50,7 @@ jobs:
         run: |
           python scripts/build_registry.py --check
           python scripts/pin_library_content.py --check
+          python scripts/pin_federation_data.py --check
       - name: Stage public files
         run: python scripts/stage_public_site.py --out _site
       - name: Check the staged upload

@@ -1,0 +1,114 @@
+{
+  "org.aift.aethercoin-research": {
+    "repository": "AIFreedomTrustFederation/Aether_Coin_biozonecurrency",
+    "commit": "f7076b842a7326ae5da381bcb10967eafde355f8",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/f7076b842a7326ae5da381bcb10967eafde355f8/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.app-forge": {
+    "repository": "AIFreedomTrustFederation/AIFT-Forge",
+    "commit": "518fb500e923f086379ac0cc2d0695f3e61985e7",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.biozone": {
+    "repository": "AIFreedomTrustFederation/biozone-harmony-boost",
+    "commit": "d25f009f3865ed2ff7865f318a90af8736d27ad9",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/biozone-harmony-boost/d25f009f3865ed2ff7865f318a90af8736d27ad9/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.booksmith-library": {
+    "repository": "AIFreedomTrustFederation/BookSmith-Federation-OS",
+    "commit": "694e5bb798b41795055d328d45e6245b66df445b",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.booksmith-studio": {
+    "repository": "AIFreedomTrustFederation/booksmith-ai",
+    "commit": "c78a098bf34e90abda08dc5dc3dc7f25b24210f0",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/booksmith-ai/c78a098bf34e90abda08dc5dc3dc7f25b24210f0/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.cloud-foundry": {
+    "repository": "AIFreedomTrustFederation/VPS",
+    "commit": "41bbc057f6264e3183cccdbadcb35000572206e3",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/VPS/41bbc057f6264e3183cccdbadcb35000572206e3/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.commerce": {
+    "repository": "AIFreedomTrustFederation/capital-city-provisions",
+    "commit": "db7fcd0acb3d9ab4caabe76a3c97732993982b49",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/capital-city-provisions/db7fcd0acb3d9ab4caabe76a3c97732993982b49/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.control-plane": {
+    "repository": "AIFreedomTrustFederation/AIFT-OS",
+    "commit": "4c423dc03d191d7b2743406d59667593f89ed65a",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-OS/4c423dc03d191d7b2743406d59667593f89ed65a/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.covenant-library": {
+    "repository": "AIFreedomTrustFederation/AI-Freedom-Trust",
+    "commit": "0a1d7738ebd0989222bed4121099d0f3ee112968",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.governance": {
+    "repository": "AIFreedomTrustFederation/AetherianGovernance",
+    "commit": "c0b7cf121b080d9286f9a1b9fbdf18daa5261389",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AetherianGovernance/c0b7cf121b080d9286f9a1b9fbdf18daa5261389/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.latex-check": {
+    "repository": "AIFreedomTrustFederation/chktex",
+    "commit": "ddc266672baf701dbb183ef0cf0911c8eef6d591",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/chktex/ddc266672baf701dbb183ef0cf0911c8eef6d591/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.mobox": {
+    "repository": "AIFreedomTrustFederation/mobox",
+    "commit": "e7efaa053d2e5ee0353fcb6b4a6c71909511eaae",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/mobox/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.model-registry": {
+    "repository": "AIFreedomTrustFederation/TheMindofAll",
+    "commit": "8a136c39959c8dfb484de838407df55f4eef051b",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/TheMindofAll/8a136c39959c8dfb484de838407df55f4eef051b/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.openmontage": {
+    "repository": "AIFreedomTrustFederation/OpenMontage",
+    "commit": "62e7eac8eb9125737a55c27e181764132d666440",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/OpenMontage/62e7eac8eb9125737a55c27e181764132d666440/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.runtime.local-inference": {
+    "repository": "AIFreedomTrustFederation/AIFT-Runtime",
+    "commit": "b0655433fa6d1aa0ea218c8aa4918dd895a7a358",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Runtime/b0655433fa6d1aa0ea218c8aa4918dd895a7a358/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  },
+  "org.aift.trust-genesis": {
+    "repository": "AIFreedomTrustFederation/AIFT-Genesis",
+    "commit": "f2d79a618bca4413367290ff0fc8861dc5ee95d6",
+    "url": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/aift.app.json",
+    "status": "absent",
+    "reason": "HTTP 404 at pinned commit"
+  }
+}

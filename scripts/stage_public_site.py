@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROOT_SUFFIXES = {".html", ".css", ".js", ".mjs"}
 ROOT_FILES = {"robots.txt", "sitemap.xml", "_headers"}
-PUBLIC_DIRS = ("assets", "data", "docs", "os")
+PUBLIC_DIRS = ("assets", "data", "docs", "gateway", "os")
 EXCLUDED_ROOT_MARKERS = (".test.", "-acceptance.")
 
 

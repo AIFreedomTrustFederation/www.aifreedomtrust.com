@@ -30,7 +30,7 @@ commit that only edits this ledger does not change the site; verify with
 
 | Check | Result | Where |
 | --- | --- | --- |
-| All PR check runs | 13/13 pass (incl. CodeQL actions/JS/Python, Validate public site, Deploy to Cloudflare Pages + smoke check, AIFT-OS contracts, AIFT-OS browser) | PR #69 checks |
+| All PR check runs | 11 genuine checks pass + 2 skipped reviews (Devin, CodeRabbit — recorded as skipped, not as completed independent reviews). Genuine checks include CodeQL actions/JS/Python, Validate public site, Deploy to Cloudflare Pages + smoke check, AIFT-OS contracts, AIFT-OS browser | PR #69 checks |
 | `AIFT-OS desktop` workflow | success — run [46237409557](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/46237409557) (tested PR merge commit `0585e17` = head `4b71708` on base `6d3a67a`) | GitHub Actions |
 | `scripts/build_registry.py --check` | 22 manifests valid, registry current (6 available · 3 preview · 1 experimental · 10 planned · 2 unavailable) | CI + local |
 | `scripts/pin_library_content.py --check` | 14/14 documents match `AI-Freedom-Trust@0a1d7738ebd0` | CI + local |
@@ -38,7 +38,7 @@ commit that only edits this ledger does not change the site; verify with
 | `python -m unittest discover -s tests` | 55 tests OK (existing 44 + 11 new) | Portal Validation + deploy gate |
 | `node --test tests/aift-os-core.test.mjs` | 10/10 pass | CI + local |
 | Browser acceptance in CI (local static server, staged `_site`) | 43/43 checks pass (desktop 1440×900: 34, Pixel 7: 9) | run 46237409557 artifact `aift-os-acceptance` |
-| Browser acceptance on Cloudflare preview `a3f6990d` (deployed with `--commit-hash 4b71708238eca68b13d9eb8a05bf15c325dc0237`) | **43/43 pass**: launch, Living Universe view switch, Library SHA-256 render, focus/drag/keyboard move/maximize/restore/minimize/dock-restore/close, permissions dialog, Ctrl+K palette, Registry Health (7/7 same-site entries pass; 14/14 hashes), Aetherion truthful deterministic mode, launcher readiness, notifications, session restore after reload, reduced motion, high contrast, accessible names, Pixel 7 full-screen/one-app-at-a-time/Home/dock/no overflow, **0 JS errors, 0 same-origin HTTP errors** on both | `tests/aift-os-desktop-browser.mjs` run from the operator box, 2026-11-28 ~11:25 PM PT |
+| Browser acceptance on Cloudflare preview `a3f6990d` (deployed with `--commit-hash 4b71708238eca68b13d9eb8a05bf15c325dc0237`) | **43/43 pass**: launch, Living Universe view switch, Library SHA-256 render, focus/drag/keyboard move/maximize/restore/minimize/dock-restore/close, permissions dialog, Ctrl+K palette, Registry Health (7/7 same-site entries pass; 14/14 hashes), Aetherion truthful deterministic mode, launcher readiness, notifications, session restore after reload, reduced motion, high contrast, accessible names, Pixel 7 full-screen/one-app-at-a-time/Home/dock/no overflow, **0 JS errors, 0 same-origin HTTP errors** on both | `tests/aift-os-desktop-browser.mjs` run from the operator box, 2026-11-28 ~11:17 PM PT |
 | Existing public pages on preview `819cedf9` (head `5edd229`, same public files) | 38 page loads (19 pages × desktop/Pixel 7), 0 JS errors, no mobile overflow; `/atlas` has an iframe with no `src` that is identical on production (pre-existing, not a regression) | operator box |
 
 ### Readiness per app (effective = computed by the builder)

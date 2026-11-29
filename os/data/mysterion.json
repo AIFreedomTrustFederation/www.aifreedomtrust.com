@@ -1,0 +1,48 @@
+{
+  "schema": "aift-pinned-collection/0.1",
+  "collection": "mysterion",
+  "title": "Federation knowledge index (public-safe registries only)",
+  "source": {
+    "repository": "AIFreedomTrustFederation/mobox",
+    "commit": "e7efaa053d2e5ee0353fcb6b4a6c71909511eaae"
+  },
+  "contentRoot": "os/content/mysterion/",
+  "documents": [
+    {
+      "id": "federation-index-concepts-json",
+      "path": "federation/index/concepts.json",
+      "title": "Canonical first-pass concept IDs for the Federation knowledge graph.",
+      "bytes": 3243,
+      "sha256": "251e3906ca562e25e39a9cd55cec5142b49c96d7b4f09789446173c3df6d0af9",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/mobox/blob/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/concepts.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/mobox/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/concepts.json"
+    },
+    {
+      "id": "federation-index-agents-json",
+      "path": "federation/index/agents.json",
+      "title": "First-pass AI role registry for Mysterion and local Federation gardeners.",
+      "bytes": 3094,
+      "sha256": "e505919b6a575661cc97c99da528cf5cf30ebf87c760da058376400d284b485e",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/mobox/blob/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/agents.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/mobox/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/agents.json"
+    },
+    {
+      "id": "federation-index-implementations-json",
+      "path": "federation/index/implementations.json",
+      "title": "First-pass map from Federation concepts to known or planned implementation locations.",
+      "bytes": 2579,
+      "sha256": "997f6de6f6b3d6be3ef713046f5f2367f67ea475d8f752d3cef299a053c62517",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/mobox/blob/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/implementations.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/mobox/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/implementations.json"
+    },
+    {
+      "id": "federation-index-repositories-json",
+      "path": "federation/index/repositories.json",
+      "title": "First-pass repository registry for the AI Freedom Trust Federation.",
+      "bytes": 2760,
+      "sha256": "2a3b009285625ca995c101d2e7d1086a02f250c33b942399a6e8273c7d599cb9",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/mobox/blob/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/repositories.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/mobox/e7efaa053d2e5ee0353fcb6b4a6c71909511eaae/federation/index/repositories.json"
+    }
+  ]
+}

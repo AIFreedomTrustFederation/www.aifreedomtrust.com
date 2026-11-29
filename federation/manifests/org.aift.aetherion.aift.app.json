@@ -2,7 +2,7 @@
   "manifestVersion": "0.1",
   "id": "org.aift.aetherion",
   "name": "Aetherion",
-  "description": "Native intelligence panel. When a local Aetherion server answers on 127.0.0.1:8080 it chats with that model only; otherwise it runs in a clearly labelled deterministic mode that answers from system state and the pinned library, with no AI.",
+  "description": "Native intelligence panel. After you grant loopback access it connects to the AIFT local companion on 127.0.0.1:8794 (paired token; shows not installed / installing / initializing / ready truthfully) or, failing that, to a llama.cpp-compatible server on 127.0.0.1:8080. Otherwise it runs in a clearly labelled deterministic mode that answers from system state and the pinned library, with no AI.",
   "type": "intelligence-provider",
   "categories": [
     "artificial-intelligence",
@@ -33,7 +33,8 @@
     "browser-static",
     "local-host"
   ],
-  "requiredServices": [
+  "requiredServices": [],
+  "optionalServices": [
     "org.aift.runtime.local-inference"
   ],
   "runtime": {
@@ -43,20 +44,33 @@
   "permissions": [
     {
       "id": "network.loopback-ai",
-      "reason": "Probes http://127.0.0.1:8080 (/health, /v1/models) when you open the panel, and sends your prompt there only when you press Send.",
+      "reason": "Only after you press Connect and allow it: talks to the AIFT companion (127.0.0.1:8794) and/or a model server (127.0.0.1:8080) on your own device. Prompts are sent only when you press Send.",
       "required": true
+    },
+    {
+      "id": "storage.local",
+      "reason": "Keeps the companion pairing token in this browser (namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear).",
+      "required": false
+    },
+    {
+      "id": "messaging",
+      "reason": "Receives a text file you drag onto the panel from Files.",
+      "required": false
     }
   ],
   "network": {
     "origins": [
+      "http://127.0.0.1:8794",
       "http://127.0.0.1:8080"
     ],
-    "notes": "Loopback only. No external AI provider and no API keys."
+    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. No external AI provider and no API keys."
   },
   "storage": {
-    "kind": "none",
-    "keys": [],
-    "notes": "Stores nothing."
+    "kind": "localStorage",
+    "keys": [
+      "aift-os.app.org.aift.aetherion.companionToken"
+    ],
+    "notes": "Pairing token for the local companion only; never leaves the device except to 127.0.0.1:8794."
   },
   "identity": {
     "required": "guest",
@@ -107,5 +121,5 @@
     ]
   },
   "status": "preview",
-  "statusReason": "The panel and its deterministic mode ship in this deployment; local inference depends on a server on your device that this site cannot provide or verify (see org.aift.runtime.local-inference)."
+  "statusReason": "The panel, companion connector and deterministic mode ship in this deployment; local inference depends on the AIFT companion or a model server on your device, which this site cannot provide or verify (see org.aift.runtime.local-inference)."
 }

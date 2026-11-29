@@ -37,12 +37,16 @@ jobs:
         run: python scripts/build_registry.py --check
       - name: Verify pinned Covenant Library content
         run: python scripts/pin_library_content.py --check
+      - name: Verify pinned Federation data collections
+        run: python scripts/pin_federation_data.py --check
       - name: Registry builder regression tests
         run: python -m unittest tests.test_build_registry -v
       - name: Syntax-check desktop modules
         run: for f in os/js/*.mjs os/js/apps/*.mjs; do node --check "$f"; done
       - name: Desktop core unit tests
         run: node --test tests/aift-os-core.test.mjs
+      - name: Phase II unit, integration and negative security tests
+        run: node --test tests/aift-os-phase2.test.mjs
 
   browser:
     name: Browser acceptance (desktop + Pixel 7)
@@ -63,10 +67,10 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
-      - name: Serve the staged public site locally
+      - name: Serve the staged public site locally (with _headers, so the CSP is enforced)
         run: |
           python scripts/stage_public_site.py --out _site
-          python3 -m http.server 4179 --bind 127.0.0.1 --directory _site >/tmp/aift-os-server.log 2>&1 &
+          node tests/serve-with-headers.mjs _site 4179 >/tmp/aift-os-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4179/os/ >/dev/null && exit 0; sleep 1; done
           cat /tmp/aift-os-server.log; exit 1
       - name: Desktop and Pixel 7 acceptance
@@ -76,6 +80,19 @@ jobs:
           node tests/aift-os-desktop-browser.mjs
           echo "Tested commit $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           node -e "const r=require('./artifacts/aift-os/acceptance.json');console.log('### AIFT-OS acceptance\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Start the reference mock companion (loopback only, exact-origin allowlist)
+        run: |
+          AIFT_COMPANION_ORIGINS=http://127.0.0.1:4179 node tests/mock-companion.mjs 8794 /tmp/aift-companion-code >/tmp/aift-companion.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8794/aift/v1/companion >/dev/null && exit 0; sleep 1; done
+          cat /tmp/aift-companion.log; exit 1
+      - name: Phase II acceptance (apps, workspaces, security negatives, companion pairing, mobile)
+        env:
+          AIFT_OS_BASE: http://127.0.0.1:4179/
+          AIFT_OS_ARTIFACTS: artifacts/aift-os/phase2
+          AIFT_COMPANION_CODE_FILE: /tmp/aift-companion-code
+        run: |
+          node tests/aift-os-phase2-browser.mjs
+          node -e "const r=require('./artifacts/aift-os/phase2/acceptance.json');console.log('### AIFT-OS Phase II acceptance\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
