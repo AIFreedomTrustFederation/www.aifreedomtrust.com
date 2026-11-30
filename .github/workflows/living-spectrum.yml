@@ -1,0 +1,64 @@
+name: Living Spectrum design system
+
+on:
+  pull_request:
+    paths:
+      - 'assets/living-spectrum/**'
+      - 'living-spectrum.html'
+      - 'scripts/generate-living-spectrum-parity.mjs'
+      - 'tests/living-spectrum*'
+      - '.github/workflows/living-spectrum.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/living-spectrum/**'
+      - 'living-spectrum.html'
+      - 'scripts/generate-living-spectrum-parity.mjs'
+      - 'tests/living-spectrum*'
+      - '.github/workflows/living-spectrum.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: living-spectrum-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax
+        run: |
+          for f in assets/living-spectrum/*.mjs scripts/generate-living-spectrum-parity.mjs tests/living-spectrum-browser.mjs; do node --check "$f"; done
+      - name: Token, geometry, parity and Awakening contracts
+        run: |
+          node --test tests/living-spectrum.test.mjs
+          node scripts/generate-living-spectrum-parity.mjs --check
+      - name: Install pinned Chromium acceptance runtime
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Serve site
+        run: |
+          python3 -m http.server 4178 --bind 127.0.0.1 >/tmp/living-spectrum-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4178/living-spectrum.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/living-spectrum-http.log
+          exit 1
+      - name: Real Chromium acceptance (360 / 390 / 768 / 1280)
+        run: node tests/living-spectrum-browser.mjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: living-spectrum-browser
+          path: artifacts/living-spectrum/
+          if-no-files-found: warn
