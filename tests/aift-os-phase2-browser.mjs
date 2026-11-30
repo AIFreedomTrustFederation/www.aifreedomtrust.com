@@ -119,6 +119,13 @@ async function openApp(page, id) {
   const ae = await openApp(page, 'org.aift.aetherion');
   await page.evaluate(() => window.__aiftOS.wm.snap(window.__aiftOS.wm.findByApp('org.aift.aetherion')[0].id, 'right'));
   check(P, 'Aetherion opens in deterministic mode, not connected, without contacting loopback', (await ae.locator('.ae-chip').getAttribute('data-state')) === 'not-connected' && sink.loopback.length === 0);
+  check(P, 'Aetherion session context defaults off', !(await ae.locator('.ae-context-toggle').isChecked()));
+  await ae.locator('.ae-context-toggle').check();
+  check(P, 'Context opt-in is explicit and session only', /Session only/.test(await ae.locator('.ae-context-info').textContent()));
+  await ae.locator('.ae-clear').click();
+  check(P, 'New conversation clears displayed history without a loopback request', (await ae.locator('.ae-log li').count()) === 0 && sink.loopback.length === 0);
+  await ae.locator('.ae-context-toggle').uncheck();
+
   const dt2 = await page.evaluateHandle(() => new DataTransfer());
   await page.dispatchEvent(`${winSel('org.aift.files')} li[data-path="/Documents/plan.md"]`, 'dragstart', { dataTransfer: dt2 });
   await page.dispatchEvent(winSel('org.aift.aetherion'), 'dragover', { dataTransfer: dt2 });

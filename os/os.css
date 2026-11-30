@@ -364,3 +364,10 @@ body.reduced-motion .my-edges line { transition: none; }
 body.high-contrast .ae-phase { color: #fff; border-color: #fff; }
 body.high-contrast .ae-ai .ae-msg, body.high-contrast .ae-user .ae-msg, body.high-contrast .ae-form .ae-send { background: #000; color: #fff; border: 1px solid #fff; }
 body.calm .ae-spectral, body.high-contrast .ae-spectral { display: none; }
+
+/* Optional session context; compact, wrapping native controls. */
+.ae-context { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.ae-context label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }
+.ae-context-toggle { accent-color: var(--shift-blue); width: 20px; height: 20px; flex: none; }
+.ae-context .ae-clear { min-height: 44px; padding: 4px 10px; border-radius: 8px; background: var(--panel-solid); border: 1px solid var(--line); }
+.ae-context-info { flex-basis: 100%; overflow-wrap: anywhere; }

@@ -1,0 +1,7 @@
+# Aetherion desktop session context
+
+Presentation/client-side counterpart to AIFT-Runtime #33. Context reuse is off by default. Opt-in applies only to the mounted conversation, not to another browser window, the native app or the persistent journal. At most eight complete successful user/assistant pairs are retained, under a 1024-byte UTF-8 history heuristic including a per-pair reserve. The current message takes priority; only newest contiguous fitting pairs are reused. The gateway remains authoritative for model admission and real context capacity; this is not tokenizer evidence.
+
+Attachment text is sent only for the explicitly submitted attached-file turn, never automatically reused in later prompts. Stopped, interrupted, failed, oversized and attached-file exchanges are not recorded in the reuse buffer. New conversation clears the display, pending attachment and buffer, and aborts the client request. Disabling context clears the buffer. Changed grants/tokens and disconnect reset or invalidate reuse. Visible conversation text is not a persistent journal; existing runtime logging is unchanged. No changes to gateway endpoints, storage permissions, authentication, signing or Federation evidence.
+
+Acceptance: unit regression for ordering, consent, bounds, failed and stale results, attachment exclusion; browser controls with no new loopback calls; existing authenticated mock gateway and desktop/mobile acceptance. Physical model testing and persistent verified memory remain separate.

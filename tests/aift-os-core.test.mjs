@@ -190,3 +190,41 @@ test('spectral UXI mirrors native pigments and never invents runtime success', a
   for (const [i, suffix] of suffixes.entries())
     assert.ok(css.includes('--shift-' + suffix + ': ' + SPECTRUM[i].pigment), 'CSS token parity: ' + suffix);
 });
+
+test('session context: off by default, complete pairs only, bounded and ephemeral', async () => {
+  const {createSessionContext, HISTORY_BYTES, MAX_PAIRS} = await import('../os/js/session-context.mjs');
+  const s = createSessionContext();
+  const completed = {text: 'answer', stopped: false, interrupted: false};
+  assert.equal(s.enabled, false);
+  assert.equal(s.record(s.plan('first'), 'first', completed, true), false);
+  s.setEnabled(true);
+  const p1 = s.plan('first');
+  assert.equal(p1.included, 0);
+  assert.equal(s.record(p1, 'first', completed, true), true);
+  const p2 = s.plan('second');
+  assert.deepEqual(p2.messages.map(m => m.role), ['user', 'assistant', 'user']);
+  assert.equal(p2.messages[0].content, 'first');
+  assert.equal(s.record(p2, 'second', {...completed, stopped: true}, true), false);
+  assert.equal(s.size, 0);
+  s.record(s.plan('first'), 'first', completed, true);
+  const attached = s.plan('private file', {attachment: true});
+  assert.equal(attached.included, 0);
+  assert.equal(s.record(attached, 'private file', completed, true), false);
+  assert.equal(s.size, 0);
+  const stale = s.plan('private');
+  s.clear();
+  assert.equal(s.record(stale, 'private', completed, true), false);
+  const old = s.plan('old grant');
+  assert.equal(s.record(old, 'old grant', completed, false), false);
+  for (let i = 0; i < 20; i++) s.record(s.plan('turn '+i), 'turn '+i, completed, true);
+  assert.ok(s.size <= MAX_PAIRS);
+  assert.equal(s.plan('é'.repeat(HISTORY_BYTES / 2)).included, 0);
+  assert.equal(s.record(s.plan('huge'), 'huge', {text:'é'.repeat(HISTORY_BYTES)}, true), false);
+  assert.equal(s.size, 0);
+  const beforeDisable = s.plan('late');
+  s.setEnabled(false); s.setEnabled(true);
+  assert.equal(s.record(beforeDisable, 'late', completed, true), false);
+  s.reset();
+  assert.equal(s.enabled, false);
+  assert.equal(s.size, 0);
+});
