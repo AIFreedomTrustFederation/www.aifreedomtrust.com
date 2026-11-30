@@ -9,6 +9,7 @@
 // external AI provider, no keys, nothing on page load. The gateway's own
 // key-protected model server is never called.
 import { runtimePhase, generationPhase } from '../spectral.mjs';
+import { createSessionContext } from '../session-context.mjs';
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
 import { isFederationStatus, formatEvidence, snapshotStatus } from '../federation-evidence.mjs';
 import { createGateway, validToken, GATEWAY_BASE } from '../gateway.mjs';
@@ -43,6 +44,7 @@ export async function mount(body, ctx) {
       <button type="submit" class="primary">Pair</button>
 </form>
     <details class="ae-eval"><summary>In-browser inference check (WebGPU / WASM) — evaluation only</summary><p class="small muted">Detects what this device supports. No model is downloaded or run. See the plan in docs/aift-os/in-browser-inference.md.</p><button type="button" class="ae-eval-run">Check this device</button><pre class="ae-eval-out small"></pre></details>
+    <div class="ae-context"><label><input type="checkbox" class="ae-context-toggle"> Use previous messages in this session</label><button type="button" class="ae-clear">New conversation</button><span class="ae-context-info small muted" aria-live="polite">Context off · no saved history</span></div>
     <ol class="ae-log" aria-label="Conversation" aria-live="polite"></ol>
     <div class="ae-attach small" hidden></div>
     <form class="ae-form"><label class="sr-only" for="ae-in-${ctx.winId}">Message</label><input id="ae-in-${ctx.winId}" class="ae-in" autocomplete="off" placeholder="Type “help”"><button type="submit" class="primary ae-send">Send</button><button type="button" class="ae-stop" hidden>Stop</button></form>`;
@@ -52,7 +54,23 @@ export async function mount(body, ctx) {
   const statusEl = $('.ae-status');
   let conn = { state: 'not-granted' };
   let attached = null; // {path, text}
-  const history = [];
+  const history = createSessionContext();
+  let revoking = false;
+  let viewEpoch = 0;
+  function contextStatus(detail = '') {
+    $('.ae-context-toggle').checked = history.enabled;
+    $('.ae-context-info').textContent = detail || (history.enabled ? 'Session only · ' + history.size + ' complete exchanges retained' : 'Context off · no saved history');
+  }
+  function resetContext() { history.reset(); contextStatus(); }
+  $('.ae-context-toggle').addEventListener('change', (e) => {
+    history.setEnabled(e.target.checked); contextStatus();
+  });
+  $('.ae-clear').addEventListener('click', () => {
+    viewEpoch++;
+    streaming?.abort(); history.clear(); attached = null;
+    $('.ae-attach').hidden = true; $('.ae-in').value = ''; log.replaceChildren();
+    contextStatus(); $('.ae-in').focus();
+  });
   const say = (who, msg, meta = '') => {
     const li = document.createElement('li'); li.className = `ae-${who}`;
     li.innerHTML = `<div class="ae-msg">${escapeHtml(msg).replace(/\n/g, '<br>')}</div>${meta ? `<small>${escapeHtml(meta)}</small>` : ''}`;
@@ -105,13 +123,16 @@ export async function mount(body, ctx) {
   }
   async function doProbe() {
     if (!body.isConnected) return;
-    if (!granted()) { show('not-granted', 'Deterministic mode — not connected. Local inference needs your permission first (nothing has been sent to your device).'); showRuntime('not-connected', 'permission not granted'); return; }
+    if (!granted()) { resetContext(); show('not-granted', 'Deterministic mode — not connected. Local inference needs your permission first (nothing has been sent to your device).'); showRuntime('not-connected', 'permission not granted'); return; }
     // A browser denial is reported as the cause only if nothing answers
     // (a loopback page origin is not restricted, for example).
+    const probeEpoch = viewEpoch;
     const browserPerm = await loopbackPermission();
+    if (revoking || !granted() || !body.isConnected || probeEpoch !== viewEpoch) return;
     text.textContent = `Looking for the Aetherion gateway at ${GATEWAY_BASE}…`;
     const token = store().get(TOKEN_KEY);
     const s = await gateway.status(validToken(token) ? token : null);
+    if (revoking || !granted() || !body.isConnected || probeEpoch !== viewEpoch || store().get(TOKEN_KEY) !== token) return;
     if (s.state === 'unreachable' || s.state === 'not-permitted') {
       rt.via = null;
       if (browserPerm === 'denied') {
@@ -127,6 +148,7 @@ export async function mount(body, ctx) {
     if (s.state === 'error') { show('unreachable', `Deterministic mode — the gateway answered something unexpected (${s.reason}).`); showRuntime('error', s.reason); return; }
     const ver = `aetherion-gateway ${s.version}`.trim();
     if (!s.authorized) {
+      resetContext();
       if (validToken(token)) { store().remove(TOKEN_KEY); say('sys', 'The gateway no longer accepts this browser\'s token (expired or revoked). Pair again.'); }
       show('unreachable', `Aetherion gateway found (runtime ${s.state}). Pair this browser to use it. Deterministic mode until then.`);
       showRuntime('not-paired', `${ver} · runtime ${s.state}${s.state !== 'ready' ? ` — ${s.reason}` : ''}`, s.edition);
@@ -134,6 +156,7 @@ export async function mount(body, ctx) {
     }
     if (s.state === 'ready') {
       if (!rt.model) { try { rt.model = (await gateway.models(token))[0] || null; } catch { rt.model = null; } }
+      if (revoking || !granted() || !body.isConnected || probeEpoch !== viewEpoch || store().get(TOKEN_KEY) !== token) return;
       conn = { state: 'reachable' };
       showRuntime('ready', `${ver}${rt.model ? ` · model ${rt.model}` : ''} · model verified and self-test passed`, s.edition);
       show('reachable', `Connected to Aetherion on this device${rt.model ? ` · ${rt.model}` : ''}. Replies are generated locally and stream in; press Stop to end one.`);
@@ -177,11 +200,13 @@ export async function mount(body, ctx) {
   });
   $('.ae-probe').addEventListener('click', doProbe);
   $('.ae-revoke').addEventListener('click', async () => {
-    streaming?.abort();
+    if (revoking) return;
+    revoking = true; viewEpoch++; resetContext(); streaming?.abort();
+    attached = null; $('.ae-attach').hidden = true;
     const tok = store().get(TOKEN_KEY);
     if (validToken(tok)) await gateway.unpair(tok);
     store().remove(TOKEN_KEY); store().remove(LEGACY_TOKEN_KEY); rt.model = null; rt.via = null;
-    os.broker.revoke(app.id, PERM); history.length = 0;
+    os.broker.revoke(app.id, PERM); revoking = false;
     say('sys', 'Permission revoked and this browser unpaired. No further requests will be sent to your device.');
     doProbe();
   });
@@ -195,9 +220,10 @@ export async function mount(body, ctx) {
   });
   $('.ae-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (streaming) return;
+    if (streaming || revoking) return;
     const input = $('.ae-in');
     const q = input.value.trim(); if (!q) return;
+    const requestEpoch = viewEpoch;
     input.value = '';
     say('user', q);
     if (!attached && isFederationStatus(q)) {
@@ -213,20 +239,22 @@ export async function mount(body, ctx) {
             headers: { authorization: 'Bearer ' + token }, cache: 'no-store', signal: ctl.signal });
           if (!r.ok) throw new Error('Gateway evidence HTTP ' + r.status);
           const report = formatEvidence(await r.json());
-          if (!ctl.signal.aborted && granted()) say('ai', report, 'Read-only GitHub evidence · no model inference');
+          if (!ctl.signal.aborted && granted() && viewEpoch === requestEpoch && !revoking) say('ai', report, 'Read-only GitHub evidence · no model inference');
         } catch {
-          if (!ctl.signal.aborted && granted()) say('ai', snapshotStatus(os.registry, os.state), 'Live evidence unavailable · no AI');
+          if (!ctl.signal.aborted && granted() && viewEpoch === requestEpoch && !revoking) say('ai', snapshotStatus(os.registry, os.state), 'Live evidence unavailable · no AI');
         } finally {
           clearTimeout(timer); streaming = null;
           $('.ae-send').hidden = false; $('.ae-stop').hidden = true;
-          if (ctl.signal.aborted) say('sys', 'Evidence request stopped or timed out; no live report returned.');
+          if (ctl.signal.aborted && viewEpoch === requestEpoch && !revoking) say('sys', 'Evidence request stopped or timed out; no live report returned.');
         }
       } else say('ai', snapshotStatus(os.registry, os.state), 'Bundled snapshot · no AI');
       return;
     }
     if (conn.state === 'reachable' && granted()) {
       const content = attached ? `${q}\n\n--- File ${attached.path} ---\n${attached.text}` : q;
-      history.push({ role: 'user', content });
+      const plan = history.plan(content, { attachment: Boolean(attached) });
+      const requestToken = store().get(TOKEN_KEY);
+      const current = () => body.isConnected && !revoking && granted() && viewEpoch === requestEpoch && store().get(TOKEN_KEY) === requestToken;
       const waking = rt.state === 'idle';
       const li = say('ai', waking ? 'Waking Aetherion — loading the model on your device…' : 'Thinking locally…'); li.classList.add('ae-streaming');
       if (waking) showRuntime('loading', 'reloading and re-verifying the model for your message', rt.edition);
@@ -235,41 +263,46 @@ export async function mount(body, ctx) {
       $('.ae-send').hidden = true; $('.ae-stop').hidden = false;
       let first = true;
       try {
-        const msgs = [{ role: 'system', content: 'You are Aetherion inside AIFT-OS. You cannot take actions; say so if asked.' }, ...history.slice(-10)];
+        const msgs = [{ role: 'system', content: 'You are Aetherion inside AIFT-OS. You cannot take actions; say so if asked.' }, ...plan.messages];
         const onToken = (t) => {
+          if (!current()) return;
           const phase = generationPhase(Boolean(t), streaming?.signal.aborted ?? true, granted());
           if (phase) showPhase(phase);
           if (first) { msgEl.textContent = ''; first = false; }
           msgEl.textContent += t; log.scrollTop = log.scrollHeight;
         };
         if (rt.via !== 'gateway') throw Object.assign(new Error('no authenticated gateway session'), { code: 'unauthorized' });
-        const r = await gateway.chatStream(store().get(TOKEN_KEY), rt.model, msgs, { signal: streaming.signal, onToken });
+        const r = await gateway.chatStream(requestToken, rt.model, msgs, { signal: streaming.signal, onToken });
+        if (!current()) { li.remove(); return; }
         if (first) msgEl.textContent = r.stopped ? '(stopped before the first token)' : '(empty reply)';
-        if (r.text) history.push({ role: 'assistant', content: r.text });
+        history.record(plan, content, r, current());
+        contextStatus('Previous complete exchanges included: ' + plan.included + (history.enabled ? ' · session only' : ' · context off'));
         const meta = document.createElement('small');
         const route = 'the Aetherion gateway (127.0.0.1:8796)';
         meta.textContent = `${r.stopped ? 'Stopped · ' : ''}${r.interrupted ? 'Interrupted (the stream ended before completion) · ' : ''}Generated locally${rt.model ? ` by ${rt.model}` : ''} via ${route}${rt.edition ? ` · ${EDITION_TEXT[rt.edition]}` : ''}`;
         if (r.interrupted) li.classList.add('ae-interrupted');
         li.append(meta);
       } catch (err) {
+        if (!current()) { li.remove(); return; }
+        history.record(plan, content, null, current()); contextStatus();
         if (err.code === 'insufficient_resources') {
           // The gateway declined to reload; it is still idle and nothing is broken.
-          li.remove(); history.pop();
+          li.remove();
           say('sys', `Aetherion could not wake: ${err.message}. Nothing was lost — send again when more memory is free.`);
           await doProbe();
           return;
         }
         li.remove(); say('sys', `The local model failed: ${err.message}. Switching to deterministic mode.`);
-        if (err.code === 'unauthorized') store().remove(TOKEN_KEY);
+        if (err.code === 'unauthorized') { store().remove(TOKEN_KEY); resetContext(); }
         show('unreachable', `Deterministic mode — the local model failed (${err.message}).`);
         showRuntime(err.code === 'unauthorized' ? 'not-paired' : 'error', err.message, rt.edition);
       } finally {
         li.classList.remove('ae-streaming'); streaming = null;
-        showPhase(runtimePhase(rt.state));
+        if (viewEpoch === requestEpoch && !revoking) showPhase(runtimePhase(rt.state));
         $('.ae-send').hidden = false; $('.ae-stop').hidden = true;
       }
       // After a reply from a woken model, re-read the real state (normally Ready).
-      if (rt.state === 'loading') await doProbe();
+      if (current() && rt.state === 'loading') await doProbe();
       attached = null; $('.ae-attach').hidden = true;
       return;
     }
@@ -279,6 +312,7 @@ export async function mount(body, ctx) {
       return;
     }
     await preloadAll(os);
+    if (viewEpoch !== requestEpoch || !body.isConnected) return;
     const reply = deterministicReply(q, {
       apps: os.registry.apps,
       status: { byStatus: os.registry.byStatus, online: os.state.online, aetherion: os.state.aetherion, health: os.state.health },
