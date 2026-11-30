@@ -10,6 +10,7 @@ import { sha256Hex, fetchVerified } from '../os/js/integrity.mjs';
 import { deterministicReply } from '../os/js/aetherion-core.mjs';
 import { createGateway } from '../os/js/gateway.mjs';
 import { checkApp } from '../os/js/health.mjs';
+import { SPECTRUM, CROWN_TO_ROOT, PHASE, runtimePhase, generationPhase, addSpectrumStops } from '../os/js/spectral.mjs';
 
 const registry = JSON.parse(await readFile(new URL('../os/data/registry.json', import.meta.url), 'utf8'));
 const library = JSON.parse(await readFile(new URL('../os/data/library.json', import.meta.url), 'utf8'));
@@ -163,4 +164,29 @@ test('Federation evidence keeps unknown and failures distinct from success', () 
   assert.match(out,/actions\/runs\/123/);
   assert.throws(() => formatEvidence({...doc,repositories:[]}));
   assert.match(snapshotStatus(registry,{}),/NOT live GitHub data/);
+});
+
+test('spectral UXI mirrors native pigments and never invents runtime success', async () => {
+  assert.deepEqual(SPECTRUM.map(p => p.pigment), ['#000000','#B00020','#D94A00','#E5B900','#00852C','#0047CC','#24118F','#7900B8','#FFFFFF']);
+  assert.equal(CROWN_TO_ROOT[0], PHASE.whiteshift);
+  assert.equal(CROWN_TO_ROOT.at(-1), PHASE.blackshift);
+  assert.throws(() => { PHASE.greenshift.pigment = '#FFFFFF'; }, TypeError);
+  assert.equal(runtimePhase('ready'), PHASE.greenshift);
+  assert.equal(runtimePhase('loading'), PHASE.solar);
+  for (const state of ['idle','not-connected','not-paired','live','offline','unreachable','unknown'])
+    assert.equal(runtimePhase(state), PHASE.blackshift, state);
+  for (const state of ['blocked','error']) assert.equal(runtimePhase(state), PHASE.redshift);
+  assert.equal(generationPhase(true, false, true), PHASE.blueshift);
+  assert.equal(generationPhase(false, false, true), null);
+  assert.equal(generationPhase(true, true, true), null);
+  assert.equal(generationPhase(true, false, false), null);
+  const stops = [];
+  addSpectrumStops({addColorStop: (offset, color) => stops.push([offset,color])});
+  assert.equal(stops.length, 9);
+  assert.deepEqual(stops[0], [0, '#FFFFFF']);
+  assert.deepEqual(stops.at(-1), [1, '#000000']);
+  const css = await readFile(new URL('../os/os.css', import.meta.url), 'utf8');
+  const suffixes = ['black','red','sacral','solar','green','blue','indigo','violet','white'];
+  for (const [i, suffix] of suffixes.entries())
+    assert.ok(css.includes('--shift-' + suffix + ': ' + SPECTRUM[i].pigment), 'CSS token parity: ' + suffix);
 });
