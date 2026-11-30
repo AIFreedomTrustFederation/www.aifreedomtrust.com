@@ -98,8 +98,9 @@ export function createTreeRenderer(canvas, options = {}) {
     const fruitCandidates=scene.tree.fruits.map(f=>({p:f.p,u:f.u,outer:isOuterFruit(f.p,field)}));
     const tips=scene.tree.branches.map(b=>({p:b.points.at(-1),u:b.u.at(-1),outer:isOuterFruit(b.points.at(-1),field)}));
     const candidates=[...fruitCandidates,...tips];
-    const returnPath=scene.tree.loops.flatMap(l=>l.points.map((p,i)=>({p,u:l.u[i],outer:true})))
-      .filter(f=>Math.hypot(f.p[0],f.p[2])>=field.outerR*.83);
+    // White horizon fruits hang from real outer branch tips (grown fruits first),
+    // never from bare envelope field lines where no branch is drawn.
+    const returnPath=[...fruitCandidates,...tips].filter(f=>f.outer);
     const spread=(pool,count,existing=[])=>{
       const selected=existing.slice(),remaining=pool.slice();
       if(!selected.length&&remaining.length)selected.push(remaining.shift());
@@ -147,7 +148,7 @@ export function createTreeRenderer(canvas, options = {}) {
     const ins = options.insets?.() ?? { top: 0, bottom: 0 };
     const top = Math.min(H * 0.45, (ins.top || 0) * state.dpr), bottom = Math.min(H * 0.5, (ins.bottom || 0) * state.dpr);
     const availH = Math.max(H * 0.4, H - top - bottom);
-    const spanY = (b[4] - b[1]) * 1.12, spanX = 2.2;
+    const spanY = (b[4] - b[1]) * 1.12, spanX = 2.05;
     const s = Math.min(W / spanX, availH / spanY) * state.zoom;
     const cy = (b[1] + b[4]) / 2;
     const cyaw = Math.cos(state.yaw), syaw = Math.sin(state.yaw), cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
@@ -325,16 +326,21 @@ export function createTreeRenderer(canvas, options = {}) {
     // Optional public navigation follows actual projected geometry.
     if (options.onDiscoveryPoints) {
       const projected=discoveryPoints.map(f => {
-        const [x,y] = project1(f.p,cam); const color=fruitSpectrum(f.u,f.outer); return {x:x/d,y:y/d,color,outer:f.outer,phase:f.u};
+        const [x,y,k] = project1(f.p,cam); const color=fruitSpectrum(f.u,f.outer); return {x:x/d,y:y/d,k,color,outer:f.outer,phase:f.u};
       });
       if (options.primaryFruits && state.displayedIllumination>.95) {
-        for (const [i,p] of projected.entries()) {
+        // Fruits grow from the branch: small, translucent, faded with depth like
+        // the branch they hang on, with a faint ring echoing the toroidal field.
+        for (const p of projected) {
           if(p.x<0||p.x>W/d||p.y<0||p.y>H/d)continue;
-          const c=p.color, x=p.x*d,y=p.y*d, radius=5*d;
-          const glow=ctx.createRadialGradient(x,y,0,x,y,radius*3);
-          glow.addColorStop(0,rgba(c,.86));glow.addColorStop(.35,rgba(c,.32));glow.addColorStop(1,rgba(c,0));
-          ctx.fillStyle=glow;ctx.fillRect(x-radius*3,y-radius*3,radius*6,radius*6);
-          ctx.fillStyle=rgba(c,.95);ctx.beginPath();ctx.arc(x,y,radius*.7,0,Math.PI*2);ctx.fill();
+          const c=p.color, x=p.x*d, y=p.y*d, depth=clamp((p.k-0.82)/0.36,0.3,1);
+          const core=(2.2+1.3*depth)*d*Math.min(1.6,Math.sqrt(state.zoom));
+          const glow=ctx.createRadialGradient(x,y,0,x,y,core*3.2);
+          glow.addColorStop(0,rgba(c,.55*depth));glow.addColorStop(.4,rgba(c,.16*depth));glow.addColorStop(1,rgba(c,0));
+          ctx.fillStyle=glow;ctx.fillRect(x-core*3.2,y-core*3.2,core*6.4,core*6.4);
+          ctx.strokeStyle=rgba(c,.42*depth);ctx.lineWidth=0.7*d;
+          ctx.beginPath();ctx.ellipse(x,y,core*2.1,core*.75,0,0,Math.PI*2);ctx.stroke();
+          ctx.fillStyle=rgba(c,.8*depth);ctx.beginPath();ctx.arc(x,y,core*.62,0,Math.PI*2);ctx.fill();
         }
       }
       options.onDiscoveryPoints(projected);

@@ -135,6 +135,43 @@
     #fruit-story{color:#d2d9e8;font-size:15px;line-height:1.6}
     #fruit-enter,#fruit-return{display:flex;justify-content:center;align-items:center;min-height:44px;width:100%;gap:10px;margin-top:10px;padding:9px 13px;border-radius:12px;border:1px solid #546477;color:#f2fff9;background:#14232e;text-decoration:none;font:600 14px var(--text);cursor:pointer}
     #fruit-return{background:transparent;border-color:transparent;color:#b8c5d5}
+
+    /* Compact discovery dock (phone-first): one quiet row of paths, a borderless
+       view row with "More" beside it, so the whole Tree — roots included —
+       stays visible above the dock. Fruits are drawn on the canvas, on branches;
+       the link targets stay invisible 44px hit areas with a focus ring. */
+    .tree-portals a{border-radius:50%}
+    .tree-portals a::before{content:none}
+    .tree-portals a:focus-visible{outline:2px solid var(--focus);outline-offset:-6px}
+    .awaken{padding:10px 14px 4px;width:min(620px,calc(100vw - 24px))}
+    .discovery-invitation{font-size:14px;margin:0 0 2px}
+    .awaken>.paths{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:flex-start}
+    .awaken>.paths a{min-height:40px;padding:0;background:none;border:0;border-radius:0;color:#cfeedd;font:500 13px/1.2 var(--text);text-decoration:none;justify-content:flex-start;border-bottom:1px solid transparent}
+    .awaken>.paths a:hover{border-bottom-color:var(--hair)}
+    .dock-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 8px;border-top:1px solid var(--hair);margin-top:2px}
+    .dock-row .view-tools{margin:0;gap:0;justify-content:flex-start}
+    .dock-row .view-tools button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--muted);font:400 18px/1 var(--text);padding:0;border-radius:50%}
+    .dock-row .view-tools button:hover{color:var(--ink)}
+    .dock-row .view-tools output{min-width:34px;font-size:11px}
+    .journey-details{margin:0;font-size:12px;color:var(--muted)}
+    .journey-details>summary{min-height:44px;font-size:12px;letter-spacing:.04em}
+    .journey-details[open]{flex-basis:100%}
+    .journey-details[open]>summary{justify-content:flex-end}
+    .more-body{padding:2px 0 8px}
+    .more-body .public-controls{display:flex;flex-wrap:wrap;gap:0 14px}
+    .more-body .foot{margin-top:4px}
+    body.preview-active .awaken>.paths,body.preview-active .dock-row .view-tools{display:none}
+    body.preview-active .dock-row{border-top:0}
+    @media(max-width:760px) and (orientation:portrait){
+      header{max-width:calc(100vw - 32px)}
+      header .eyebrow,header h1{max-width:calc(100vw - 196px)}
+      header h1{font-size:clamp(24px,6.6vw,32px)}
+      .motto{font-size:13px;margin-top:6px}
+      .awaken{padding:8px 12px 2px}
+      .discovery-invitation{font-size:13px}
+      .awaken>.paths{gap:0 13px}
+      .awaken>.paths a{font-size:12.5px}
+    }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -156,15 +193,21 @@
   <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" aria-label="The roots of freedom" data-portal="0" style="--fruit:#ffffff"></a><a href="index.html#docs-title" aria-label="The library of living wisdom" data-portal="1" style="--fruit:#ffffff"></a><a href="living-universe-explorer.html" aria-label="Worlds waiting to be discovered" data-portal="2" style="--fruit:#ffffff"></a><a href="index.html#projects" aria-label="Imagination made real" data-portal="3" style="--fruit:#ffffff"></a><a href="cinematic-world.html#white-paper-atlas" aria-label="The promise beneath it all" data-portal="4" style="--fruit:#ffffff"></a><a href="atlas.html" aria-label="A map of endless discovery" data-portal="5" style="--fruit:#ffffff"></a><a href="cinematic-world.html" aria-label="A journey through the living Tree" data-portal="6" style="--fruit:#ffffff"></a><a href="constellations.html" aria-label="A sky of connected ideas" data-portal="7" style="--fruit:#ffffff"></a><a href="living-mathematics.html" aria-label="Patterns woven through nature" data-portal="8" style="--fruit:#ffffff"></a><a href="root-lineage.html" aria-label="Where every story begins" data-portal="9" style="--fruit:#ffffff"></a><a href="living-universe.html" aria-label="A universe still unfolding" data-portal="10" style="--fruit:#ffffff"></a><a href="living-universe-expedition.html" aria-label="The path of the explorer" data-portal="11" style="--fruit:#ffffff"></a><a href="evidence-expedition.html" aria-label="Follow the story behind the work" data-portal="12" style="--fruit:#ffffff"></a><a href="evidence-quest-atlas.html" aria-label="A trail of questions and discoveries" data-portal="13" style="--fruit:#ffffff"></a><a href="portable-evidence-theatre.html" aria-label="A theatre of living stories" data-portal="14" style="--fruit:#ffffff"></a><a href="living-universe-full.html" aria-label="Worlds within worlds" data-portal="15" style="--fruit:#ffffff"></a><a href="living-universe-2.html" aria-label="Beyond the familiar" data-portal="16" style="--fruit:#ffffff"></a><a href="living-universe-3.html" aria-label="The next horizon" data-portal="17" style="--fruit:#ffffff"></a><a href="semantic-scene.html" aria-label="The meaning between things" data-portal="18" style="--fruit:#ffffff"></a><a href="index.html#roadmap" aria-label="A future we can shape" data-portal="19" style="--fruit:#ffffff"></a><a href="index.html#structure" aria-label="Together, without losing ourselves" data-portal="20" style="--fruit:#ffffff"></a><a href="docs/organization-map.html" aria-label="One Federation, many branches" data-portal="21" style="--fruit:#ffffff"></a><a href="index.html#umbrella" aria-label="Freedom and imagination" data-portal="22" style="--fruit:#ffffff"></a><a href="index.html#docs-title" aria-label="A quiet place to reflect" data-portal="23" style="--fruit:#ffffff"></a><a href="living-universe-explorer.html" aria-label="Along the living branches" data-portal="24" style="--fruit:#ffffff"></a><a href="index.html#roadmap" aria-label="The promise of tomorrow" data-portal="25" style="--fruit:#ffffff"></a><a href="index.html#projects" aria-label="The fruits of creation" data-portal="26" style="--fruit:#ffffff"></a><a href="atlas.html" aria-label="Return to the whole" data-portal="27" style="--fruit:#ffffff"></a></nav>
   <section class="awaken" id="awaken" aria-label="Experience controls">
     <p class="discovery-invitation">Follow the colors of life. Touch a fruit to discover the world within.</p>
-    <nav class="public-controls" aria-label="Discovery paths"><a href="index.html#umbrella">Our vision</a><a href="living-universe-explorer.html">Explore worlds</a><a href="index.html#docs-title">Read &amp; reflect</a><a href="index.html#projects">Discover our works</a></nav>
-    <div class="view-tools" role="group" aria-label="Tree view"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level" aria-label="Magnification">1×</output><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="turn-tree" aria-label="Turn the Tree">↻</button><button type="button" id="home-view">Whole Tree</button></div>
-    <div class="secondary-controls"><details class="journey-details"><summary>More ways to explore</summary><div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div></details>
-    <details class="technical-details"><summary>About this experience</summary><div class="foot">
-      <span id="quality">Quality: —</span>
-      <span id="seed"></span>
-      <a href="docs/living-spectrum/README.md">How the Tree grows</a>
-      <a href="living-universe.html">Living Universe</a>
-    </div></details></div>
+    <nav class="public-controls paths" aria-label="Discovery paths"><a href="index.html#umbrella">Our vision</a><a href="living-universe-explorer.html">Explore worlds</a><a href="index.html#docs-title">Read &amp; reflect</a><a href="index.html#projects">Our works</a></nav>
+    <div class="dock-row">
+      <div class="view-tools" role="group" aria-label="Tree view"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level" aria-label="Magnification">1×</output><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="turn-tree" aria-label="Turn the Tree">↻</button><button type="button" id="home-view" aria-label="Whole Tree">⤢</button></div>
+      <details class="journey-details"><summary>More</summary>
+        <div class="more-body">
+          <div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div>
+          <div class="technical-details foot">
+            <span id="quality">Quality: —</span>
+            <span id="seed"></span>
+            <a href="docs/living-spectrum/README.md">How the Tree grows</a>
+            <a href="living-universe.html">Living Universe</a>
+          </div>
+        </div>
+      </details>
+    </div>
     <div id="preview-controls" hidden>
     <h2 id="awaken-title"><span>Awakening</span><span id="mode-label">simulation</span></h2>
     <ol class="stages" id="stages"></ol>
@@ -357,7 +400,7 @@
     $('toggle-preview').addEventListener('click', () => showPreview(!previewActive));
     boot();
     showPreview(previewActive);
-    document.querySelectorAll('.journey-details,.technical-details').forEach(d=>d.addEventListener('toggle',()=>renderer.renderOnce()));
+    document.querySelectorAll('.journey-details').forEach(d=>d.addEventListener('toggle',()=>renderer.renderOnce()));
   </script>
 </body>
 </html>
