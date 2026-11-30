@@ -167,8 +167,12 @@ test('Federation evidence keeps unknown and failures distinct from success', () 
 });
 
 test('spectral UXI mirrors native pigments and never invents runtime success', async () => {
-  assert.deepEqual(SPECTRUM.map(p => p.pigment), ['#000000','#B00020','#D94A00','#E5B900','#00852C','#0047CC','#24118F','#7900B8','#FFFFFF']);
+  assert.deepEqual(SPECTRUM.map(p => p.pigment), ['#000000','#B00020','#D94A00','#E5B900','#00852C','#0047CC','#24118F','#800080','#FFFFFF']);
   assert.equal(CROWN_TO_ROOT[0], PHASE.whiteshift);
+  assert.equal(CROWN_TO_ROOT[1], PHASE.violet);
+  assert.equal(PHASE.violet.name, 'Purpleshift');
+  assert.equal(CROWN_TO_ROOT[2], PHASE.indigo);
+  assert.equal(CROWN_TO_ROOT[3], PHASE.blueshift);
   assert.equal(CROWN_TO_ROOT.at(-1), PHASE.blackshift);
   assert.throws(() => { PHASE.greenshift.pigment = '#FFFFFF'; }, TypeError);
   assert.equal(runtimePhase('ready'), PHASE.greenshift);
