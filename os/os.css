@@ -1,7 +1,11 @@
 /* AIFT-OS Universal Desktop — Living Universe visual language. */
 :root {
   --text-scale: 1;
-  --bg: #070b1a; --bg2: #0d1430; --panel: rgba(16, 22, 48, 0.82); --panel-solid: #121a3a;
+  --shift-black: #000000; --shift-red: #B00020; --shift-sacral: #D94A00;
+  --shift-solar: #E5B900; --shift-green: #00852C; --shift-blue: #0047CC;
+  --shift-indigo: #24118F; --shift-violet: #7900B8; --shift-white: #FFFFFF;
+  --spectral-axis: linear-gradient(to bottom, var(--shift-white), var(--shift-violet), var(--shift-indigo), var(--shift-blue), var(--shift-green), var(--shift-solar), var(--shift-sacral), var(--shift-red), var(--shift-black));
+  --bg: #08090e; --bg2: #10131d; --panel: rgba(16, 19, 29, 0.94); --panel-solid: #10131d;
   --line: rgba(160, 180, 255, 0.18); --text: #e9edff; --muted: #a9b3d6; --accent: #8b6cff; --accent2: #d4a84b;
   --ok: #4cd18a; --warn: #f2b84b; --bad: #ff6b7a; --focus: #ffd166;
   --radius: 14px; --bar: 48px; --dock: 64px;
@@ -12,7 +16,7 @@
 html, body { height: 100%; margin: 0; }
 body {
   font: calc(15px * var(--text-scale))/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--text); background: radial-gradient(120% 90% at 50% 100%, #1c1446 0%, var(--bg2) 40%, var(--bg) 100%);
+  color: var(--text); background: radial-gradient(ellipse at 50% 0%, #ffffff20, transparent 30%), linear-gradient(to bottom, #28213f, #100d26 25%, #081827 42%, #071d13 58%, #221208 76%, #18060b 88%, #000000);
   overflow: hidden; display: grid; grid-template-rows: var(--bar) 1fr var(--dock);
 }
 button, input, select { font: inherit; color: inherit; }
@@ -344,3 +348,19 @@ body.reduced-motion .my-edges line { transition: none; }
 .ae-pair input { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.06); }
 .ae-eval { margin: 4px 12px; font-size: 13px; }
 .ae-eval-out { max-height: 200px; overflow: auto; white-space: pre-wrap; }
+
+/* Spectral UXI — symbolic, not a replacement for native runtime status text. */
+.ae-spectral { height: 5px; flex: none; background: linear-gradient(to right, var(--shift-black), var(--shift-red), var(--shift-sacral), var(--shift-solar), var(--shift-green), var(--shift-blue), var(--shift-indigo), var(--shift-violet), var(--shift-white)); }
+.ae-phase { color: #BFC3D1; border-left: 3px solid #BFC3D1; padding-left: 8px; font-weight: 600; overflow-wrap: anywhere; }
+.ae-phase[data-phase="redshift"] { color: #FF8091; border-color: var(--shift-red); }
+.ae-phase[data-phase="solar"] { color: #FFDC65; border-color: var(--shift-solar); }
+.ae-phase[data-phase="greenshift"] { color: #62ED96; border-color: var(--shift-green); }
+.ae-phase[data-phase="blueshift"] { color: #83B5FF; border-color: var(--shift-blue); }
+.ae-user .ae-msg { background: var(--shift-blue); color: #fff; }
+.ae-ai .ae-msg { background: #10131d; border: 1px solid #344668; }
+.ae-form .ae-send { background: #003d9d; color: #fff; min-height: 44px; }
+.ae-form .ae-stop { min-height: 44px; }
+.ae-form .ae-in { min-width: 0; min-height: 44px; }
+body.high-contrast .ae-phase { color: #fff; border-color: #fff; }
+body.high-contrast .ae-ai .ae-msg, body.high-contrast .ae-user .ae-msg, body.high-contrast .ae-form .ae-send { background: #000; color: #fff; border: 1px solid #fff; }
+body.calm .ae-spectral, body.high-contrast .ae-spectral { display: none; }
