@@ -8,6 +8,7 @@
 // the device untouched. Otherwise a clearly labelled deterministic mode. No
 // external AI provider, no keys, nothing on page load. The gateway's own
 // key-protected model server is never called.
+import { runtimePhase, generationPhase } from '../spectral.mjs';
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
 import { isFederationStatus, formatEvidence, snapshotStatus } from '../federation-evidence.mjs';
 import { createGateway, validToken, GATEWAY_BASE } from '../gateway.mjs';
@@ -28,13 +29,14 @@ export async function mount(body, ctx) {
   const { os, app } = ctx;
   body.classList.add('ae');
   body.innerHTML = `
+    <div class="ae-spectral" aria-hidden="true"></div>
     <div class="ae-status" aria-live="polite"><span class="dot"></span><span class="ae-text"></span>
       <span class="ae-actions"><button type="button" class="ae-connect primary" hidden>Connect to Aetherion on this device…</button><button type="button" class="ae-probe" hidden>Check again</button><button type="button" class="ae-revoke" hidden>Disconnect &amp; revoke</button></span></div>
     <div class="ae-consent" hidden role="dialog" aria-label="Allow loopback connection">
       <p><strong>Allow this page to talk to Aetherion on your own device?</strong></p>
       <ul><li>Only your own device (loopback): the authenticated Aetherion gateway <code>${GATEWAY_BASE}</code> and nothing else. Nothing leaves your computer.</li><li>Checks the gateway's status; sends a prompt only when you press Send.</li><li>No API keys, no cloud AI. You can revoke this any time here or in Settings.</li><li>Your browser may also ask for <em>local network / loopback</em> permission — allow it for this site.</li></ul>
       <button type="button" class="ae-allow primary">Allow and connect</button> <button type="button" class="ae-cancel">Not now</button></div>
-    <div class="ae-runtime" aria-live="polite"><span class="ae-chip" data-state="not-connected">Not connected</span><span class="ae-edition" hidden></span><span class="ae-rt-detail small muted"></span></div>
+    <div class="ae-runtime" aria-live="polite"><span class="ae-chip" data-state="not-connected">Not connected</span><span class="ae-phase small" data-phase="blackshift">Blackshift · Origin</span><span class="ae-edition" hidden></span><span class="ae-rt-detail small muted"></span></div>
     <form class="ae-pair" hidden><p class="small">Aetherion is running on this device but this browser is not paired. Press <strong>Request code</strong>; the gateway shows a 6-digit code on your device (its terminal or notification). Type it here — only if you started this pairing yourself.</p>
       <button type="button" class="ae-pair-start">Request code</button>
       <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" size="9"></label>
@@ -79,8 +81,14 @@ export async function mount(body, ctx) {
   // States in which an authorized browser may send a message: the gateway
   // reloads and re-verifies an idle (unloaded) model on the next request.
   const USABLE = ['ready', 'idle'];
+  function showPhase(phase) {
+    const el = $('.ae-phase');
+    el.dataset.phase = phase.id;
+    el.textContent = phase.name + ' · ' + phase.movement;
+  }
   function showRuntime(state, detail = '', edition = null) {
     rt.state = state; rt.edition = edition;
+    showPhase(runtimePhase(state));
     const chip = $('.ae-chip'); chip.dataset.state = state; chip.dataset.via = rt.via || '';
     chip.textContent = LABEL[state] || state;
     const ed = $('.ae-edition'); ed.hidden = !edition; ed.dataset.edition = edition || ''; ed.textContent = edition ? EDITION_TEXT[edition] : '';
@@ -228,7 +236,12 @@ export async function mount(body, ctx) {
       let first = true;
       try {
         const msgs = [{ role: 'system', content: 'You are Aetherion inside AIFT-OS. You cannot take actions; say so if asked.' }, ...history.slice(-10)];
-        const onToken = (t) => { if (first) { msgEl.textContent = ''; first = false; } msgEl.textContent += t; log.scrollTop = log.scrollHeight; };
+        const onToken = (t) => {
+          const phase = generationPhase(Boolean(t), streaming?.signal.aborted ?? true, granted());
+          if (phase) showPhase(phase);
+          if (first) { msgEl.textContent = ''; first = false; }
+          msgEl.textContent += t; log.scrollTop = log.scrollHeight;
+        };
         if (rt.via !== 'gateway') throw Object.assign(new Error('no authenticated gateway session'), { code: 'unauthorized' });
         const r = await gateway.chatStream(store().get(TOKEN_KEY), rt.model, msgs, { signal: streaming.signal, onToken });
         if (first) msgEl.textContent = r.stopped ? '(stopped before the first token)' : '(empty reply)';
@@ -252,6 +265,7 @@ export async function mount(body, ctx) {
         showRuntime(err.code === 'unauthorized' ? 'not-paired' : 'error', err.message, rt.edition);
       } finally {
         li.classList.remove('ae-streaming'); streaming = null;
+        showPhase(runtimePhase(rt.state));
         $('.ae-send').hidden = false; $('.ae-stop').hidden = true;
       }
       // After a reply from a woken model, re-read the real state (normally Ready).
