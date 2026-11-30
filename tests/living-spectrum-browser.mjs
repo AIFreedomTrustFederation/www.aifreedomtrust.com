@@ -124,5 +124,57 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   await ctx.close();
 }
 
+
+// Homepage Fruit Atlas: the Living Spectrum Tree with six section fruits.
+{
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  await p.goto(BASE.replace('living-spectrum.html', 'index.html'));
+  await p.waitForTimeout(1200);
+  await p.locator('#fruit-atlas-tree').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(1500);
+  const fruits = await p.locator('.fruit-atlas__fruits a[data-fruit]').evaluateAll(n => n.map(a => ({ id: a.dataset.fruit, hidden: a.hidden, color: a.style.getPropertyValue('--fruit') })));
+  assert.deepEqual(fruits.map(f => f.id), ['umbrella', 'tree-explorer', 'projects', 'structure', 'roadmap', 'docs-title']);
+  assert.ok(fruits.every(f => !f.hidden), 'all six fruits on screen');
+  assert.equal(new Set(fruits.map(f => f.color)).size, 6, 'six distinct spectral fruit colours');
+  // Hold the slow rotation still so the tap targets a stationary fruit.
+  await p.evaluate(() => window.__fruitAtlas.renderer.stop());
+  await p.waitForTimeout(100);
+  const fr = p.locator('.fruit-atlas__fruits a[data-fruit="roadmap"]');
+  await fr.click();
+  assert.equal(await p.textContent('#fruit-detail-title'), 'Path Ahead');
+  assert.equal(await p.getAttribute('#fruit-detail-link', 'href'), '#roadmap');
+  assert.doesNotMatch(p.url(), /#roadmap/, 'first touch selects, does not navigate');
+  await p.click('#fruit-detail-link');
+  await p.waitForTimeout(600);
+  assert.match(p.url(), /#roadmap$/);
+  await p.locator('#roadmap .fruit-return').click();
+  await p.waitForTimeout(600);
+  assert.match(p.url(), /#fruit-atlas$/);
+  assert.equal(await p.$eval('#fruit-atlas-tree', c => getComputedStyle(c).touchAction), 'pan-y', 'vertical swipes scroll the page');
+  // The embedded Tree must never cancel a plain wheel event (the page keeps scrolling),
+  // and only Ctrl/Cmd + wheel zooms it.
+  const wheel = ctrl => p.evaluate(c => {
+    const ev = new WheelEvent('wheel', { deltaY: 200, ctrlKey: c, bubbles: true, cancelable: true });
+    document.getElementById('fruit-atlas-tree').dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }, ctrl);
+  assert.equal(await wheel(false), false, 'plain wheel over the Tree scrolls the page');
+  assert.equal(await p.evaluate(() => window.__fruitAtlas.renderer.state.zoom), 1);
+  assert.equal(await wheel(true), true, 'Ctrl + wheel zooms the Tree');
+  await p.evaluate(() => window.__fruitAtlas.renderer.resetView());
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => window.__fruitAtlas.renderer.state.running), false, 'animation pauses off screen');
+  await p.evaluate(() => document.getElementById('fruit-atlas').scrollIntoView());
+  await p.waitForTimeout(1200);
+  await p.screenshot({ path: `${OUT}/homepage-fruit-atlas-412x915.png` });
+  assert.deepEqual(errors, []);
+  results.push({ homepageAtlas: 'pass' });
+  await ctx.close();
+}
+
 await browser.close();
 console.log(JSON.stringify({ ok: true, results }, null, 2));

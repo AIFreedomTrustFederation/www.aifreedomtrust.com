@@ -5,6 +5,9 @@ on:
     paths:
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
+      - 'index.html'
+      - 'fruit-atlas.js'
+      - 'fruit-atlas.css'
       - 'scripts/generate-living-spectrum-parity.mjs'
       - 'tests/living-spectrum*'
       - '.github/workflows/living-spectrum.yml'
@@ -13,6 +16,9 @@ on:
     paths:
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
+      - 'index.html'
+      - 'fruit-atlas.js'
+      - 'fruit-atlas.css'
       - 'scripts/generate-living-spectrum-parity.mjs'
       - 'tests/living-spectrum*'
       - '.github/workflows/living-spectrum.yml'

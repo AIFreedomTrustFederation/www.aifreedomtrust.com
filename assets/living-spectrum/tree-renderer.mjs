@@ -117,7 +117,26 @@ export function createTreeRenderer(canvas, options = {}) {
       return selected;
     };
     discoveryPoints=[];
-    if(options.onDiscoveryPoints){
+    if(options.onDiscoveryPoints&&Array.isArray(options.discoveryPhases)){
+      // Named destinations: each hangs on a real branch or root point whose own
+      // circulation phase matches the requested colour, spread apart in space.
+      // Green and blue occur only where the circulation rises through the trunk,
+      // so trunk fibres are eligible alongside branches and roots.
+      const pool=[...scene.tree.branches,...scene.tree.trunk].flatMap(b=>b.points.map((p,i)=>({p,u:b.u[i],outer:false})));
+      const cyc=(a,b)=>{const d=Math.abs(a-b)%1;return Math.min(d,1-d);};
+      for(const target of options.discoveryPhases){
+        let tol=.02,near=[];
+        while(!near.length&&tol<.5){near=pool.filter(f=>cyc(f.u,target)<tol);tol*=1.6;}
+        let best=near[0],score=-1;
+        for(const f of near){
+          const d=discoveryPoints.length?Math.min(...discoveryPoints.map(q=>(f.p[0]-q.p[0])**2+(f.p[1]-q.p[1])**2+(f.p[2]-q.p[2])**2)):1;
+          const r=Math.hypot(f.p[0],f.p[2]);
+          const sc=d+0.05*r;
+          if(sc>score){score=sc;best=f;}
+        }
+        if(best)discoveryPoints.push({p:best.p,u:best.u,outer:false});
+      }
+    } else if(options.onDiscoveryPoints){
       const inner=spread(candidates.filter(f=>!f.outer),20);
       const outer=spread(returnPath,8);
       discoveryPoints=inner.concat(outer);
@@ -430,7 +449,9 @@ export function createTreeRenderer(canvas, options = {}) {
     drag.center=c;drag.dist=dist;if(!state.running)renderStatic();
   };
   const onUp=e=>{pointers.delete(e.pointerId);drag=pointers.size?{center:center(),dist:pinchDist(),pan:state.zoom>1.35}:null;};
-  const onWheel=e=>{e.preventDefault();zoomTo(state.zoom*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);};
+  // Embedded in a scrolling page (options.wheelZoom === false) the wheel scrolls the
+  // page unless Ctrl/Cmd is held, so the Tree never traps the reader.
+  const onWheel=e=>{if(options.wheelZoom===false&&!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoomTo(state.zoom*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);};
   const onKey=e=>{
     const k=e.key;
     if(k==='+'||k==='=')zoomTo(state.zoom*1.3);
