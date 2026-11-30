@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#020305">
+  <link rel="icon" href="assets/living-spectrum/icon.svg" type="image/svg+xml">
+  <title>Tree of Emergence — AIFT Living Spectrum</title>
+  <meta name="description" content="Design-system reference for the AIFT Living Spectrum: a procedural Tree of Emergence whose branches and roots are the toroidal circulation itself.">
+  <link rel="canonical" href="https://aifreedomtrust.com/living-spectrum">
+  <style>
+    :root {
+      --obsidian: #020305; --ink: #EEF2FF; --muted: #A9B3CC; --hair: rgba(220,230,255,.14);
+      --panel: rgba(8,12,22,.66); --focus: #62ED96;
+      --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      --text: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      --ease: cubic-bezier(.22,.61,.36,1);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--obsidian); color: var(--ink); font-family: var(--text); }
+    body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+    #tree { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+    #tree:active { cursor: grabbing; }
+    #tree:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+    .skip { position: absolute; left: -9999px; }
+    .skip:focus { left: 13px; top: 13px; z-index: 10; background: var(--panel); color: var(--ink); padding: 8px 13px; border-radius: 8px; }
+    header { position: fixed; top: max(21px, env(safe-area-inset-top)); left: max(21px, env(safe-area-inset-left)); pointer-events: none; max-width: min(520px, 70vw); }
+    .eyebrow { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+    h1 { font-family: var(--display); font-weight: 400; font-size: clamp(28px, 5.4vw, 52px); line-height: 1.02; margin: 0; letter-spacing: .005em;
+         background: linear-gradient(180deg, #FFFFFF 0%, #E6D9FF 45%, #B9F5CF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .motto { margin: 10px 0 0; font-family: var(--display); font-style: italic; color: var(--muted); font-size: clamp(13px, 1.6vw, 16px); }
+    .modes { position: fixed; top: max(21px, env(safe-area-inset-top)); right: max(21px, env(safe-area-inset-right)); display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--hair); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .modes button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 500 12px/1 var(--text); letter-spacing: .08em; padding: 9px 13px; border-radius: 999px; min-height: 34px; cursor: pointer; transition: background .233s var(--ease), color .233s var(--ease); }
+    .modes button[aria-pressed="true"] { background: rgba(255,255,255,.1); color: var(--ink); }
+    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .awaken { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(21px, env(safe-area-inset-bottom)); width: min(720px, calc(100vw - 26px));
+              background: var(--panel); border: 1px solid var(--hair); border-radius: 21px; padding: 13px 18px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .awaken h2 { margin: 0; font: 500 11px/1.2 var(--text); letter-spacing: .24em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+    .awaken h2 span:last-child { letter-spacing: .08em; text-transform: none; }
+    ol.stages { list-style: none; margin: 13px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(9, 1fr); position: relative; }
+    ol.stages::before { content: ""; position: absolute; left: 5.5%; right: 5.5%; top: 7px; height: 1px; background: linear-gradient(90deg, #1B0A12, #E0213F, #E84212, #F5B700, #00C853, #2F6BFF, #5A3BE0, #A12BF0, #F5F8FF); opacity: .28; }
+    ol.stages li { display: flex; flex-direction: column; align-items: center; gap: 7px; position: relative; }
+    .dot { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--c); background: #05070d; transition: background .377s var(--ease), box-shadow .377s var(--ease); }
+    li[data-state="passed"] .dot { background: var(--c); box-shadow: 0 0 13px var(--c); }
+    li[data-state="running"] .dot { box-shadow: 0 0 0 3px rgba(255,255,255,.08), 0 0 8px var(--c); }
+    li[data-state="failed"] .dot { background: #05070d; border-color: #FF5C6C; box-shadow: 0 0 0 3px rgba(255,92,108,.25); }
+    .stage-name { font-size: 10px; letter-spacing: .02em; color: var(--muted); text-align: center; white-space: nowrap; }
+    li[data-state="passed"] .stage-name { color: var(--ink); }
+    .status { margin: 0; font-family: var(--display); font-size: 16px; min-height: 1.4em; }
+    .note { margin: 4px 0 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .actions button { appearance: none; background: none; border: 0; padding: 8px 0; min-height: 36px; color: var(--ink); font: 500 13px/1 var(--text); letter-spacing: .02em; cursor: pointer; border-bottom: 1px solid transparent; }
+    .actions button:hover { border-bottom-color: var(--hair); }
+    .actions button:disabled { color: #5b6477; cursor: default; border-bottom-color: transparent; }
+    .actions .primary { color: #9BF5BE; }
+    .foot { margin-top: 6px; font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .foot a { color: var(--muted); }
+    @media (max-width: 760px) {
+      .stage-name { display: none; }
+      ol.stages { margin: 11px 0 8px; }
+      .awaken { padding: 12px 14px; border-radius: 18px; }
+      header { max-width: calc(100vw - 190px); }
+      .wide { display: none; }
+      h1 { font-size: 27px; }
+      .motto { font-size: 12.5px; }
+      .note { font-size: 11.5px; margin-bottom: 4px; }
+      .status { font-size: 15px; }
+      .actions { gap: 0 14px; }
+      .modes button { padding: 8px 11px; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      .awaken { left: auto; right: max(13px, env(safe-area-inset-right)); transform: none; width: min(380px, 48vw); bottom: 13px; }
+      .stage-name { display: none; }
+      .modes { top: auto; bottom: 13px; left: max(13px, env(safe-area-inset-left)); right: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#awaken">Skip to Awakening controls</a>
+  <canvas id="tree" tabindex="0" role="img" aria-label="Tree of Emergence: a luminous tree whose trunk, branches and roots form one upright toroidal circulation, green at its base, violet and white at its crown, red and black in its roots. Drag or use arrow keys to rotate; pinch, scroll or plus and minus to zoom; 0 resets."></canvas>
+
+  <header>
+    <p class="eyebrow">AIFT Living Spectrum<span class="wide"> · design-system reference</span></p>
+    <h1>The Tree of Emergence</h1>
+    <p class="motto">The torus is not outside the tree. The torus is the tree.</p>
+  </header>
+
+  <div class="modes" role="group" aria-label="Experience mode">
+    <button type="button" data-mode="cinematic" aria-pressed="true">Cinematic</button>
+    <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
+  </div>
+
+  <section class="awaken" id="awaken" aria-labelledby="awaken-title">
+    <h2 id="awaken-title"><span>Awakening</span><span id="mode-label">preview</span></h2>
+    <ol class="stages" id="stages"></ol>
+    <p class="status" id="status" role="status" aria-live="polite">Dormant</p>
+    <p class="note">Preview — no runtime is connected here. A stage lights only when a check result is recorded, as a real runtime reports it; nothing advances on a timer.</p>
+    <div class="actions">
+      <button type="button" class="primary" id="next">Record next verified check</button>
+      <button type="button" id="fail">Record a failure</button>
+      <button type="button" id="retry" disabled>Retry</button>
+      <button type="button" id="reset">Reset</button>
+    </div>
+    <div class="foot">
+      <span id="quality">Quality: —</span>
+      <span id="seed"></span>
+      <a href="docs/living-spectrum/README.md">Specification</a>
+      <a href="living-universe.html">Living Universe</a>
+    </div>
+  </section>
+
+  <script type="module">
+    import { createTreeRenderer, prefersReducedMotion } from './assets/living-spectrum/tree-renderer.mjs';
+    import { createAwakening, STAGES } from './assets/living-spectrum/awakening-controller.mjs';
+    import { PHASE } from './assets/living-spectrum/spectrum.mjs';
+    import { DEFAULT_SEED } from './assets/living-spectrum/tree-engine.mjs';
+
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const seed = (params.get('seed') || DEFAULT_SEED).slice(0, 64);
+    const startMode = params.get('mode') === 'calm' || prefersReducedMotion() ? 'calm' : 'cinematic';
+    const initialIllumination = params.get('lit') === 'all' ? 1 : 0;
+
+    const renderer = createTreeRenderer($('tree'), {
+      seed, mode: startMode, illumination: initialIllumination, bloom: params.get('bloom') !== 'off',
+      onTier: tier => { $('quality').textContent = `Quality: ${tier}`; },
+      onQuality: q => { $('quality').textContent = `Quality: ${q.tier}${q.lowRes ? ' · 1×' : ''}${q.bloom ? '' : ' · no bloom'} · ${Math.round(1000 / q.frameInterval)} fps`; },
+      insets: () => {
+        const panel = $('awaken').getBoundingClientRect();
+        const head = document.querySelector('header').getBoundingClientRect();
+        const portrait = innerHeight > innerWidth;
+        const landscapeSide = panel.left > innerWidth * 0.4;
+        return { top: portrait ? head.bottom + 8 : 0, bottom: landscapeSide ? 0 : innerHeight - panel.top + 8 };
+      },
+    });
+    $('seed').textContent = `Seed: ${seed}`;
+    window.__livingSpectrum = { renderer };
+
+    // Mode control.
+    const modeButtons = [...document.querySelectorAll('.modes button')];
+    const setMode = mode => {
+      renderer.setMode(mode);
+      modeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    };
+    modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+    setMode(startMode);
+
+    // Awakening preview: events are entered by the viewer, never fabricated by a timer.
+    const list = $('stages');
+    for (const st of STAGES) {
+      const li = document.createElement('li');
+      li.dataset.stage = st.id;
+      li.style.setProperty('--c', PHASE[st.phase].luminous === '#1B0A12' ? '#5A4A55' : PHASE[st.phase].luminous);
+      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="stage-name">${st.title}</span>`;
+      li.setAttribute('aria-label', `${st.title}: ${st.purpose}`);
+      list.append(li);
+    }
+
+    const SAMPLE = {
+      'state.discovered': { installation: 'none-found' },
+      'device.compatible': { abi: 'arm64-v8a', availableMemoryMiB: 3072 },
+      'storage.ready': { freeMiB: 8192 },
+      'artifacts.verified': { sha256: 'preview'.padEnd(64, '0').replace(/[^0-9a-f]/g, '0') },
+      'runtime.started': { endpoint: 'loopback' },
+      'inference.verified': { model: 'preview-model', generatedTokens: 8 },
+      'apps.initialized': { registered: 0 },
+    };
+    let awakening;
+    let unsubscribe = () => {};
+    function boot() {
+      unsubscribe();
+      awakening = createAwakening({ mode: 'first-awakening' });
+      unsubscribe = awakening.subscribe(render);
+      renderer.setActivity('idle');
+    }
+    function nextCheck(s) {
+      for (const st of STAGES) if (st.check && !['passed', 'not-applicable'].includes(s.checks[st.check].status)) return st;
+      return null;
+    }
+    function render(s) {
+      for (const li of list.children) {
+        const st = STAGES.find(x => x.id === li.dataset.stage);
+        const idx = STAGES.indexOf(st);
+        const c = st.check ? s.checks[st.check] : null;
+        li.dataset.state = idx <= s.reachedIndex ? 'passed' : c?.status === 'failed' ? 'failed' : s.active?.stage === st.id ? 'running' : 'pending';
+      }
+      renderer.setIllumination(s.illumination);
+      const nxt = nextCheck(s);
+      $('status').textContent = s.complete ? 'Awakening complete — all required checks passed (preview events)'
+        : s.blocked ? `${s.label}. ${STAGES.find(x => x.id === s.blocked.stage).purpose} did not pass.`
+        : s.reached ? `${STAGES[s.reachedIndex].title} verified. Next: ${nxt ? nxt.purpose.toLowerCase() : 'enter Aetherion'}.`
+        : 'Dormant. Waiting for the first reported check.';
+      $('next').disabled = !!s.blocked || s.complete;
+      $('fail').disabled = !!s.blocked || s.complete;
+      $('retry').disabled = !s.blocked;
+    }
+    $('next').addEventListener('click', () => {
+      const st = nextCheck(awakening.snapshot());
+      if (!st) return;
+      if (st.check === 'session.restored') awakening.apply({ check: st.check, status: 'not-applicable', detail: { reason: 'first awakening: no prior session' } });
+      else awakening.apply({ check: st.check, status: 'passed', detail: SAMPLE[st.check] });
+    });
+    $('fail').addEventListener('click', () => {
+      const st = nextCheck(awakening.snapshot());
+      if (st) awakening.apply({ check: st.check, status: 'failed', detail: { reason: 'preview failure' } });
+    });
+    $('retry').addEventListener('click', () => { const s = awakening.snapshot(); if (s.blocked) awakening.retry(s.blocked.check); });
+    $('reset').addEventListener('click', boot);
+    boot();
+    if (initialIllumination === 1) renderer.setIllumination(1);
+  </script>
+</body>
+</html>

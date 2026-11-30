@@ -1,0 +1,93 @@
+// Real-Chromium acceptance for living-spectrum.html.
+// Requires a server on http://127.0.0.1:4178 and playwright.
+// Usage: node tests/living-spectrum-browser.mjs   (screenshots -> artifacts/living-spectrum/)
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const BASE = process.env.LIVING_SPECTRUM_URL || 'http://127.0.0.1:4178/living-spectrum.html';
+const OUT = 'artifacts/living-spectrum';
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] } : {});
+const results = [];
+
+async function page(width, height, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: width < 800, isMobile: width < 800, reducedMotion: opts.reducedMotion ?? 'no-preference' });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('requestfailed', r => errors.push(`request failed: ${r.url()}`));
+  p.on('request', r => { if (!r.url().startsWith('http://127.0.0.1')) errors.push(`remote request: ${r.url()}`); });
+  await p.goto(BASE + (opts.query ?? ''));
+  await p.waitForTimeout(1200);
+  return { p, ctx, errors };
+}
+
+// Fraction of canvas pixels that are clearly lit (not background).
+const litFraction = p => p.evaluate(() => {
+  const c = document.getElementById('tree');
+  const off = document.createElement('canvas'); off.width = 200; off.height = Math.round(200 * c.height / c.width);
+  const g = off.getContext('2d'); g.drawImage(c, 0, 0, off.width, off.height);
+  const d = g.getImageData(0, 0, off.width, off.height).data;
+  let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) n++;
+  return n / (d.length / 4);
+});
+
+for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
+  const { p, ctx, errors } = await page(w, h);
+  const dormant = await litFraction(p);
+  for (let i = 0; i < 8; i++) await p.click('#next');
+  await p.waitForTimeout(2600);
+  const status = await p.textContent('#status');
+  assert.match(status, /Awakening complete/);
+  const awake = await litFraction(p);
+  assert.ok(awake > dormant * 1.5 && awake > 0.01, `${w}: illumination did not grow (${dormant} -> ${awake})`);
+  // Controls reachable and not overlapping the viewport edge.
+  for (const id of ['next', 'reset']) {
+    const box = await p.locator('#' + id).boundingBox();
+    assert.ok(box && box.x >= 0 && box.y + box.height <= h, `${id} visible at ${w}`);
+  }
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  assert.equal(overflow, false, `horizontal overflow at ${w}`);
+  await p.screenshot({ path: `${OUT}/awake-${w}x${h}.png` });
+  assert.deepEqual(errors, [], `${w}: ${errors.join('; ')}`);
+  results.push({ width: w, dormant: +dormant.toFixed(4), awake: +awake.toFixed(4) });
+  await ctx.close();
+}
+
+// Failure + retry + keyboard focus.
+{
+  const { p, ctx, errors } = await page(390, 844);
+  await p.click('#next'); await p.click('#next'); await p.click('#fail');
+  assert.match(await p.textContent('#status'), /Blocked at Formation/);
+  assert.equal(await p.isDisabled('#next'), true);
+  await p.click('#retry');
+  assert.match(await p.textContent('#status'), /Foundation verified/);
+  await p.focus('#tree'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('+');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}
+
+// Reduced motion -> calm, static, no animation loop.
+{
+  const { p, ctx, errors } = await page(390, 844, { reducedMotion: 'reduce', query: '?lit=all' });
+  const st = await p.evaluate(() => window.__livingSpectrum.renderer.state);
+  assert.equal(st.mode, 'calm'); assert.equal(st.running, false); assert.equal(st.tier, 'calm');
+  assert.equal(await p.getAttribute('[data-mode="calm"]', 'aria-pressed'), 'true');
+  await p.screenshot({ path: `${OUT}/calm-reduced-motion-390x844.png` });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}
+
+// Hidden tab stops the animation loop.
+{
+  const { p, ctx } = await page(1280, 800);
+  assert.equal(await p.evaluate(() => window.__livingSpectrum.renderer.state.running), true);
+  await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  assert.equal(await p.evaluate(() => window.__livingSpectrum.renderer.state.running), false);
+  await ctx.close();
+}
+
+await browser.close();
+console.log(JSON.stringify({ ok: true, results }, null, 2));
