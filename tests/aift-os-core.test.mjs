@@ -164,3 +164,17 @@ test('Federation evidence keeps unknown and failures distinct from success', () 
   assert.throws(() => formatEvidence({...doc,repositories:[]}));
   assert.match(snapshotStatus(registry,{}),/NOT live GitHub data/);
 });
+test('Federation evidence explains unavailable rows without echoing unbounded text', () => {
+  const repositories = ['AI-Freedom-Trust','AIFT-Genesis','AIFT-OS','AIFT-Runtime','AIFT-Forge','VPS','www.aifreedomtrust.com'].map(repository => ({repository, main_sha:null,pull_requests:null,workflow_runs:null,errors:[]}));
+  repositories[2].errors = ['GitHub rate limit reached (unauthenticated: 60 requests/hour per IP)', 'x'.repeat(5000), 7, 'line\nbreak', 'fourth'];
+  repositories[2].rate_limited_until = 1796000000;
+  const doc = {schema:'aift.federation.public-evidence.v1',observed_at:'2026-11-29T00:00:00Z',cached:true,repositories,rate_limited_until:1796000000};
+  const out = formatEvidence(doc);
+  assert.match(out,/live evidence held until 2026-/);
+  assert.match(out,/unavailable: GitHub rate limit reached/);
+  assert.match(out,/rate limited until 2026-/);
+  assert.ok(!out.includes('x'.repeat(161)), 'reasons are length-bounded');
+  assert.ok(!out.includes('fourth'), 'at most three reasons per repository');
+  assert.ok(!out.includes('line\nbreak'), 'control characters are flattened');
+  assert.doesNotMatch(formatEvidence({...doc,rate_limited_until:'soon'}),/held until/);
+});

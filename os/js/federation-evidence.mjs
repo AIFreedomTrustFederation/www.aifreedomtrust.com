@@ -6,6 +6,10 @@ const sha = /^[a-f0-9]{40}$/;
 const number = n => Number.isSafeInteger(n) && n > 0;
 const status = ['queued', 'in_progress', 'completed', 'requested', 'waiting', 'pending'];
 const conclusions = [null, 'success', 'failure', 'neutral', 'cancelled', 'skipped', 'timed_out', 'action_required', 'stale', 'startup_failure'];
+const epoch = n => Number.isSafeInteger(n) && n > 0 && n < 1e11 ? new Date(n * 1000).toISOString() : null;
+// Gateway-supplied reasons are shown only as bounded plain text (rendering escapes them).
+const reasons = e => Array.isArray(e) ? e.filter(x => typeof x === 'string' && x.trim()).slice(0, 3)
+  .map(x => x.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 160)) : [];
 
 export function isFederationStatus(query) {
   const q = String(query).trim().toLowerCase();
@@ -21,6 +25,8 @@ export function formatEvidence(doc) {
   const rows = new Map(doc.repositories.map(r => [r?.repository, r]));
   if (rows.size !== REPOS.length || REPOS.some(r => !rows.has(r))) throw new Error('Invalid evidence scope');
   const lines = ['Federation status — public GitHub evidence', 'Observed: ' + doc.observed_at + (doc.cached ? ' (cached)' : ''), 'Scope: seven core public repositories; main only.'];
+  const held = epoch(doc.rate_limited_until);
+  if (held) lines.push('GitHub rate limit reached; live evidence held until ' + held + '.');
   for (const repo of REPOS) {
     const r = rows.get(repo); const url = ORG + repo;
     const validSha = typeof r.main_sha === 'string' && sha.test(r.main_sha);
@@ -40,6 +46,9 @@ export function formatEvidence(doc) {
         (w.truncated ? ' · partial results' : '') + ' · ' + url + '/actions');
       for (const run of w.runs.filter(x => ['failure','timed_out','action_required','startup_failure','cancelled','stale'].includes(x.conclusion)).slice(0,5)) lines.push('  ' + run.conclusion + ': ' + url + '/actions/runs/' + run.id);
     } else lines.push('Exact-main workflows: unknown');
+    for (const why of reasons(r.errors)) lines.push('  unavailable: ' + why);
+    const until = epoch(r.rate_limited_until);
+    if (until) lines.push('  rate limited until ' + until);
   }
   lines.push('', 'These are observations, not required-check clearance, deployment proof or physical acceptance. Private repositories are excluded.');
   return lines.join('\n');
