@@ -57,12 +57,17 @@ export async function mount(body, ctx) {
   const history = createSessionContext();
   let revoking = false;
   let viewEpoch = 0;
+  let contextGrant = null, contextToken = null;
   function contextStatus(detail = '') {
     $('.ae-context-toggle').checked = history.enabled;
     $('.ae-context-info').textContent = detail || (history.enabled ? 'Session only · ' + history.size + ' complete exchanges retained' : 'Context off · no saved history');
   }
-  function resetContext() { history.reset(); contextStatus(); }
+  function resetContext() { history.reset(); contextGrant = null; contextToken = null; contextStatus(); }
+  function grantStamp() { return os.broker.grants()?.[app.id]?.[PERM] ?? null; }
   $('.ae-context-toggle').addEventListener('change', (e) => {
+    if (e.target.checked) {
+      contextGrant = grantStamp(); contextToken = store().get(TOKEN_KEY);
+    }
     history.setEnabled(e.target.checked); contextStatus();
   });
   $('.ae-clear').addEventListener('click', () => {
@@ -224,6 +229,7 @@ export async function mount(body, ctx) {
     const input = $('.ae-in');
     const q = input.value.trim(); if (!q) return;
     const requestEpoch = viewEpoch;
+    if (history.enabled && (contextGrant !== grantStamp() || contextToken !== store().get(TOKEN_KEY))) resetContext();
     input.value = '';
     say('user', q);
     if (!attached && isFederationStatus(q)) {
@@ -253,8 +259,10 @@ export async function mount(body, ctx) {
     if (conn.state === 'reachable' && granted()) {
       const content = attached ? `${q}\n\n--- File ${attached.path} ---\n${attached.text}` : q;
       const plan = history.plan(content, { attachment: Boolean(attached) });
+      attached = null; $('.ae-attach').hidden = true;
       const requestToken = store().get(TOKEN_KEY);
-      const current = () => body.isConnected && !revoking && granted() && viewEpoch === requestEpoch && store().get(TOKEN_KEY) === requestToken;
+      const requestGrant = grantStamp();
+      const current = () => body.isConnected && !revoking && granted() && viewEpoch === requestEpoch && grantStamp() === requestGrant && store().get(TOKEN_KEY) === requestToken;
       const waking = rt.state === 'idle';
       const li = say('ai', waking ? 'Waking Aetherion — loading the model on your device…' : 'Thinking locally…'); li.classList.add('ae-streaming');
       if (waking) showRuntime('loading', 'reloading and re-verifying the model for your message', rt.edition);
@@ -302,8 +310,7 @@ export async function mount(body, ctx) {
         $('.ae-send').hidden = false; $('.ae-stop').hidden = true;
       }
       // After a reply from a woken model, re-read the real state (normally Ready).
-      if (current() && rt.state === 'loading') await doProbe();
-      attached = null; $('.ae-attach').hidden = true;
+      if (body.isConnected && !revoking && granted() && rt.state === 'loading') await doProbe();
       return;
     }
     if (attached && /^(summari[sz]e|stats|describe)\b/i.test(q)) {
