@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#020305">
   <link rel="icon" href="assets/living-spectrum/icon.svg" type="image/svg+xml">
   <title>Tree of Emergence — AIFT Living Spectrum</title>
-  <meta name="description" content="Design-system reference for the AIFT Living Spectrum: a procedural Tree of Emergence whose branches and roots are the toroidal circulation itself.">
+  <meta name="description" content="Discover a living universe of ideas, imagination, and human freedom through the Tree of Emergence.">
   <link rel="canonical" href="https://aifreedomtrust.com/living-spectrum">
   <style>
     :root {
@@ -88,17 +88,30 @@
       .public-controls { gap:2px 12px; }
       .public-controls a,.public-controls button { font-size:12px; }
     }
+    .tree-portals{position:fixed;inset:0;pointer-events:none;z-index:2}
+    .tree-portals[hidden],.tree-portals a[hidden]{display:none}
+    .tree-portals a{position:absolute;display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 11px;transform:translate(-50%,-50%);border:1px solid var(--fruit);border-radius:999px;background:#080e1bed;color:#fff;font:600 12px/1.15 var(--text);text-decoration:none;pointer-events:auto;white-space:nowrap;box-shadow:0 0 14px color-mix(in srgb,var(--fruit) 38%,transparent)}
+    .tree-portals a::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--fruit);box-shadow:0 0 9px var(--fruit)}
+    .tree-portals a:focus-visible,.public-controls a:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+    header,.modes,.awaken{z-index:3}
+    .discovery-invitation{font-family:var(--display);font-size:15px;line-height:1.4;margin:0 0 5px;color:#e3eadf}
+    .public-controls{gap:0 14px}
+    .journey-details,.technical-details{font-size:12px;color:var(--muted);margin-top:4px}
+    summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+    summary::before{content:"+";margin-right:7px;color:#9bf5be}
+    details[open]>summary::before{content:"−"}
+    @media(max-width:760px){.tree-portals a{font-size:11px;padding:5px 8px}.discovery-invitation{font-size:13px}.public-controls{gap:0 12px}.public-controls a{min-height:44px}}
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
-  <a class="skip" href="#awaken">Skip to experience controls</a>
+  <a class="skip" href="#awaken">Skip to discovery links</a>
   <canvas id="tree" tabindex="0" role="img" aria-label="Tree of Emergence: a luminous tree whose trunk, branches and roots form one upright toroidal circulation, green at its base, violet and white at its crown, red and black in its roots. Drag or use arrow keys to rotate; pinch, scroll or plus and minus to zoom; 0 resets."></canvas>
 
   <header>
-    <p class="eyebrow">AIFT Living Spectrum<span class="wide"> · design-system reference</span></p>
+    <p class="eyebrow">AI Freedom Trust Federation</p>
     <h1>The Tree of Emergence</h1>
-    <p class="motto">The torus is not outside the tree. The torus is the tree.</p>
+    <p class="motto">From one living root, a universe of possibilities unfolds.</p>
   </header>
 
   <div class="modes" role="group" aria-label="Experience mode">
@@ -106,8 +119,11 @@
     <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
   </div>
 
+  <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" data-portal="0" style="--fruit:#f36a72">Our roots</a><a href="living-universe-explorer.html" data-portal="1" style="--fruit:#66e3ad">Living worlds</a><a href="index.html#projects" data-portal="2" style="--fruit:#82b3ff">Our works</a><a href="index.html#docs-title" data-portal="3" style="--fruit:#e5acff">Living wisdom</a></nav>
   <section class="awaken" id="awaken" aria-label="Experience controls">
-    <div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Explore the Tree</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div>
+    <p class="discovery-invitation">Choose a glowing fruit, or follow a path below. Every discovery opens another world.</p>
+    <nav class="public-controls" aria-label="Discovery paths"><a href="index.html#umbrella">Our vision</a><a href="living-universe-explorer.html">Explore worlds</a><a href="index.html#docs-title">Read &amp; reflect</a><a href="index.html#projects">Discover our works</a></nav>
+    <details class="journey-details"><summary>More ways to explore</summary><div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div></details>
     <div id="preview-controls" hidden>
     <h2 id="awaken-title"><span>Awakening</span><span id="mode-label">simulation</span></h2>
     <ol class="stages" id="stages"></ol>
@@ -120,12 +136,12 @@
       <button type="button" id="reset">Reset</button>
     </div>
     </div>
-    <div class="foot">
+    <details class="technical-details"><summary>About this experience</summary><div class="foot">
       <span id="quality">Quality: —</span>
       <span id="seed"></span>
-      <a href="docs/living-spectrum/README.md">Specification</a>
+      <a href="docs/living-spectrum/README.md">How the Tree grows</a>
       <a href="living-universe.html">Living Universe</a>
-    </div>
+    </div></details>
   </section>
 
   <script type="module">
@@ -141,8 +157,29 @@
     let previewActive = params.get('awakening') === 'preview';
     const initialIllumination = previewActive ? 0 : 1;
 
+    const portalNav=$('tree-portals'), portalLinks=[...portalNav.querySelectorAll('a')];
+    const journeyDetails=document.querySelector('.journey-details');
+    function positionPortals(points) {
+      if(previewActive)return;
+      const top=document.querySelector('header').getBoundingClientRect().bottom+10;
+      const bottom=$('awaken').getBoundingClientRect().top-12;
+      const boxes=[];
+      portalLinks.forEach((link,i)=>{
+        const point=points[i];
+        if(!point){link.hidden=true;return;}
+        const width=link.offsetWidth||110, height=44;
+        const x=Math.max(width/2+6,Math.min(innerWidth-width/2-6,point.x));
+        const y=point.y;
+        const box={x,y,w:width,h:height};
+        const overlaps=boxes.some(b=>Math.abs(b.x-x)<(b.w+width)/2+6&&Math.abs(b.y-y)<(b.h+height)/2+5);
+        const show=y-height/2>top&&y+height/2<bottom&&!overlaps;
+        link.hidden=!show;
+        if(show){boxes.push(box);link.style.left=x+'px';link.style.top=y+'px';}
+      });
+    }
     const renderer = createTreeRenderer($('tree'), {
       seed, mode: startMode, illumination: initialIllumination, bloom: params.get('bloom') !== 'off',
+      onDiscoveryPoints: positionPortals,
       onTier: tier => { $('quality').textContent = `Quality: ${tier}`; },
       onQuality: q => { $('quality').textContent = `Quality: ${q.tier}${q.lowRes ? ' · 1×' : ''}${q.bloom ? '' : ' · no bloom'} · ${Math.round(1000 / q.frameInterval)} fps`; },
       insets: () => {
@@ -206,10 +243,10 @@
       }
       renderer.setIllumination(previewActive ? s.illumination : 1);
       const nxt = nextCheck(s);
-      $('status').textContent = s.complete ? 'Awakening complete — all required checks passed (preview events)'
+      $('status').textContent = s.complete ? 'Awakening complete — the whole spectrum is revealed (demonstration)'
         : s.blocked ? `${s.label}. ${STAGES.find(x => x.id === s.blocked.stage).purpose} did not pass.`
         : s.reached ? `${STAGES[s.reachedIndex].title} verified. Next: ${nxt ? nxt.purpose.toLowerCase() : 'enter Aetherion'}.`
-        : 'Dormant. Waiting for the first reported check.';
+        : 'At rest. Begin the demonstration to follow the light.';
       $('next').disabled = !!s.blocked || s.complete;
       $('fail').disabled = !!s.blocked || s.complete;
       $('retry').disabled = !s.blocked;
@@ -229,6 +266,8 @@
     function showPreview(active) {
       previewActive = active;
       $('preview-controls').hidden = !active;
+      portalNav.hidden=active;
+      if(active) journeyDetails.open=true;
       $('toggle-preview').setAttribute('aria-expanded', String(active));
       $('toggle-preview').textContent = active ? 'Return to full Tree' : 'Awakening demo';
       if (active) boot();
@@ -238,6 +277,7 @@
     $('toggle-preview').addEventListener('click', () => showPreview(!previewActive));
     boot();
     showPreview(previewActive);
+    document.querySelectorAll('.journey-details,.technical-details').forEach(d=>d.addEventListener('toggle',()=>renderer.renderOnce()));
   </script>
 </body>
 </html>

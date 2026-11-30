@@ -36,6 +36,7 @@ const litFraction = p => p.evaluate(() => {
 
 for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   const { p, ctx, errors } = await page(w, h, { query: '?awakening=preview' });
+  assert.equal(await p.isVisible('#tree-portals'),false);
   const dormant = await litFraction(p);
   for (let i = 0; i < 8; i++) await p.click('#next');
   await p.waitForTimeout(2600);
@@ -76,6 +77,10 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   assert.equal(st.mode, 'calm'); assert.equal(st.running, false); assert.equal(st.tier, 'calm');
   assert.equal(st.illumination, 1); assert.ok(await litFraction(p) > 0.01, 'default Calm Tree is visibly lit');
   assert.equal(await p.isVisible('#preview-controls'), false);
+  assert.ok(await p.locator('#tree-portals a:visible').count() > 0,'at least one projected discovery link visible');
+  assert.equal(await p.locator('.public-controls a[href="index.html#docs-title"]').count(),1);
+  assert.equal(await p.isVisible('#quality'),false,'technical diagnostics collapsed');
+  await p.locator('.journey-details summary').click();
   await p.click('#toggle-preview'); assert.equal(await p.isVisible('#preview-controls'), true);
   assert.equal(await p.evaluate(() => window.__livingSpectrum.renderer.state.illumination), 0);
   await p.click('#toggle-preview'); assert.equal(await p.isVisible('#preview-controls'), false);

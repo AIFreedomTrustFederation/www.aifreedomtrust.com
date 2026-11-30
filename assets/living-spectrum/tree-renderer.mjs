@@ -32,7 +32,7 @@ function prepare(tree) {
         const byKey = new Map();
         for (const b of this.branches) {
           const key = `${b.kind}|${b.depth}`;
-          if (!byKey.has(key)) byKey.set(key, { items: [], width: b.width, scale: b.kind === 'root' ? 3.0 : 3.2, alpha: b.kind === 'root' ? 0.72 : 0.58, lift: b.kind === 'root' ? 30 : 14 });
+          if (!byKey.has(key)) byKey.set(key, { items: [], width: b.width, scale: b.kind === 'root' ? 5.0 : 6.2, alpha: b.kind === 'root' ? 0.85 : 0.82, lift: b.kind === 'root' ? 24 : 8 });
           byKey.get(key).items.push(b);
         }
         this._layers = [...byKey.values()];
@@ -75,6 +75,7 @@ export function createTreeRenderer(canvas, options = {}) {
     bloom: options.bloom !== false, lowRes: false, frameInterval: 0,
   };
   const cache = new Map();
+  let discoveryPoints = [];
   let scene = null, stars = [], particles = [], raf = 0, needsDraw = true;
 
   function sceneFor(tier) {
@@ -87,6 +88,16 @@ export function createTreeRenderer(canvas, options = {}) {
     if (state.tier === tier) return;
     state.tier = tier;
     scene = sceneFor(tier);
+    const rootTips = scene.tree.branches.filter(b => b.kind === 'root').map(b => b.points.at(-1));
+    const branchTips = scene.tree.branches.filter(b => b.kind === 'branch').map(b => b.points.at(-1));
+    const fruitPoints = scene.tree.fruits.map(f => f.p);
+    const best = (items, score, fallback) => items.reduce((a,p) => !a || score(p)>score(a) ? p : a, null) || fallback;
+    discoveryPoints = [
+      best(rootTips, p => -p[1] - 0.2*p[0], [0,scene.tree.bounds[1],0]),
+      best(branchTips, p => -p[0]+0.2*p[1], [-0.4,0.5,0]),
+      best(fruitPoints, p => p[0]+0.3*p[1], [0.4,0.7,0]),
+      best(fruitPoints, p => p[1], [0,scene.tree.bounds[4],0]),
+    ];
     const rng = mulberry32(hashSeed(`${state.seed}|stars`));
     stars = Array.from({ length: tier === 'calm' ? 89 : 233 }, () => ({ x: rng(), y: rng(), s: 0.3 + rng() ** 3 * 1.4, a: 0.25 + rng() * 0.55, ph: rng() * 6.283 }));
     const count = { calm: 0, standard: 89, cinematic: 233 }[tier];
@@ -169,6 +180,7 @@ export function createTreeRenderer(canvas, options = {}) {
       }
     }
     ctx.lineWidth = width;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const [k, path] of groups) {
       const bucket = k >> 4, level = k & 15;
       ctx.strokeStyle = rgba(LUT[(bucket << BUCKET_SHIFT) + 1], level / ALPHA_LEVELS, lift);
@@ -186,7 +198,10 @@ export function createTreeRenderer(canvas, options = {}) {
       let path = groups.get(key);
       if (!path) { path = new Path2D(); groups.set(key, path); }
       const r = sizeOf(it, k);
-      path.rect(x - r, y - r, r * 2, r * 2);
+      if (typeof it.size === 'number') {
+        const tilt = Math.sin(it.p[0]*14 + it.p[2]*9)*1.15;
+        path.ellipse(x,y,r*1.65,r*.55,tilt,0,Math.PI*2);
+      } else path.rect(x-r,y-r,r*2,r*2);
     }
     for (const [k, path] of groups) {
       ctx.fillStyle = rgba(LUT[((k >> 4) << BUCKET_SHIFT) + 1], (k & 15) / ALPHA_LEVELS, lift);
@@ -211,6 +226,7 @@ export function createTreeRenderer(canvas, options = {}) {
 
     // Greenshift equilibrium glow.
     const [ex, ey] = project1([0, scene.tree.field.eye[1], 0], cam);
+    const [bx, by] = project1([0,scene.tree.field.eye[1]-.12,0],cam);
     const breathe = state.mode === 'calm' ? 1 : 0.92 + 0.08 * Math.sin(state.time * (state.activity === 'active' ? 1.6 : 0.6));
     const gl = lit(1 / 3) * breathe;
     const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, cam.s * 0.62);
@@ -219,11 +235,17 @@ export function createTreeRenderer(canvas, options = {}) {
     g.addColorStop(1, 'rgba(0,200,83,0)');
     ctx.fillStyle = g; ctx.fillRect(ex - cam.s, ey - cam.s, cam.s * 2, cam.s * 2);
 
+    const origin = ctx.createRadialGradient(bx,by,0,bx,by,cam.s*.48);
+    origin.addColorStop(0, 'rgba(49,210,117,'+(0.28*gl).toFixed(3)+')');
+    origin.addColorStop(.35, 'rgba(0,133,44,'+(0.22*gl).toFixed(3)+')');
+    origin.addColorStop(1,'rgba(0,90,35,0)');
+    ctx.fillStyle=origin;ctx.fillRect(bx-cam.s,by-cam.s,cam.s*2,cam.s*2);
     const lw = Math.max(0.6, cam.s / 520) * d / Math.max(1, d * 0.8);
     for (const loop of scene.loops) projectInto(loop, cam);
-    strokeLayer(scene.loops, 0.34, 1.0 * lw, 6);
+    strokeLayer(scene.loops, 0.20, 0.8 * lw, 4);
     for (const fib of scene.trunk) projectInto(fib, cam);
-    strokeLayer(scene.trunk, 0.62, 2.1 * lw, 10);
+    strokeLayer(scene.trunk, 0.23, 7.4 * lw, 0);
+    strokeLayer(scene.trunk, 0.85, 3.7 * lw, 10);
     for (const b of scene.branches) projectInto(b, cam);
     for (const layer of scene.layers) strokeLayer(layer.items, layer.alpha, (layer.scale * layer.width + 0.4) * lw, layer.lift);
     for (const s of scene.seeds) {
@@ -232,7 +254,7 @@ export function createTreeRenderer(canvas, options = {}) {
       const r = (0.7 + 0.5 * (s.n % 3 === 0)) * lw * k;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    fillDots(scene.leaves, (lf, k) => 0.5 * lit(lf.rank) * clamp((k - 0.82) / 0.36, 0.25, 1), (lf, k) => (0.7 + 0.7 * lf.size) * lw * k, 12, cam);
+    fillDots(scene.leaves, (lf, k) => 0.72 * lit(lf.rank) * clamp((k - 0.82) / 0.36, 0.25, 1), (lf, k) => (2.1 + 2.1 * lf.size) * lw * k, 8, cam);
     for (const f of scene.fruits) {
       const [x, y, k] = project1(f.p, cam);
       const r = (4 + 4 * f.size) * lw * k;
@@ -271,6 +293,12 @@ export function createTreeRenderer(canvas, options = {}) {
       }
     }
 
+    // Optional public navigation follows actual projected geometry.
+    if (options.onDiscoveryPoints) {
+      options.onDiscoveryPoints(discoveryPoints.map(p => {
+        const [x,y] = project1(p,cam); return {x:x/d,y:y/d};
+      }));
+    }
     if (!state.bloom) return;
     // Cheap bloom: quarter-resolution copy scaled back additively.
     ctx.globalCompositeOperation = 'source-over';
