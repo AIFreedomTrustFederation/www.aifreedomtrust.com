@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import re
 import socket
 import ssl
 import sys
@@ -95,9 +96,9 @@ def public():
                     check(label + " HSTS", "max-age=15552000" in hsts and "includesubdomains" in hsts)
 
 def cloudflare():
-    token = os.environ.get("AIFT_CF_READ_TOKEN","")
-    if not token:
-        check("authenticated Cloudflare audit", False, "AIFT_CF_READ_TOKEN not configured; public checks still ran")
+    token = os.environ.pop("CLOUDFLARE_API_TOKEN", "").strip()
+    if not token or not re.fullmatch(r"[A-Za-z0-9_-]+", token):
+        check("authenticated Cloudflare audit", False, "CLOUDFLARE_API_TOKEN missing or malformed; public checks still ran")
         return
     def api(path):
         obj = get_json("https://api.cloudflare.com/client/v4" + path, {"Authorization": "Bearer " + token, "Accept":"application/json"})
