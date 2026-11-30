@@ -35,7 +35,7 @@ const litFraction = p => p.evaluate(() => {
 });
 
 for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
-  const { p, ctx, errors } = await page(w, h);
+  const { p, ctx, errors } = await page(w, h, { query: '?awakening=preview' });
   const dormant = await litFraction(p);
   for (let i = 0; i < 8; i++) await p.click('#next');
   await p.waitForTimeout(2600);
@@ -58,7 +58,7 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
 
 // Failure + retry + keyboard focus.
 {
-  const { p, ctx, errors } = await page(390, 844);
+  const { p, ctx, errors } = await page(390, 844, { query: '?awakening=preview' });
   await p.click('#next'); await p.click('#next'); await p.click('#fail');
   assert.match(await p.textContent('#status'), /Blocked at Formation/);
   assert.equal(await p.isDisabled('#next'), true);
@@ -71,9 +71,15 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
 
 // Reduced motion -> calm, static, no animation loop.
 {
-  const { p, ctx, errors } = await page(390, 844, { reducedMotion: 'reduce', query: '?lit=all' });
+  const { p, ctx, errors } = await page(390, 844, { reducedMotion: 'reduce' });
   const st = await p.evaluate(() => window.__livingSpectrum.renderer.state);
   assert.equal(st.mode, 'calm'); assert.equal(st.running, false); assert.equal(st.tier, 'calm');
+  assert.equal(st.illumination, 1); assert.ok(await litFraction(p) > 0.01, 'default Calm Tree is visibly lit');
+  assert.equal(await p.isVisible('#preview-controls'), false);
+  await p.click('#toggle-preview'); assert.equal(await p.isVisible('#preview-controls'), true);
+  assert.equal(await p.evaluate(() => window.__livingSpectrum.renderer.state.illumination), 0);
+  await p.click('#toggle-preview'); assert.equal(await p.isVisible('#preview-controls'), false);
+  assert.equal(await p.evaluate(() => window.__livingSpectrum.renderer.state.illumination), 1);
   assert.equal(await p.getAttribute('[data-mode="calm"]', 'aria-pressed'), 'true');
   await p.screenshot({ path: `${OUT}/calm-reduced-motion-390x844.png` });
   assert.deepEqual(errors, []);
