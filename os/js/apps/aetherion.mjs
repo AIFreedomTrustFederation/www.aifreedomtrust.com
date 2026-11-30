@@ -74,7 +74,7 @@ export async function mount(body, ctx) {
     viewEpoch++;
     streaming?.abort(); history.clear(); attached = null;
     $('.ae-attach').hidden = true; $('.ae-in').value = ''; log.replaceChildren();
-    contextStatus(); $('.ae-in').focus();
+    contextStatus(); showPhase(runtimePhase(rt.state)); $('.ae-in').focus();
   });
   const say = (who, msg, meta = '') => {
     const li = document.createElement('li'); li.className = `ae-${who}`;
