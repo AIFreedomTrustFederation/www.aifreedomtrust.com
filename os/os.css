@@ -3,7 +3,7 @@
   --text-scale: 1;
   --shift-black: #000000; --shift-red: #B00020; --shift-sacral: #D94A00;
   --shift-solar: #E5B900; --shift-green: #00852C; --shift-blue: #0047CC;
-  --shift-indigo: #24118F; --shift-violet: #7900B8; --shift-white: #FFFFFF;
+  --shift-indigo: #24118F; --shift-violet: #800080; --shift-white: #FFFFFF;
   --spectral-axis: linear-gradient(to bottom, var(--shift-white), var(--shift-violet), var(--shift-indigo), var(--shift-blue), var(--shift-green), var(--shift-solar), var(--shift-sacral), var(--shift-red), var(--shift-black));
   --bg: #08090e; --bg2: #10131d; --panel: rgba(16, 19, 29, 0.94); --panel-solid: #10131d;
   --line: rgba(160, 180, 255, 0.18); --text: #e9edff; --muted: #a9b3d6; --accent: #8b6cff; --accent2: #d4a84b;
@@ -16,7 +16,7 @@
 html, body { height: 100%; margin: 0; }
 body {
   font: calc(15px * var(--text-scale))/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--text); background: radial-gradient(ellipse at 50% 0%, #ffffff20, transparent 30%), linear-gradient(to bottom, #28213f, #100d26 25%, #081827 42%, #071d13 58%, #221208 76%, #18060b 88%, #000000);
+  color: var(--text); background: radial-gradient(ellipse at 50% 0%, #ffffff20, transparent 30%), linear-gradient(to bottom, #361437, #240d3c 15%, #100d26 25%, #081827 42%, #071d13 58%, #221208 76%, #18060b 88%, #000000);
   overflow: hidden; display: grid; grid-template-rows: var(--bar) 1fr var(--dock);
 }
 button, input, select { font: inherit; color: inherit; }
