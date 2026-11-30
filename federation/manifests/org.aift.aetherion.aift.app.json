@@ -1,0 +1,124 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.aetherion",
+  "name": "Aetherion",
+  "description": "Native intelligence panel. After you allow it, it uses only the authenticated Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound, revocable token; ready/live/offline; edition badge; streaming with Stop). Otherwise a labelled deterministic mode, with no AI.",
+  "type": "intelligence-provider",
+  "categories": [
+    "artificial-intelligence",
+    "system"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+    "ref": "main",
+    "commit": "self",
+    "releaseVersion": null,
+    "paths": [
+      "os/js/apps/aetherion.mjs"
+    ]
+  },
+  "icon": {
+    "glyph": "✺",
+    "color": "#ff7ac6",
+    "asset": null
+  },
+  "entry": {
+    "kind": "builtin",
+    "module": "aetherion",
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "browser-static",
+    "local-host"
+  ],
+  "requiredServices": [],
+  "optionalServices": [
+    "org.aift.runtime.aetherion-gateway"
+  ],
+  "runtime": {
+    "kind": "browser-module",
+    "requirements": []
+  },
+  "permissions": [
+    {
+      "id": "network.loopback-ai",
+      "reason": "Only after you press Connect and allow it: talks to Aetherion on your own device through the authenticated gateway (127.0.0.1:8796) only. Prompts are sent only when you press Send.",
+      "required": true
+    },
+    {
+      "id": "storage.local",
+      "reason": "Keeps the gateway pairing token in this browser, namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear.",
+      "required": false
+    },
+    {
+      "id": "messaging",
+      "reason": "Receives a text file you drag onto the panel from Files.",
+      "required": false
+    }
+  ],
+  "network": {
+    "origins": [
+      "http://127.0.0.1:8796"
+    ],
+    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
+  },
+  "storage": {
+    "kind": "localStorage",
+    "keys": [
+      "aift-os.app.org.aift.aetherion.gatewayToken"
+    ],
+    "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796). A token left by the removed legacy companion path is deleted on Disconnect & revoke and never sent."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "full",
+    "notes": "Deterministic mode works offline."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+  },
+  "health": {
+    "kind": "builtin-selftest",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "browser-acceptance",
+        "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024",
+        "result": "pass",
+        "date": "2026-11-28"
+      }
+    ]
+  },
+  "status": "preview",
+  "statusReason": "The panel, gateway connector and deterministic mode ship in this deployment; local inference depends on the AIFT-Runtime Aetherion gateway running on your device, which this site cannot provide or verify (see org.aift.runtime.aetherion-gateway)."
+}

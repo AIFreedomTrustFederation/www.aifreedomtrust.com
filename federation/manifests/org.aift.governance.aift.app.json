@@ -1,0 +1,92 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.governance",
+  "name": "Aetherian Governance",
+  "description": "Constitutional knowledge, consent and decision records from AetherianGovernance.",
+  "type": "governance-component",
+  "categories": [
+    "governance"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/AetherianGovernance",
+    "ref": "main",
+    "commit": "c0b7cf121b080d9286f9a1b9fbdf18daa5261389",
+    "releaseVersion": null,
+    "paths": [
+      "docs/"
+    ]
+  },
+  "icon": {
+    "glyph": "⚖",
+    "color": "#6c8ebf",
+    "asset": null
+  },
+  "entry": {
+    "kind": "none",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "browser-static"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "none",
+    "requirements": []
+  },
+  "permissions": [],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "No license file in the source repository."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "planned",
+  "statusReason": "Documents only; no tests or executable code; needs doctrinal review before joining the Library."
+}

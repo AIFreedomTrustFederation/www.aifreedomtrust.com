@@ -1,0 +1,66 @@
+{
+  "schema": "aift-pinned-collection/0.1",
+  "collection": "booksmith",
+  "title": "BookSmith Federation OS documentation",
+  "source": {
+    "repository": "AIFreedomTrustFederation/BookSmith-Federation-OS",
+    "commit": "694e5bb798b41795055d328d45e6245b66df445b"
+  },
+  "contentRoot": "os/content/booksmith/",
+  "documents": [
+    {
+      "id": "readme-md",
+      "path": "README.md",
+      "title": "BookSmith Federation OS — Sovereign Knowledge Workspace",
+      "bytes": 19151,
+      "sha256": "a0e1fcb6efab19ae270d12730feeb641643d92a434d75163b7cc5bca27e8ab0e",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS/blob/694e5bb798b41795055d328d45e6245b66df445b/README.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/README.md"
+    },
+    {
+      "id": "docs-architecture-md",
+      "path": "docs/ARCHITECTURE.md",
+      "title": "BookSmith Federation OS Architecture",
+      "bytes": 5070,
+      "sha256": "a0a51d2a0a9d1761e04352e95b325f3c88cb73aab26893c4a88ee977fe11efb3",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS/blob/694e5bb798b41795055d328d45e6245b66df445b/docs/ARCHITECTURE.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/docs/ARCHITECTURE.md"
+    },
+    {
+      "id": "docs-roadmap-md",
+      "path": "docs/ROADMAP.md",
+      "title": "BookSmith Federation OS Roadmap",
+      "bytes": 3796,
+      "sha256": "399a720b91f0af01812096988893538eb461c1a2e2fb2cd42e871dd18556bdb2",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS/blob/694e5bb798b41795055d328d45e6245b66df445b/docs/ROADMAP.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/docs/ROADMAP.md"
+    },
+    {
+      "id": "docs-repository-hierarchy-md",
+      "path": "docs/REPOSITORY-HIERARCHY.md",
+      "title": "AI Freedom Trust Federation Repository Hierarchy",
+      "bytes": 3296,
+      "sha256": "0e874997eb029d85a0d5e47fb1400d2753bdea3ad99dd3ffc510424f2990116e",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS/blob/694e5bb798b41795055d328d45e6245b66df445b/docs/REPOSITORY-HIERARCHY.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/docs/REPOSITORY-HIERARCHY.md"
+    },
+    {
+      "id": "docs-aift-universal-os-alignment-md",
+      "path": "docs/aift-universal-os-alignment.md",
+      "title": "BookSmith-Federation-OS — AIFT Universal OS Alignment",
+      "bytes": 2257,
+      "sha256": "96ba079bb9861cdb27fd63bb7e574d03b644dc0f1b933ff87762998b8d635010",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS/blob/694e5bb798b41795055d328d45e6245b66df445b/docs/aift-universal-os-alignment.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/docs/aift-universal-os-alignment.md"
+    },
+    {
+      "id": "docs-manual-readme-md",
+      "path": "docs/manual/README.md",
+      "title": "BookSmith Federation OS UNIX Manual",
+      "bytes": 199,
+      "sha256": "de8990e4cd30fbe02de7b255b88764b3d14bcd35066819b953a18725180ae0fc",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS/blob/694e5bb798b41795055d328d45e6245b66df445b/docs/manual/README.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/BookSmith-Federation-OS/694e5bb798b41795055d328d45e6245b66df445b/docs/manual/README.md"
+    }
+  ]
+}

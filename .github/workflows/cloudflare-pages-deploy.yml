@@ -46,6 +46,11 @@ jobs:
         run: python scripts/generate_sitemap.py --check
       - name: Check published-site links, assets, headers and secrets
         run: python scripts/check_published_site.py
+      - name: Check AIFT-OS registry and pinned library content
+        run: |
+          python scripts/build_registry.py --check
+          python scripts/pin_library_content.py --check
+          python scripts/pin_federation_data.py --check
       - name: Stage public files
         run: python scripts/stage_public_site.py --out _site
       - name: Check the staged upload

@@ -1,0 +1,102 @@
+{
+  "schema": "aift-pinned-collection/0.1",
+  "collection": "genesis",
+  "title": "AIFT-Genesis JSON Schemas",
+  "source": {
+    "repository": "AIFreedomTrustFederation/AIFT-Genesis",
+    "commit": "f2d79a618bca4413367290ff0fc8861dc5ee95d6"
+  },
+  "contentRoot": "os/content/genesis/",
+  "documents": [
+    {
+      "id": "schemas-atlas-schema-json",
+      "path": "schemas/Atlas.schema.json",
+      "title": "AIFT Living Atlas Manifest",
+      "bytes": 8069,
+      "sha256": "334006600e43a9e90da874eb30de40fbcbccedfce221ffa7931e75d0c6a2ac08",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Atlas.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Atlas.schema.json"
+    },
+    {
+      "id": "schemas-economy-schema-json",
+      "path": "schemas/Economy.schema.json",
+      "title": "EconomyRecord",
+      "bytes": 214,
+      "sha256": "d37be8a17fa3a05cc5d5b0a763903b0ac847cbcf48a067a0a5176e87472c4ea9",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Economy.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Economy.schema.json"
+    },
+    {
+      "id": "schemas-identity-schema-json",
+      "path": "schemas/Identity.schema.json",
+      "title": "Identity",
+      "bytes": 210,
+      "sha256": "8664ccc3f94a3304a856276046a9aa27501c85614f9e5e1305ac8df84e3e8f4e",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Identity.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Identity.schema.json"
+    },
+    {
+      "id": "schemas-mission-schema-json",
+      "path": "schemas/Mission.schema.json",
+      "title": "Mission",
+      "bytes": 272,
+      "sha256": "d76bae303514c5e368616cfa12cb22064727970483220c2ea24719eaeac86669",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Mission.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Mission.schema.json"
+    },
+    {
+      "id": "schemas-repository-schema-json",
+      "path": "schemas/Repository.schema.json",
+      "title": "Repository",
+      "bytes": 236,
+      "sha256": "4abde64542828deb22198e9a875cdfe60c4cdf242336c3c20d6989fd746d728b",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Repository.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Repository.schema.json"
+    },
+    {
+      "id": "schemas-tree-schema-json",
+      "path": "schemas/Tree.schema.json",
+      "title": "AIFT Tree Manifest",
+      "bytes": 9000,
+      "sha256": "8cb9fffaa290bad9ccff52d23d537587994ff534e2253b668fb8e1c4e10e4246",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Tree.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Tree.schema.json"
+    },
+    {
+      "id": "schemas-trust-schema-json",
+      "path": "schemas/Trust.schema.json",
+      "title": "Trust",
+      "bytes": 266,
+      "sha256": "2751ae9c6ce42f11620c6c5491e3cf923c2f1d63956f8431e2b676a8240e293d",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Trust.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/Trust.schema.json"
+    },
+    {
+      "id": "schemas-uxi-integration-schema-json",
+      "path": "schemas/uxi-integration.schema.json",
+      "title": "AIFT UXI Integration Manifest",
+      "bytes": 1650,
+      "sha256": "890bcdf880392ae732f18142256b67a764369c659d9a1f8e4e13984ed8cf691a",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/uxi-integration.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/uxi-integration.schema.json"
+    },
+    {
+      "id": "schemas-world-delta-schema-json",
+      "path": "schemas/world-delta.schema.json",
+      "title": "AIFT Living Federation World Delta",
+      "bytes": 6610,
+      "sha256": "eecf14de459388e0e92c5eb06c0121c1fc5afa9e46bc30d22a21fe9a16ee504c",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/world-delta.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/world-delta.schema.json"
+    },
+    {
+      "id": "schemas-world-schema-json",
+      "path": "schemas/world.schema.json",
+      "title": "AIFT Living Federation World Snapshot",
+      "bytes": 7403,
+      "sha256": "0ae8be93de38f5ffb278633ff138dbd90069fbed29b642a257b116661b419df3",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis/blob/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/world.schema.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/f2d79a618bca4413367290ff0fc8861dc5ee95d6/schemas/world.schema.json"
+    }
+  ]
+}

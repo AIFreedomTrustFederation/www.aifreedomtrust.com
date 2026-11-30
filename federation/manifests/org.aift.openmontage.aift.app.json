@@ -1,0 +1,103 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.openmontage",
+  "name": "OpenMontage Studio",
+  "description": "Agentic video production pipeline (upstream fork).",
+  "type": "development-tool",
+  "categories": [
+    "creative-production"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/OpenMontage",
+    "ref": "main",
+    "commit": "62e7eac8eb9125737a55c27e181764132d666440",
+    "releaseVersion": null,
+    "paths": [
+      "pipeline_defs/",
+      "remotion-composer/"
+    ]
+  },
+  "icon": {
+    "glyph": "🎬",
+    "color": "#f94144",
+    "asset": null
+  },
+  "entry": {
+    "kind": "none",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "local-host"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "python",
+    "requirements": [
+      "Python",
+      "Node/Remotion",
+      "GPU (rendering)"
+    ]
+  },
+  "permissions": [
+    {
+      "id": "network.external",
+      "reason": "Media providers.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "high",
+    "memoryMB": 8192,
+    "gpu": true
+  },
+  "license": {
+    "spdx": "AGPL-3.0-only",
+    "file": "LICENSE",
+    "obligations": "If modified and served over a network, offer the corresponding source."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "planned",
+  "statusReason": "Needs a render service and provider keys; AGPL obligations apply."
+}

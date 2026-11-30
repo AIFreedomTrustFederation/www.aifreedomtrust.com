@@ -1,0 +1,30 @@
+{
+  "name": "aift-forge-core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.mjs",
+  "dependencies": {
+    "@noble/curves": "latest",
+    "@noble/hashes": "latest",
+    "@opentelemetry/api": "latest",
+    "@sqlite.org/sqlite-wasm": "latest",
+    "@huggingface/transformers": "latest",
+    "@automerge/automerge": "latest",
+    "drizzle-orm": "latest",
+    "isomorphic-git": "latest",
+    "kysely": "latest",
+    "prom-client": "latest",
+    "simple-git": "4.0.1",
+    "yjs": "latest",
+    "zod": "latest"
+  },
+  "optionalDependencies": {
+    "sqlite-vec": "latest",
+    "tree-sitter": "latest"
+  },
+  "aiftDesktopDependencies": {
+    "libsql": "latest",
+    "better-sqlite3": "latest"
+  }
+}

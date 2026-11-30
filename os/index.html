@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AIFT-OS · Universal Desktop (preview)</title>
+  <meta name="description" content="AI Freedom Trust Operating System — Universal Desktop preview built on the Living Universe.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#070b1a">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="os.css">
+  <script type="module" src="js/main.mjs"></script>
+</head>
+<body class="booting">
+  <a class="skip-link" href="#desktop-icons">Skip to desktop</a>
+  <header class="topbar" role="banner">
+    <button class="brand" id="btn-launcher" type="button" aria-haspopup="dialog" aria-controls="launcher" aria-expanded="false" title="Open the app launcher">
+      <span class="brand-mark" aria-hidden="true">✦</span><span class="brand-name">AIFT-OS</span><span class="brand-tag">preview</span>
+    </button>
+    <button class="search-pill" id="btn-palette" type="button" aria-haspopup="dialog" aria-controls="palette" title="Command palette (Ctrl+K)">
+      <span aria-hidden="true">⌕</span> <span class="search-label">Search apps, documents and commands</span> <kbd>Ctrl K</kbd>
+    </button>
+    <div class="workspaces" id="workspaces" role="group" aria-label="Workspaces"></div>
+    <div class="tray" role="group" aria-label="System tray">
+      <button class="tray-item" id="tray-net" type="button" title="Network status" data-open="org.aift.system.status"><span class="dot" aria-hidden="true"></span><span class="tray-text">…</span></button>
+      <button class="tray-item" id="tray-ai" type="button" title="Aetherion status" data-open="org.aift.aetherion"><span class="dot" aria-hidden="true"></span><span class="tray-text">Aetherion</span></button>
+      <button class="tray-item" id="btn-notifications" type="button" aria-haspopup="dialog" aria-controls="notif-center" aria-expanded="false" title="Notifications"><span aria-hidden="true">🔔</span><span class="badge" id="notif-count" hidden>0</span><span class="sr-only">Notifications</span></button>
+      <time class="clock" id="clock" aria-label="Local time"></time>
+    </div>
+  </header>
+
+  <main id="desktop" class="desktop" aria-label="Desktop">
+    <canvas id="wallpaper" class="wallpaper" aria-hidden="true"></canvas>
+    <p class="wallpaper-caption" aria-hidden="true">Living Universe · Tree of Emergence</p>
+    <nav id="desktop-icons" class="desktop-icons" aria-label="Desktop apps" tabindex="-1"></nav>
+    <div id="windows" class="windows" aria-live="off"></div>
+    <section class="mobile-home" id="mobile-home" aria-label="Home"></section>
+    <noscript><p class="noscript">AIFT-OS needs JavaScript. The public site at <a href="../">aifreedomtrust.com</a> works without it.</p></noscript>
+  </main>
+
+  <footer class="dock" role="toolbar" aria-label="Dock" id="dock"></footer>
+
+  <div class="overlay" id="launcher" role="dialog" aria-modal="true" aria-labelledby="launcher-title" hidden>
+    <div class="sheet launcher-sheet">
+      <div class="sheet-head">
+        <h2 id="launcher-title">Apps</h2>
+        <input id="launcher-search" type="search" placeholder="Search apps" aria-label="Search apps" autocomplete="off">
+        <button class="icon-btn" type="button" data-close aria-label="Close launcher">✕</button>
+      </div>
+      <div id="launcher-grid" class="launcher-grid"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
+    <div class="sheet palette-sheet">
+      <input id="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="Type a command, app or document…" autocomplete="off">
+      <ul id="palette-list" role="listbox" aria-label="Results"></ul>
+      <p class="palette-hint">↑↓ to choose · Enter to run · Esc to close</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="appinfo" role="dialog" aria-modal="true" aria-labelledby="appinfo-title" hidden>
+    <div class="sheet info-sheet"><div id="appinfo-body"></div></div>
+  </div>
+
+  <aside class="notif-center" id="notif-center" aria-label="Notification center" hidden>
+    <div class="notif-head"><h2>Notifications</h2><button type="button" id="notif-clear">Clear</button></div>
+    <ol id="notif-list"></ol>
+  </aside>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

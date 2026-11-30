@@ -1,0 +1,112 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.aethercoin-simulator",
+  "name": "AetherCoin Simulator (education)",
+  "description": "Deterministic, educational simulation of the Biozoe baseline-issuance and demurrage rules, using the upstream reference policy module and genesis parameters at a pinned commit. Not money: no wallet, no transactions, no prices.",
+  "type": "research",
+  "categories": [
+    "economics",
+    "education"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+    "ref": "main",
+    "commit": "self",
+    "releaseVersion": null,
+    "paths": [
+      "os/js/apps/aethercoin.mjs",
+      "os/js/aethercoin-sim-core.mjs",
+      "os/data/aethercoin.json",
+      "os/content/aethercoin/"
+    ]
+  },
+  "icon": {
+    "glyph": "◎",
+    "color": "#7fd1b9",
+    "asset": null
+  },
+  "entry": {
+    "kind": "builtin",
+    "module": "aethercoin",
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "browser-static"
+  ],
+  "requiredServices": [],
+  "optionalServices": [],
+  "runtime": {
+    "kind": "browser-module",
+    "requirements": []
+  },
+  "permissions": [
+    {
+      "id": "network.same-origin",
+      "reason": "Reads its pinned data files from this site.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [
+      "self"
+    ],
+    "notes": "Same-origin pinned protocol files only."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "full",
+    "notes": "Works offline once loaded."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "Aether_Coin_biozonecurrency has no license file yet; shown here by the same owner. See docs/aift-os/licensing.md."
+  },
+  "health": {
+    "kind": "content-hash",
+    "target": "os/data/aethercoin.json",
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "local-test",
+        "ref": "tests/aift-os-phase2.test.mjs: parity with upstream biozoe-sim (2624.6818 ATC @ f7076b8) + pinned hashes — 31/31 node tests pass locally",
+        "result": "pass",
+        "date": "2026-11-29"
+      }
+    ]
+  },
+  "status": "preview",
+  "statusReason": "Reproduces the upstream biozoe-sim results exactly; it is an accounting model with design-devnet parameters, not a monetary promise. Financial features stay disabled (see AetherCoin Research)."
+}

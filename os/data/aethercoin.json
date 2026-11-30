@@ -1,0 +1,39 @@
+{
+  "schema": "aift-pinned-collection/0.1",
+  "collection": "aethercoin",
+  "title": "AetherCoin (Biozoe) protocol reference",
+  "source": {
+    "repository": "AIFreedomTrustFederation/Aether_Coin_biozonecurrency",
+    "commit": "f7076b842a7326ae5da381bcb10967eafde355f8"
+  },
+  "contentRoot": "os/content/aethercoin/",
+  "documents": [
+    {
+      "id": "protocol-genesis-seed-json",
+      "path": "protocol/genesis.seed.json",
+      "title": "protocol/genesis.seed.json",
+      "bytes": 6068,
+      "sha256": "5ab6847a254da93cf9b7a9b97dc8a5b4e95ba15e30d88f0103d1387000e29c0b",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/blob/f7076b842a7326ae5da381bcb10967eafde355f8/protocol/genesis.seed.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/f7076b842a7326ae5da381bcb10967eafde355f8/protocol/genesis.seed.json"
+    },
+    {
+      "id": "protocol-reference-biozoe-policy-mjs",
+      "path": "protocol/reference/biozoe-policy.mjs",
+      "title": "protocol/reference/biozoe-policy.mjs",
+      "bytes": 8350,
+      "sha256": "dd825cd80377d65c8f1fc9bf92be3e757d272ee2486b4764a8f9fa6f75c1dc8d",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/blob/f7076b842a7326ae5da381bcb10967eafde355f8/protocol/reference/biozoe-policy.mjs",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/f7076b842a7326ae5da381bcb10967eafde355f8/protocol/reference/biozoe-policy.mjs"
+    },
+    {
+      "id": "protocol-simulation-biozoe-sim-mjs",
+      "path": "protocol/simulation/biozoe-sim.mjs",
+      "title": "protocol/simulation/biozoe-sim.mjs",
+      "bytes": 2998,
+      "sha256": "e10d0a54692acdd4f01d550fb7ba3f843741d1d952fd9be071583c1bb067bd72",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/blob/f7076b842a7326ae5da381bcb10967eafde355f8/protocol/simulation/biozoe-sim.mjs",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/f7076b842a7326ae5da381bcb10967eafde355f8/protocol/simulation/biozoe-sim.mjs"
+    }
+  ]
+}
