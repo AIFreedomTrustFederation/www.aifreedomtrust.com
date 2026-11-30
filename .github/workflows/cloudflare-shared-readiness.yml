@@ -1,0 +1,26 @@
+name: Cloudflare shared readiness
+on:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-shared-readiness
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate probe syntax
+        run: python3 -m py_compile .github/scripts/cloudflare_readiness.py
+      - name: Read-only production acceptance
+        env:
+          AIFT_CF_READ_TOKEN: ${{ secrets.AIFT_CF_READ_TOKEN }}
+        run: |
+          set -o pipefail
+          python3 .github/scripts/cloudflare_readiness.py | tee -a "$GITHUB_STEP_SUMMARY"
