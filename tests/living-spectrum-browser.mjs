@@ -86,7 +86,10 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   await p.click('#toggle-preview'); assert.equal(await p.isVisible('#preview-controls'), false);
   assert.equal(await p.evaluate(() => window.__livingSpectrum.renderer.state.illumination), 1);
   assert.equal(await p.getAttribute('[data-mode="calm"]', 'aria-pressed'), 'true');
+  assert.ok(await p.locator('#tree-portals a:visible').count()>0,'fruits return after demonstration');
   await p.screenshot({ path: `${OUT}/calm-reduced-motion-390x844.png` });
+  const dock = await p.locator('#awaken').boundingBox();
+  assert.ok(dock.height < 844*.30,'compact public discovery dock');
   assert.deepEqual(errors, []);
   await ctx.close();
 }

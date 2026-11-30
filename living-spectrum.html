@@ -101,6 +101,26 @@
     summary::before{content:"+";margin-right:7px;color:#9bf5be}
     details[open]>summary::before{content:"−"}
     @media(max-width:760px){.tree-portals a{font-size:11px;padding:5px 8px}.discovery-invitation{font-size:13px}.public-controls{gap:0 12px}.public-controls a{min-height:44px}}
+    /* Let the Tree breathe: small, luminous fruit targets instead of large
+       floating labels. The matching names stay visible in the discovery dock. */
+    .tree-portals a{width:44px;height:44px;min-height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+    .tree-portals a::before{width:17px;height:17px;border:2px solid #f1f6ff;box-shadow:0 0 9px var(--fruit),0 0 20px var(--fruit);background:var(--fruit)}
+    .tree-portals a span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .tree-portals a:is(:hover,:focus-visible) span{width:auto;height:auto;clip-path:none;overflow:visible;bottom:42px;padding:5px 8px;margin:0;border-radius:7px;background:#0a1423;color:#fff}
+    .awaken{padding:10px 14px;max-height:min(65dvh,480px)}
+    .discovery-invitation{margin:0 0 3px;font-size:14px}
+    .awaken>.public-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+    .awaken>.public-controls a{min-height:44px;justify-content:center;text-align:center;text-decoration:none;color:#e4f5ee;background:#111c29;border:1px solid #304439;border-radius:9px;padding:5px;font-size:12px}
+    .secondary-controls{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 16px}
+    .secondary-controls details{margin:0;flex:1 1 125px}
+    .secondary-controls summary{min-height:44px}
+    body.preview-active .discovery-invitation,body.preview-active .awaken>.public-controls,body.preview-active .technical-details{display:none}
+    body.preview-active .journey-details .public-controls a{display:none}
+    body.preview-active .journey-details>summary{display:none}
+    body.preview-active .journey-details .public-controls{justify-content:flex-end}
+    body.preview-active .awaken{max-height:75dvh}
+    body.preview-active #preview-controls{margin-top:3px;padding-top:6px}
+    @media(max-width:760px){.awaken>.public-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.awaken{padding:9px 12px}.discovery-invitation{font-size:13px}.motto{line-height:1.3}.secondary-controls summary{font-size:11px}}
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -119,11 +139,17 @@
     <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
   </div>
 
-  <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" data-portal="0" style="--fruit:#f36a72">Our roots</a><a href="living-universe-explorer.html" data-portal="1" style="--fruit:#66e3ad">Living worlds</a><a href="index.html#projects" data-portal="2" style="--fruit:#82b3ff">Our works</a><a href="index.html#docs-title" data-portal="3" style="--fruit:#e5acff">Living wisdom</a></nav>
+  <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" data-portal="0" style="--fruit:#f36a72"><span>Our roots</span></a><a href="living-universe-explorer.html" data-portal="1" style="--fruit:#66e3ad"><span>Living worlds</span></a><a href="index.html#projects" data-portal="2" style="--fruit:#82b3ff"><span>Our works</span></a><a href="index.html#docs-title" data-portal="3" style="--fruit:#e5acff"><span>Living wisdom</span></a></nav>
   <section class="awaken" id="awaken" aria-label="Experience controls">
-    <p class="discovery-invitation">Choose a glowing fruit, or follow a path below. Every discovery opens another world.</p>
+    <p class="discovery-invitation">Touch a glowing fruit. Discover what grows within.</p>
     <nav class="public-controls" aria-label="Discovery paths"><a href="index.html#umbrella">Our vision</a><a href="living-universe-explorer.html">Explore worlds</a><a href="index.html#docs-title">Read &amp; reflect</a><a href="index.html#projects">Discover our works</a></nav>
-    <details class="journey-details"><summary>More ways to explore</summary><div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div></details>
+    <div class="secondary-controls"><details class="journey-details"><summary>More ways to explore</summary><div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div></details>
+    <details class="technical-details"><summary>About this experience</summary><div class="foot">
+      <span id="quality">Quality: —</span>
+      <span id="seed"></span>
+      <a href="docs/living-spectrum/README.md">How the Tree grows</a>
+      <a href="living-universe.html">Living Universe</a>
+    </div></details></div>
     <div id="preview-controls" hidden>
     <h2 id="awaken-title"><span>Awakening</span><span id="mode-label">simulation</span></h2>
     <ol class="stages" id="stages"></ol>
@@ -136,12 +162,6 @@
       <button type="button" id="reset">Reset</button>
     </div>
     </div>
-    <details class="technical-details"><summary>About this experience</summary><div class="foot">
-      <span id="quality">Quality: —</span>
-      <span id="seed"></span>
-      <a href="docs/living-spectrum/README.md">How the Tree grows</a>
-      <a href="living-universe.html">Living Universe</a>
-    </div></details>
   </section>
 
   <script type="module">
@@ -167,7 +187,7 @@
       portalLinks.forEach((link,i)=>{
         const point=points[i];
         if(!point){link.hidden=true;return;}
-        const width=link.offsetWidth||110, height=44;
+        const width=44, height=44;
         const x=Math.max(width/2+6,Math.min(innerWidth-width/2-6,point.x));
         const y=point.y;
         const box={x,y,w:width,h:height};
@@ -267,7 +287,9 @@
       previewActive = active;
       $('preview-controls').hidden = !active;
       portalNav.hidden=active;
+      document.body.classList.toggle('preview-active',active);
       if(active) journeyDetails.open=true;
+      else journeyDetails.open=false;
       $('toggle-preview').setAttribute('aria-expanded', String(active));
       $('toggle-preview').textContent = active ? 'Return to full Tree' : 'Awakening demo';
       if (active) boot();

@@ -32,7 +32,7 @@ function prepare(tree) {
         const byKey = new Map();
         for (const b of this.branches) {
           const key = `${b.kind}|${b.depth}`;
-          if (!byKey.has(key)) byKey.set(key, { items: [], width: b.width, scale: b.kind === 'root' ? 5.0 : 6.2, alpha: b.kind === 'root' ? 0.85 : 0.82, lift: b.kind === 'root' ? 24 : 8 });
+          if (!byKey.has(key)) byKey.set(key, { items: [], width: b.width, scale: b.kind === 'root' ? 4.5 : 5.0, alpha: b.kind === 'root' ? 0.76 : 0.61, lift: b.kind === 'root' ? 24 : 8 });
           byKey.get(key).items.push(b);
         }
         this._layers = [...byKey.values()];
@@ -200,7 +200,11 @@ export function createTreeRenderer(canvas, options = {}) {
       const r = sizeOf(it, k);
       if (typeof it.size === 'number') {
         const tilt = Math.sin(it.p[0]*14 + it.p[2]*9)*1.15;
+        // Canvas ellipse appends to the current subpath. Begin each leaf
+        // independently so fill() never bridges distant leaves with polygons.
+        path.moveTo(x + r*1.65*Math.cos(tilt), y + r*1.65*Math.sin(tilt));
         path.ellipse(x,y,r*1.65,r*.55,tilt,0,Math.PI*2);
+        path.closePath();
       } else path.rect(x-r,y-r,r*2,r*2);
     }
     for (const [k, path] of groups) {
@@ -244,8 +248,8 @@ export function createTreeRenderer(canvas, options = {}) {
     for (const loop of scene.loops) projectInto(loop, cam);
     strokeLayer(scene.loops, 0.20, 0.8 * lw, 4);
     for (const fib of scene.trunk) projectInto(fib, cam);
-    strokeLayer(scene.trunk, 0.23, 7.4 * lw, 0);
-    strokeLayer(scene.trunk, 0.85, 3.7 * lw, 10);
+    strokeLayer(scene.trunk, 0.13, 6.2 * lw, 0);
+    strokeLayer(scene.trunk, 0.66, 3.1 * lw, 8);
     for (const b of scene.branches) projectInto(b, cam);
     for (const layer of scene.layers) strokeLayer(layer.items, layer.alpha, (layer.scale * layer.width + 0.4) * lw, layer.lift);
     for (const s of scene.seeds) {
@@ -254,7 +258,7 @@ export function createTreeRenderer(canvas, options = {}) {
       const r = (0.7 + 0.5 * (s.n % 3 === 0)) * lw * k;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    fillDots(scene.leaves, (lf, k) => 0.72 * lit(lf.rank) * clamp((k - 0.82) / 0.36, 0.25, 1), (lf, k) => (2.1 + 2.1 * lf.size) * lw * k, 8, cam);
+    fillDots(scene.leaves, (lf, k) => 0.45 * lit(lf.rank) * clamp((k - 0.82) / 0.36, 0.25, 1), (lf, k) => (1.4 + 1.5 * lf.size) * lw * k, 8, cam);
     for (const f of scene.fruits) {
       const [x, y, k] = project1(f.p, cam);
       const r = (4 + 4 * f.size) * lw * k;
@@ -306,7 +310,7 @@ export function createTreeRenderer(canvas, options = {}) {
     bctx.imageSmoothingEnabled = true;
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = state.mode === 'calm' ? 0.35 : 0.55;
+    ctx.globalAlpha = state.mode === 'calm' ? 0.22 : 0.34;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.globalAlpha = 1;

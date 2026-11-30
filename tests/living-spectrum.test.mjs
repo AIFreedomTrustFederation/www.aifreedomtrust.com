@@ -179,3 +179,10 @@ test('stage illumination ranks increase monotonically to 1', () => {
   assert.equal(STAGES.at(-1).rank, 1);
   assert.equal(DEFAULT_SEED, 'aift-tree-of-emergence');
 });
+
+
+test('batched foliage starts and closes an independent subpath for every ellipse', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const renderer = await readFile(new URL('../assets/living-spectrum/tree-renderer.mjs', import.meta.url), 'utf8');
+  assert.match(renderer, /path\.moveTo\(x \+ r\*1\.65\*Math\.cos\(tilt\), y \+ r\*1\.65\*Math\.sin\(tilt\)\);\s*path\.ellipse\([^;]+\);\s*path\.closePath\(\);/);
+});
