@@ -3,11 +3,17 @@ on: workflow_dispatch
 permissions: {}
 jobs:
   check:
+    name: Verify ${{ matrix.credential }} (read-only)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        credential: [AIFT_CF_READ_TOKEN, CLOUDFLARE_API_TOKEN]
     steps:
-      - name: Verify AIFT_CF_READ_TOKEN
+      - name: Verify existing credential without changes
         env:
-          CF_TOKEN: ${{ secrets.AIFT_CF_READ_TOKEN }}
+          CF_TOKEN: ${{ secrets[matrix.credential] }}
           ACCOUNT_ID: 3f55422f6f8c7dd8b74c8d938597dade
           ZONE_ID: 04ad412885cc161452cc1110e0c7d400
         run: |
@@ -21,7 +27,7 @@ jobs:
           raw = os.environ.pop("CF_TOKEN", "")
           token = raw.strip()
           if not token:
-              raise SystemExit("::error::Cloudflare read token is empty")
+              raise SystemExit("::error::Cloudflare credential is empty")
           if not re.fullmatch(r"[A-Za-z0-9_-]+", token):
               raise SystemExit("::error::Token contains embedded whitespace or invalid characters; use the original raw token")
           print("::add-mask::" + token, flush=True)
@@ -65,5 +71,5 @@ jobs:
           p = check("Pages read", f"/accounts/{account}/pages/projects")
           if not ((a or u) and z and p):
               raise SystemExit("::error::Existing token has not passed read-only authentication and permission checks")
-          print("Existing Cloudflare read token verified successfully")
+          print("Existing Cloudflare credential passed read-only checks")
           PY
