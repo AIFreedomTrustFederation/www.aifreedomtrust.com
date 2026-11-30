@@ -20,7 +20,7 @@ jobs:
         run: python3 -m py_compile .github/scripts/cloudflare_readiness.py
       - name: Read-only production acceptance
         env:
-          AIFT_CF_READ_TOKEN: ${{ secrets.AIFT_CF_READ_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -o pipefail
           python3 .github/scripts/cloudflare_readiness.py | tee -a "$GITHUB_STEP_SUMMARY"
