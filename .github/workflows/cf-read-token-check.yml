@@ -1,0 +1,21 @@
+name: Cloudflare read-token check
+on: workflow_dispatch
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify AIFT_CF_READ_TOKEN
+        env:
+          CF_TOKEN: ${{ secrets.AIFT_CF_READ_TOKEN }}
+          ACCOUNT_ID: 3f55422f6f8c7dd8b74c8d938597dade
+          ZONE_ID: 04ad412885cc161452cc1110e0c7d400
+        run: |
+          [ -n "$CF_TOKEN" ] || { echo "::error::secret is empty"; exit 1; }
+          case "$CF_TOKEN" in *[[:space:]]*) echo "::error::secret contains whitespace";; esac
+          api() { curl -sS -o /tmp/r.json -w '%{http_code}' -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          echo "account-token verify: $(api /accounts/$ACCOUNT_ID/tokens/verify) $(jq -c '{status:.result.status,errors:.errors}' /tmp/r.json)"
+          echo "user-token verify:    $(api /user/tokens/verify) $(jq -c '{status:.result.status,errors:.errors}' /tmp/r.json)"
+          z=$(api /zones/$ZONE_ID); echo "zone read:  $z"
+          p=$(api /accounts/$ACCOUNT_ID/pages/projects); echo "pages read: $p"
+          [ "$z" = 200 ] && [ "$p" = 200 ]
