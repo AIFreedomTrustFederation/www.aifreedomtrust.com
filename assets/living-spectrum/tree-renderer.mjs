@@ -9,6 +9,8 @@ import { spectrumTable, awakeningRank } from './spectrum.mjs';
 
 const LUT_SIZE = 96;
 const LUT = spectrumTable(LUT_SIZE);
+// Saturated primary light and pigment colors, independent of lifecycle status.
+const FRUIT_COLORS = [[235,32,48],[24,192,65],[30,96,246],[245,201,12]];
 const rgba = (c, a, lift = 0) => `rgba(${Math.min(255, c[0] + lift)},${Math.min(255, c[1] + lift)},${Math.min(255, c[2] + lift)},${a.toFixed(3)})`;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lutIndex = u => Math.floor((((u % 1) + 1) % 1) * LUT_SIZE) % LUT_SIZE;
@@ -68,12 +70,13 @@ export function createTreeRenderer(canvas, options = {}) {
     illumination: options.illumination ?? 1,
     displayedIllumination: options.illumination ?? 1,
     activity: 'idle',
-    yaw: 0.55, pitch: -0.1, zoom: 1,
+    yaw: 0.55, pitch: -0.1, zoom: 1, panX: 0, panY: 0,
     autoRotate: options.autoRotate ?? true,
     running: false, frame: 0, frameMs: 0, lastTime: 0, time: 0,
     width: 0, height: 0, dpr: 1,
     bloom: options.bloom !== false, lowRes: false, frameInterval: 0,
   };
+  const maxZoom = Math.max(3.4, Math.min(16, options.maxZoom ?? 3.4));
   const cache = new Map();
   let discoveryPoints = [];
   let scene = null, stars = [], particles = [], raf = 0, needsDraw = true;
@@ -88,16 +91,25 @@ export function createTreeRenderer(canvas, options = {}) {
     if (state.tier === tier) return;
     state.tier = tier;
     scene = sceneFor(tier);
-    const rootTips = scene.tree.branches.filter(b => b.kind === 'root').map(b => b.points.at(-1));
-    const branchTips = scene.tree.branches.filter(b => b.kind === 'branch').map(b => b.points.at(-1));
-    const fruitPoints = scene.tree.fruits.map(f => f.p);
-    const best = (items, score, fallback) => items.reduce((a,p) => !a || score(p)>score(a) ? p : a, null) || fallback;
-    discoveryPoints = [
-      best(rootTips, p => -p[1] - 0.2*p[0], [0,scene.tree.bounds[1],0]),
-      best(branchTips, p => -p[0]+0.2*p[1], [-0.4,0.5,0]),
-      best(fruitPoints, p => p[0]+0.3*p[1], [0.4,0.7,0]),
-      best(fruitPoints, p => p[1], [0,scene.tree.bounds[4],0]),
-    ];
+    // Spread discovery fruits across the generated crown, branches and roots.
+    // Farthest-point sampling avoids concentrating them on one branch.
+    const tips = scene.tree.branches.map(b => b.points.at(-1));
+    const candidates = [...scene.tree.fruits.map(f => f.p), ...tips];
+    discoveryPoints = [];
+    if (options.onDiscoveryPoints && candidates.length) {
+      const pool = candidates.slice();
+      discoveryPoints.push(pool.shift());
+      while (pool.length && discoveryPoints.length < 28) {
+        let best = 0, bestDistance = -1;
+        for (let i=0;i<pool.length;i++) {
+          const p=pool[i];
+          const distance=Math.min(...discoveryPoints.map(q=>(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2));
+          if(distance>bestDistance){best=i;bestDistance=distance;}
+        }
+        if(bestDistance < 1e-8)break;
+        discoveryPoints.push(pool.splice(best,1)[0]);
+      }
+    }
     const rng = mulberry32(hashSeed(`${state.seed}|stars`));
     stars = Array.from({ length: tier === 'calm' ? 89 : 233 }, () => ({ x: rng(), y: rng(), s: 0.3 + rng() ** 3 * 1.4, a: 0.25 + rng() * 0.55, ph: rng() * 6.283 }));
     const count = { calm: 0, standard: 89, cinematic: 233 }[tier];
@@ -128,7 +140,7 @@ export function createTreeRenderer(canvas, options = {}) {
     const cy = (b[1] + b[4]) / 2;
     const cyaw = Math.cos(state.yaw), syaw = Math.sin(state.yaw), cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
     const D = 4.2;
-    return { s, cx: W / 2, cyS: top + availH / 2, cy, cyaw, syaw, cp, sp, D };
+    return { s, cx: W / 2 + state.panX * state.dpr, cyS: top + availH / 2 + state.panY * state.dpr, cy, cyaw, syaw, cp, sp, D };
   }
 
   function projectInto(poly, cam, rot = 0) {
@@ -244,7 +256,7 @@ export function createTreeRenderer(canvas, options = {}) {
     origin.addColorStop(.35, 'rgba(0,133,44,'+(0.22*gl).toFixed(3)+')');
     origin.addColorStop(1,'rgba(0,90,35,0)');
     ctx.fillStyle=origin;ctx.fillRect(bx-cam.s,by-cam.s,cam.s*2,cam.s*2);
-    const lw = Math.max(0.6, cam.s / 520) * d / Math.max(1, d * 0.8);
+    const lw = clamp(cam.s / 520, 0.6, 2.2) * d / Math.max(1, d * 0.8);
     for (const loop of scene.loops) projectInto(loop, cam);
     strokeLayer(scene.loops, 0.20, 0.8 * lw, 4);
     for (const fib of scene.trunk) projectInto(fib, cam);
@@ -259,18 +271,19 @@ export function createTreeRenderer(canvas, options = {}) {
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
     fillDots(scene.leaves, (lf, k) => 0.45 * lit(lf.rank) * clamp((k - 0.82) / 0.36, 0.25, 1), (lf, k) => (1.4 + 1.5 * lf.size) * lw * k, 8, cam);
-    for (const f of scene.fruits) {
+    for (const [fruitIndex,f] of scene.fruits.entries()) {
       const [x, y, k] = project1(f.p, cam);
       const r = (4 + 4 * f.size) * lw * k;
       const l = lit(f.rank);
+      const fruitColor=options.primaryFruits ? FRUIT_COLORS[fruitIndex%FRUIT_COLORS.length] : LUT[f.lut];
       // Fruit: a miniature upright torus (two meridians and an equator) — self-similar circulation.
-      ctx.strokeStyle = rgba(LUT[f.lut], 0.5 * l, 30); ctx.lineWidth = 0.8 * lw;
+      ctx.strokeStyle = rgba(fruitColor, 0.64 * l, 6); ctx.lineWidth = 0.8 * lw;
       const tilt = f.spin + state.yaw;
       ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.3, 0, 0, 6.2832); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(x - r * 0.45 * Math.cos(tilt), y, r * 0.42 * Math.abs(Math.sin(tilt)) + r * 0.12, r * 0.55, 0, 0, 6.2832); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(x + r * 0.45 * Math.cos(tilt), y, r * 0.42 * Math.abs(Math.sin(tilt)) + r * 0.12, r * 0.55, 0, 0, 6.2832); ctx.stroke();
       const fg = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6);
-      fg.addColorStop(0, rgba(LUT[f.lut], 0.38 * l, 50)); fg.addColorStop(1, rgba(LUT[f.lut], 0));
+      fg.addColorStop(0, rgba(fruitColor, 0.48 * l, 8)); fg.addColorStop(1, rgba(fruitColor, 0));
       ctx.fillStyle = fg; ctx.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
     }
 
@@ -299,9 +312,20 @@ export function createTreeRenderer(canvas, options = {}) {
 
     // Optional public navigation follows actual projected geometry.
     if (options.onDiscoveryPoints) {
-      options.onDiscoveryPoints(discoveryPoints.map(p => {
+      const projected=discoveryPoints.map(p => {
         const [x,y] = project1(p,cam); return {x:x/d,y:y/d};
-      }));
+      });
+      if (options.primaryFruits && state.displayedIllumination>.95) {
+        for (const [i,p] of projected.entries()) {
+          if(p.x<0||p.x>W/d||p.y<0||p.y>H/d)continue;
+          const c=FRUIT_COLORS[i%4], x=p.x*d,y=p.y*d, radius=5*d;
+          const glow=ctx.createRadialGradient(x,y,0,x,y,radius*3);
+          glow.addColorStop(0,rgba(c,.95));glow.addColorStop(.35,rgba(c,.42));glow.addColorStop(1,rgba(c,0));
+          ctx.fillStyle=glow;ctx.fillRect(x-radius*3,y-radius*3,radius*6,radius*6);
+          ctx.fillStyle=rgba(c,.95);ctx.beginPath();ctx.arc(x,y,radius*.7,0,Math.PI*2);ctx.fill();
+        }
+      }
+      options.onDiscoveryPoints(projected);
     }
     if (!state.bloom) return;
     // Cheap bloom: quarter-resolution copy scaled back additively.
@@ -323,7 +347,7 @@ export function createTreeRenderer(canvas, options = {}) {
     const dt = state.lastTime ? Math.min(0.1, (now - state.lastTime) / 1000) : 0;
     state.lastTime = now;
     state.time += dt;
-    if (state.autoRotate && !drag) state.yaw += dt * (state.activity === 'active' ? 0.09 : 0.035);
+    if (state.autoRotate && !drag && state.zoom <= 1.35) state.yaw += dt * (state.activity === 'active' ? 0.09 : 0.035);
     state.displayedIllumination += (state.illumination - state.displayedIllumination) * Math.min(1, dt * 1.6);
     const t0 = win.performance.now();
     draw(dt);
@@ -353,35 +377,55 @@ export function createTreeRenderer(canvas, options = {}) {
   // ------------------------------------------------------------ interaction
   const pointers = new Map();
   let drag = null;
-  const onDown = e => {
-    pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    canvas.setPointerCapture?.(e.pointerId);
-    drag = { yaw: state.yaw, pitch: state.pitch, x: e.clientX, y: e.clientY, zoom: state.zoom, dist: pinchDist() };
+  const pinchDist = () => { const p=[...pointers.values()]; return p.length>=2?Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]):0; };
+  const center = () => { const p=[...pointers.values()];return p.length>=2?[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]:p[0]||[0,0]; };
+  function clampPan() {
+    const limitX=state.width/state.dpr*Math.max(0,state.zoom-.7)*.6;
+    const limitY=state.height/state.dpr*Math.max(0,state.zoom-.7)*.6;
+    state.panX=clamp(state.panX,-limitX,limitX);state.panY=clamp(state.panY,-limitY,limitY);
+  }
+  function zoomTo(value,clientX,clientY) {
+    const next=clamp(value,.55,maxZoom),ratio=next/state.zoom;
+    const rect=canvas.getBoundingClientRect(), cam=camera();
+    const x=Number.isFinite(clientX)?clientX-rect.left:cam.cx/state.dpr;
+    const y=Number.isFinite(clientY)?clientY-rect.top:cam.cyS/state.dpr;
+    state.panX+=(x-cam.cx/state.dpr)*(1-ratio);
+    state.panY+=(y-cam.cyS/state.dpr)*(1-ratio);
+    state.zoom=next;clampPan();
+    options.onView?.({zoom:state.zoom});
+    if(!state.running)renderStatic();
+  }
+  function resetView() {
+    state.zoom=1;state.panX=state.panY=0;state.yaw=.55;state.pitch=-.1;
+    options.onView?.({zoom:1});if(!state.running)renderStatic();
+  }
+  const onDown=e=>{
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture?.(e.pointerId);
+    drag={center:center(),dist:pinchDist(),pan:e.shiftKey||state.zoom>1.35};
   };
-  const pinchDist = () => { const p = [...pointers.values()]; return p.length >= 2 ? Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) : 0; };
-  const onMove = e => {
-    if (!drag || !pointers.has(e.pointerId)) return;
-    pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.size >= 2 && drag.dist) state.zoom = clamp(drag.zoom * pinchDist() / drag.dist, 0.7, 3.4);
-    else {
-      state.yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
-      state.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.004, -0.6, 0.45);
-    }
-    if (!state.running) renderStatic();
+  const onMove=e=>{
+    if(!drag||!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);const c=center(),dist=pinchDist(),dx=c[0]-drag.center[0],dy=c[1]-drag.center[1];
+    if(pointers.size>=2&&drag.dist&&dist){zoomTo(state.zoom*dist/drag.dist,drag.center[0],drag.center[1]);state.panX+=dx;state.panY+=dy;clampPan();}
+    else if(drag.pan){state.panX+=dx;state.panY+=dy;clampPan();}
+    else{state.yaw+=dx*.008;state.pitch=clamp(state.pitch+dy*.004,-.6,.45);}
+    drag.center=c;drag.dist=dist;if(!state.running)renderStatic();
   };
-  const onUp = e => { pointers.delete(e.pointerId); drag = pointers.size ? { yaw: state.yaw, pitch: state.pitch, x: [...pointers.values()][0][0], y: [...pointers.values()][0][1], zoom: state.zoom, dist: pinchDist() } : null; };
-  const onWheel = e => { e.preventDefault(); state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * 0.0015), 0.7, 3.4); if (!state.running) renderStatic(); };
-  const onKey = e => {
-    const k = e.key;
-    if (k === 'ArrowLeft') state.yaw -= 0.12; else if (k === 'ArrowRight') state.yaw += 0.12;
-    else if (k === 'ArrowUp') state.pitch = clamp(state.pitch - 0.06, -0.6, 0.45);
-    else if (k === 'ArrowDown') state.pitch = clamp(state.pitch + 0.06, -0.6, 0.45);
-    else if (k === '+' || k === '=') state.zoom = clamp(state.zoom * 1.15, 0.7, 3.4);
-    else if (k === '-' || k === '_') state.zoom = clamp(state.zoom / 1.15, 0.7, 3.4);
-    else if (k === '0') { state.zoom = 1; state.pitch = -0.1; }
-    else return;
-    e.preventDefault();
-    if (!state.running) renderStatic();
+  const onUp=e=>{pointers.delete(e.pointerId);drag=pointers.size?{center:center(),dist:pinchDist(),pan:state.zoom>1.35}:null;};
+  const onWheel=e=>{e.preventDefault();zoomTo(state.zoom*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);};
+  const onKey=e=>{
+    const k=e.key;
+    if(k==='+'||k==='=')zoomTo(state.zoom*1.3);
+    else if(k==='-'||k==='_')zoomTo(state.zoom/1.3);
+    else if(k==='0')resetView();
+    else if(k.startsWith('Arrow')){
+      if(e.shiftKey||state.zoom>1.35){state.panX+=(k==='ArrowLeft'?30:k==='ArrowRight'?-30:0);state.panY+=(k==='ArrowUp'?30:k==='ArrowDown'?-30:0);clampPan();}
+      else if(k==='ArrowLeft')state.yaw-=.12;
+      else if(k==='ArrowRight')state.yaw+=.12;
+      else if(k==='ArrowUp')state.pitch=clamp(state.pitch-.06,-.6,.45);
+      else if(k==='ArrowDown')state.pitch=clamp(state.pitch+.06,-.6,.45);
+    }else return;
+    e.preventDefault();if(!state.running)renderStatic();
   };
   const onVisibility = () => { if (canvas.ownerDocument.hidden) stop(); else if (state.mode !== 'calm') start(); };
   const ro = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(() => { resize(); if (!state.running) renderStatic(); }) : null;
@@ -421,7 +465,8 @@ export function createTreeRenderer(canvas, options = {}) {
     setActivity(activity) { state.activity = activity === 'active' ? 'active' : 'idle'; if (!state.running) renderStatic(); },
     setMode,
     setTier(tier) { if (TIERS.includes(tier)) { useTier(tier); resize(); if (!state.running) renderStatic(); } },
-    resetView() { state.zoom = 1; state.pitch = -0.1; if (!state.running) renderStatic(); },
+    zoomTo, resetView,
+    rotateBy(delta) { state.yaw+=delta;if(!state.running)renderStatic(); },
     renderOnce: () => { draw(0); },
     start, stop,
     destroy() {

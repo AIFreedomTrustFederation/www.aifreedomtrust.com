@@ -89,7 +89,16 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   assert.ok(await p.locator('#tree-portals a:visible').count()>0,'fruits return after demonstration');
   await p.screenshot({ path: `${OUT}/calm-reduced-motion-390x844.png` });
   const dock = await p.locator('#awaken').boundingBox();
-  assert.ok(dock.height < 844*.30,'compact public discovery dock');
+  assert.ok(dock.height < 844*.37,'compact public discovery dock with zoom tools');
+  assert.equal(await p.locator('#tree-portals a').count(),28);
+  assert.equal(await p.locator('#tree-portals a').first().textContent(),'');
+  for(let i=0;i<8;i++)await p.click('#zoom-in');
+  assert.equal(await p.evaluate(()=>window.__livingSpectrum.renderer.state.zoom),16);
+  await p.focus('#tree');await p.keyboard.press('ArrowRight');
+  assert.notEqual(await p.evaluate(()=>window.__livingSpectrum.renderer.state.panX),0);
+  await p.click('#home-view');
+  assert.equal(await p.evaluate(()=>window.__livingSpectrum.renderer.state.zoom),1);
+  assert.equal(await p.evaluate(()=>window.__livingSpectrum.renderer.state.panX),0);
   assert.deepEqual(errors, []);
   await ctx.close();
 }

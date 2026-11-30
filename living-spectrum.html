@@ -106,7 +106,8 @@
     .tree-portals a{width:44px;height:44px;min-height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
     .tree-portals a::before{width:17px;height:17px;border:2px solid #f1f6ff;box-shadow:0 0 9px var(--fruit),0 0 20px var(--fruit);background:var(--fruit)}
     .tree-portals a span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .tree-portals a:is(:hover,:focus-visible) span{width:auto;height:auto;clip-path:none;overflow:visible;bottom:42px;padding:5px 8px;margin:0;border-radius:7px;background:#0a1423;color:#fff}
+    /* Fruits never show a text label, even on hover. Accessible names remain. */
+    .tree-portals a::before{width:12px;height:12px;border:1px solid var(--fruit);box-shadow:0 0 9px var(--fruit),0 0 15px var(--fruit)}
     .awaken{padding:10px 14px;max-height:min(65dvh,480px)}
     .discovery-invitation{margin:0 0 3px;font-size:14px}
     .awaken>.public-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
@@ -121,12 +122,16 @@
     body.preview-active .awaken{max-height:75dvh}
     body.preview-active #preview-controls{margin-top:3px;padding-top:6px}
     @media(max-width:760px){.awaken>.public-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.awaken{padding:9px 12px}.discovery-invitation{font-size:13px}.motto{line-height:1.3}.secondary-controls summary{font-size:11px}}
+    .view-tools{display:flex;align-items:center;justify-content:center;gap:5px;margin:4px 0}
+    .view-tools button{min-height:44px;min-width:44px;border:1px solid #304439;border-radius:10px;background:#111c29;color:#edf5ff;font:600 15px var(--text);cursor:pointer;padding:5px 10px}
+    .view-tools output{min-width:50px;text-align:center;font-size:12px;color:var(--muted)}
+    body.preview-active .view-tools{display:none}
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
   <a class="skip" href="#awaken">Skip to discovery links</a>
-  <canvas id="tree" tabindex="0" role="img" aria-label="Tree of Emergence: a luminous tree whose trunk, branches and roots form one upright toroidal circulation, green at its base, violet and white at its crown, red and black in its roots. Drag or use arrow keys to rotate; pinch, scroll or plus and minus to zoom; 0 resets."></canvas>
+  <canvas id="tree" tabindex="0" role="img" aria-label="Tree of Emergence: a luminous tree whose trunk, branches and roots form one upright toroidal circulation, green at its base, violet and white at its crown, red and black in its roots. Drag to rotate at the overview or pan when magnified; pinch, scroll or plus and minus to zoom up to sixteen times; 0 returns to the whole Tree."></canvas>
 
   <header>
     <p class="eyebrow">AI Freedom Trust Federation</p>
@@ -139,10 +144,11 @@
     <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
   </div>
 
-  <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" data-portal="0" style="--fruit:#f36a72"><span>Our roots</span></a><a href="living-universe-explorer.html" data-portal="1" style="--fruit:#66e3ad"><span>Living worlds</span></a><a href="index.html#projects" data-portal="2" style="--fruit:#82b3ff"><span>Our works</span></a><a href="index.html#docs-title" data-portal="3" style="--fruit:#e5acff"><span>Living wisdom</span></a></nav>
+  <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" aria-label="Our roots" data-portal="0" style="--fruit:#eb2030"></a><a href="index.html#docs-title" aria-label="Living wisdom" data-portal="1" style="--fruit:#18c041"></a><a href="living-universe-explorer.html" aria-label="Living worlds" data-portal="2" style="--fruit:#1e60f6"></a><a href="index.html#projects" aria-label="Our works" data-portal="3" style="--fruit:#f5c90c"></a><a href="cinematic-world.html#white-paper-atlas" aria-label="The living covenant" data-portal="4" style="--fruit:#eb2030"></a><a href="atlas.html" aria-label="Living Atlas" data-portal="5" style="--fruit:#18c041"></a><a href="cinematic-world.html" aria-label="Guided journey" data-portal="6" style="--fruit:#1e60f6"></a><a href="constellations.html" aria-label="Constellations" data-portal="7" style="--fruit:#f5c90c"></a><a href="living-mathematics.html" aria-label="Living mathematics" data-portal="8" style="--fruit:#eb2030"></a><a href="root-lineage.html" aria-label="Root lineage" data-portal="9" style="--fruit:#18c041"></a><a href="living-universe.html" aria-label="A world of discovery" data-portal="10" style="--fruit:#1e60f6"></a><a href="living-universe-expedition.html" aria-label="Expedition" data-portal="11" style="--fruit:#f5c90c"></a><a href="evidence-expedition.html" aria-label="Evidence expedition" data-portal="12" style="--fruit:#eb2030"></a><a href="evidence-quest-atlas.html" aria-label="Evidence quest" data-portal="13" style="--fruit:#18c041"></a><a href="portable-evidence-theatre.html" aria-label="Theatre of discovery" data-portal="14" style="--fruit:#1e60f6"></a><a href="living-universe-full.html" aria-label="Worlds within worlds" data-portal="15" style="--fruit:#f5c90c"></a><a href="living-universe-2.html" aria-label="Living Universe II" data-portal="16" style="--fruit:#eb2030"></a><a href="living-universe-3.html" aria-label="Living Universe III" data-portal="17" style="--fruit:#18c041"></a><a href="semantic-scene.html" aria-label="Meaning and connection" data-portal="18" style="--fruit:#1e60f6"></a><a href="index.html#roadmap" aria-label="The path ahead" data-portal="19" style="--fruit:#f5c90c"></a><a href="index.html#structure" aria-label="How we work together" data-portal="20" style="--fruit:#eb2030"></a><a href="docs/organization-map.html" aria-label="Federation map" data-portal="21" style="--fruit:#18c041"></a><a href="index.html#umbrella" aria-label="Freedom and imagination" data-portal="22" style="--fruit:#1e60f6"></a><a href="index.html#docs-title" aria-label="Read and reflect" data-portal="23" style="--fruit:#f5c90c"></a><a href="living-universe-explorer.html" aria-label="Explore the branches" data-portal="24" style="--fruit:#eb2030"></a><a href="index.html#roadmap" aria-label="Our shared future" data-portal="25" style="--fruit:#18c041"></a><a href="index.html#projects" aria-label="Discover our works" data-portal="26" style="--fruit:#1e60f6"></a><a href="atlas.html" aria-label="Return to the whole" data-portal="27" style="--fruit:#f5c90c"></a></nav>
   <section class="awaken" id="awaken" aria-label="Experience controls">
-    <p class="discovery-invitation">Touch a glowing fruit. Discover what grows within.</p>
+    <p class="discovery-invitation">Touch a fruit. Draw closer. Discover worlds within worlds.</p>
     <nav class="public-controls" aria-label="Discovery paths"><a href="index.html#umbrella">Our vision</a><a href="living-universe-explorer.html">Explore worlds</a><a href="index.html#docs-title">Read &amp; reflect</a><a href="index.html#projects">Discover our works</a></nav>
+    <div class="view-tools" role="group" aria-label="Tree view"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level" aria-label="Magnification">1×</output><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="turn-tree" aria-label="Turn the Tree">↻</button><button type="button" id="home-view">Whole Tree</button></div>
     <div class="secondary-controls"><details class="journey-details"><summary>More ways to explore</summary><div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div></details>
     <details class="technical-details"><summary>About this experience</summary><div class="foot">
       <span id="quality">Quality: —</span>
@@ -188,18 +194,19 @@
         const point=points[i];
         if(!point){link.hidden=true;return;}
         const width=44, height=44;
-        const x=Math.max(width/2+6,Math.min(innerWidth-width/2-6,point.x));
+        const x=point.x;
         const y=point.y;
         const box={x,y,w:width,h:height};
         const overlaps=boxes.some(b=>Math.abs(b.x-x)<(b.w+width)/2+6&&Math.abs(b.y-y)<(b.h+height)/2+5);
-        const show=y-height/2>top&&y+height/2<bottom&&!overlaps;
+        const show=x-width/2>=0&&x+width/2<=innerWidth&&y-height/2>top&&y+height/2<bottom&&!overlaps;
         link.hidden=!show;
         if(show){boxes.push(box);link.style.left=x+'px';link.style.top=y+'px';}
       });
     }
     const renderer = createTreeRenderer($('tree'), {
       seed, mode: startMode, illumination: initialIllumination, bloom: params.get('bloom') !== 'off',
-      onDiscoveryPoints: positionPortals,
+      maxZoom:16, primaryFruits:true, onDiscoveryPoints: positionPortals,
+      onView: ({zoom}) => { $('zoom-level').textContent=zoom.toFixed(zoom<2?1:0).replace(/\.0$/,'')+'×'; },
       onTier: tier => { $('quality').textContent = `Quality: ${tier}`; },
       onQuality: q => { $('quality').textContent = `Quality: ${q.tier}${q.lowRes ? ' · 1×' : ''}${q.bloom ? '' : ' · no bloom'} · ${Math.round(1000 / q.frameInterval)} fps`; },
       insets: () => {
@@ -210,6 +217,10 @@
         return { top: portrait ? head.bottom + 8 : 0, bottom: landscapeSide ? 0 : innerHeight - panel.top + 8 };
       },
     });
+    $('zoom-in').addEventListener('click',()=>renderer.zoomTo(renderer.state.zoom*1.5));
+    $('zoom-out').addEventListener('click',()=>renderer.zoomTo(renderer.state.zoom/1.5));
+    $('turn-tree').addEventListener('click',()=>renderer.rotateBy(Math.PI/6));
+    $('home-view').addEventListener('click',()=>renderer.resetView());
     $('seed').textContent = `Seed: ${seed}`;
     window.__livingSpectrum = { renderer };
 
