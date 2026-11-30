@@ -1,8 +1,10 @@
 // Desktop wallpaper drawn from the Living Universe canonical dataset
 // (data/living-universe.json): roots, trunk, branches, leaves and fruit of the
 // Tree of Emergence, rendered as a quiet constellation.
+import { PHASE, addSpectrumStops } from './spectral.mjs';
+
 const TIER = { root: 0.86, trunk: 0.66, branch: 0.46, leaf: 0.28, fruit: 0.12 };
-const COLOR = { root: '#8b6cff', trunk: '#d4a84b', branch: '#3aa0ff', leaf: '#4cc38a', fruit: '#ff7ac6' };
+const COLOR = { root: PHASE.redshift.ink, trunk: PHASE.solar.ink, branch: PHASE.greenshift.ink, leaf: PHASE.blueshift.ink, fruit: PHASE.whiteshift.ink };
 
 export function startWallpaper(canvas, dataUrl, animated = true) {
   const ctx = canvas.getContext('2d');
@@ -35,12 +37,13 @@ export function startWallpaper(canvas, dataUrl, animated = true) {
       ctx.fillStyle = '#cfd8ff';
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
     }
+    const spectrum = addSpectrumStops(ctx.createLinearGradient(0, 0, 0, Math.max(1, h)));
     const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
     ctx.lineWidth = 1;
     for (const e of edges) {
       const a = at[e.from], b = at[e.to]; if (!a || !b) continue;
-      ctx.globalAlpha = 0.28;
-      ctx.strokeStyle = COLOR[b.kind] || '#8899cc';
+      ctx.globalAlpha = 0.65;
+      ctx.strokeStyle = spectrum;
       ctx.beginPath(); ctx.moveTo(a.x, a.y);
       ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + 30, b.x, b.y); ctx.stroke();
     }
