@@ -9,11 +9,12 @@ import { spectrumTable, awakeningRank } from './spectrum.mjs';
 
 const LUT_SIZE = 96;
 const LUT = spectrumTable(LUT_SIZE);
-// Saturated primary light and pigment colors, independent of lifecycle status.
-const FRUIT_COLORS = [[235,32,48],[24,192,65],[30,96,246],[245,201,12]];
+// Fruit color is the local phase of the same toroidal field; the outer horizon is white.
 const rgba = (c, a, lift = 0) => `rgba(${Math.min(255, c[0] + lift)},${Math.min(255, c[1] + lift)},${Math.min(255, c[2] + lift)},${a.toFixed(3)})`;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lutIndex = u => Math.floor((((u % 1) + 1) % 1) * LUT_SIZE) % LUT_SIZE;
+export function fruitSpectrum(u, outer = false) { return outer ? [255,255,255] : LUT[lutIndex(u)].slice(); }
+const isOuterFruit = (p, field) => Math.hypot(p[0],p[2]) >= field.outerR*.84;
 
 function prepare(tree) {
   const poly = (points, u) => ({
@@ -91,24 +92,35 @@ export function createTreeRenderer(canvas, options = {}) {
     if (state.tier === tier) return;
     state.tier = tier;
     scene = sceneFor(tier);
-    // Spread discovery fruits across the generated crown, branches and roots.
-    // Farthest-point sampling avoids concentrating them on one branch.
-    const tips = scene.tree.branches.map(b => b.points.at(-1));
-    const candidates = [...scene.tree.fruits.map(f => f.p), ...tips];
-    discoveryPoints = [];
-    if (options.onDiscoveryPoints && candidates.length) {
-      const pool = candidates.slice();
-      discoveryPoints.push(pool.shift());
-      while (pool.length && discoveryPoints.length < 28) {
-        let best = 0, bestDistance = -1;
-        for (let i=0;i<pool.length;i++) {
-          const p=pool[i];
-          const distance=Math.min(...discoveryPoints.map(q=>(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2));
-          if(distance>bestDistance){best=i;bestDistance=distance;}
+    // Keep a white horizon on actual return-path geometry. Inner fruits
+    // inherit the phase at their own position, not a cycling color index.
+    const field=scene.tree.field;
+    const fruitCandidates=scene.tree.fruits.map(f=>({p:f.p,u:f.u,outer:isOuterFruit(f.p,field)}));
+    const tips=scene.tree.branches.map(b=>({p:b.points.at(-1),u:b.u.at(-1),outer:isOuterFruit(b.points.at(-1),field)}));
+    const candidates=[...fruitCandidates,...tips];
+    const returnPath=scene.tree.loops.flatMap(l=>l.points.map((p,i)=>({p,u:l.u[i],outer:true})))
+      .filter(f=>Math.hypot(f.p[0],f.p[2])>=field.outerR*.83);
+    const spread=(pool,count,existing=[])=>{
+      const selected=existing.slice(),remaining=pool.slice();
+      if(!selected.length&&remaining.length)selected.push(remaining.shift());
+      while(remaining.length&&selected.length<count){
+        let best=0,distance=-1;
+        for(let i=0;i<remaining.length;i++){
+          const p=remaining[i].p;
+          const d=Math.min(...selected.map(q=>(p[0]-q.p[0])**2+(p[1]-q.p[1])**2+(p[2]-q.p[2])**2));
+          if(d>distance){best=i;distance=d;}
         }
-        if(bestDistance < 1e-8)break;
-        discoveryPoints.push(pool.splice(best,1)[0]);
+        if(distance<1e-8)break;
+        selected.push(remaining.splice(best,1)[0]);
       }
+      return selected;
+    };
+    discoveryPoints=[];
+    if(options.onDiscoveryPoints){
+      const inner=spread(candidates.filter(f=>!f.outer),20);
+      const outer=spread(returnPath,8);
+      discoveryPoints=inner.concat(outer);
+      if(discoveryPoints.length<28)discoveryPoints=spread(candidates,28,discoveryPoints);
     }
     const rng = mulberry32(hashSeed(`${state.seed}|stars`));
     stars = Array.from({ length: tier === 'calm' ? 89 : 233 }, () => ({ x: rng(), y: rng(), s: 0.3 + rng() ** 3 * 1.4, a: 0.25 + rng() * 0.55, ph: rng() * 6.283 }));
@@ -275,7 +287,7 @@ export function createTreeRenderer(canvas, options = {}) {
       const [x, y, k] = project1(f.p, cam);
       const r = (4 + 4 * f.size) * lw * k;
       const l = lit(f.rank);
-      const fruitColor=options.primaryFruits ? FRUIT_COLORS[fruitIndex%FRUIT_COLORS.length] : LUT[f.lut];
+      const fruitColor=options.primaryFruits ? fruitSpectrum(f.u,isOuterFruit(f.p,scene.tree.field)) : LUT[f.lut];
       // Fruit: a miniature upright torus (two meridians and an equator) — self-similar circulation.
       ctx.strokeStyle = rgba(fruitColor, 0.64 * l, 6); ctx.lineWidth = 0.8 * lw;
       const tilt = f.spin + state.yaw;
@@ -312,15 +324,15 @@ export function createTreeRenderer(canvas, options = {}) {
 
     // Optional public navigation follows actual projected geometry.
     if (options.onDiscoveryPoints) {
-      const projected=discoveryPoints.map(p => {
-        const [x,y] = project1(p,cam); return {x:x/d,y:y/d};
+      const projected=discoveryPoints.map(f => {
+        const [x,y] = project1(f.p,cam); const color=fruitSpectrum(f.u,f.outer); return {x:x/d,y:y/d,color,outer:f.outer,phase:f.u};
       });
       if (options.primaryFruits && state.displayedIllumination>.95) {
         for (const [i,p] of projected.entries()) {
           if(p.x<0||p.x>W/d||p.y<0||p.y>H/d)continue;
-          const c=FRUIT_COLORS[i%4], x=p.x*d,y=p.y*d, radius=5*d;
+          const c=p.color, x=p.x*d,y=p.y*d, radius=5*d;
           const glow=ctx.createRadialGradient(x,y,0,x,y,radius*3);
-          glow.addColorStop(0,rgba(c,.95));glow.addColorStop(.35,rgba(c,.42));glow.addColorStop(1,rgba(c,0));
+          glow.addColorStop(0,rgba(c,.86));glow.addColorStop(.35,rgba(c,.32));glow.addColorStop(1,rgba(c,0));
           ctx.fillStyle=glow;ctx.fillRect(x-radius*3,y-radius*3,radius*6,radius*6);
           ctx.fillStyle=rgba(c,.95);ctx.beginPath();ctx.arc(x,y,radius*.7,0,Math.PI*2);ctx.fill();
         }

@@ -186,3 +186,13 @@ test('batched foliage starts and closes an independent subpath for every ellipse
   const renderer = await readFile(new URL('../assets/living-spectrum/tree-renderer.mjs', import.meta.url), 'utf8');
   assert.match(renderer, /path\.moveTo\(x \+ r\*1\.65\*Math\.cos\(tilt\), y \+ r\*1\.65\*Math\.sin\(tilt\)\);\s*path\.ellipse\([^;]+\);\s*path\.closePath\(\);/);
 });
+
+
+test('fruit colors follow the local spectrum and outer horizon is white', async () => {
+  const { fruitSpectrum } = await import('../assets/living-spectrum/tree-renderer.mjs');
+  const { spectrumTable } = await import('../assets/living-spectrum/spectrum.mjs');
+  for (const u of [0,.05,.11,.17,.235,.5,.7,.75,.86,.93]) {
+    assert.deepEqual(fruitSpectrum(u,true),[255,255,255]);
+    assert.deepEqual(fruitSpectrum(u,false),spectrumTable(96)[Math.floor((((u%1)+1)%1)*96)%96]);
+  }
+});

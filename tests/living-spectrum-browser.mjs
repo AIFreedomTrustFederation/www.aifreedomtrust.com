@@ -92,6 +92,18 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   assert.ok(dock.height < 844*.37,'compact public discovery dock with zoom tools');
   assert.equal(await p.locator('#tree-portals a').count(),28);
   assert.equal(await p.locator('#tree-portals a').first().textContent(),'');
+  const colors=await p.locator('#tree-portals a[data-horizon]').evaluateAll(nodes=>nodes.map(n=>({outer:n.dataset.horizon,color:n.style.getPropertyValue('--fruit')})));
+  assert.ok(colors.filter(f=>f.outer==='true').length>=8,'white outer horizon has discovery fruits');
+  assert.ok(colors.filter(f=>f.outer==='true').every(f=>f.color.replace(/\s/g,'')==='rgb(255,255,255)'));
+  assert.ok(new Set(colors.filter(f=>f.outer==='false').map(f=>f.color)).size>=4,'inner fruit colors follow the spectrum');
+  const fruit=p.locator('#tree-portals a:visible').first();
+  const target=await fruit.getAttribute('href');
+  await fruit.click();
+  assert.equal(await p.isVisible('#fruit-world'),true);
+  assert.equal(await p.locator('#fruit-enter').getAttribute('href'),target);
+  assert.ok((await p.textContent('#fruit-story')).length>35);
+  await p.click('#fruit-return');
+  assert.equal(await p.isVisible('#fruit-world'),false);
   for(let i=0;i<8;i++)await p.click('#zoom-in');
   assert.equal(await p.evaluate(()=>window.__livingSpectrum.renderer.state.zoom),16);
   await p.focus('#tree');await p.keyboard.press('ArrowRight');
