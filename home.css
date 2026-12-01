@@ -1,0 +1,207 @@
+/* Homepage (index.html). Builds on tree/tree.css, the shared newcomer design.
+   The original Federation sections keep their words and ids; only their look is restyled here. */
+:root{--gold:#f5cb79;--green:#62ED96;--shadow:rgba(0,0,0,.4);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.home main{max-width:1180px}
+
+/* Hero: what this is, in one breath, before anything interactive. */
+.home-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,52px);align-items:center;margin:clamp(6px,2vw,24px) 0 clamp(28px,5vw,56px)}
+.home-hero h1{font-size:clamp(38px,6.4vw,66px)}
+.home-hero__more{color:#c3cbe0;font-size:16px;line-height:1.65;max-width:62ch;margin:24px 0 0}
+.home-hero__image{margin:0;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px var(--shadow)}
+.home-hero__image img{display:block;width:100%;height:auto;aspect-ratio:1717/916;object-fit:cover}
+.home-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0}
+.ghost{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:999px;border:1px solid #bff3d655;background:transparent;color:#bff3d6;font:600 16px var(--text);text-decoration:none;cursor:pointer}
+.ghost:hover{border-color:#bff3d6;color:#fff}
+.ghost:disabled{opacity:.55;cursor:progress}
+
+/* Doors */
+.home-doors h2,.home-experiences h2{font-size:clamp(24px,3vw,32px)}
+.doors{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.doors a{padding:18px 20px}
+.doors strong{font-size:21px}
+.doors .go{color:var(--focus);font-size:14px;font-weight:600}
+.doors li{list-style:none}
+
+/* Original sections, restyled */
+.home .section{margin:clamp(36px,6vw,72px) 0;scroll-margin-top:80px}
+.home .eyebrow{margin:0 0 8px;color:#9bf5be;font-size:14px;font-weight:600;letter-spacing:.02em}
+.home .section h2{font-size:clamp(25px,3.4vw,38px);line-height:1.15;max-width:26ch;text-wrap:balance}
+.home .section-heading{margin-bottom:20px}
+.home .section-heading>p:not(.eyebrow){color:#c3cbe0;max-width:66ch}
+.home .intro{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(18px,4vw,48px);align-items:start;padding-top:clamp(18px,3vw,32px);border-top:1px solid var(--line)}
+.home .intro>p{margin:0;font-size:clamp(17px,1.8vw,19px);line-height:1.7;color:#dfe6f7}
+.home .principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home .principles article,.home .status-card,.home .project-card,.home .structure-list>div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.home .principles article{border-top:3px solid var(--c,#62ED96)}
+.home .principles article:nth-child(1){--c:var(--roots)}.home .principles article:nth-child(2){--c:var(--trunk)}.home .principles article:nth-child(3){--c:var(--seed)}
+.home .metric{font:600 13px var(--mono);color:var(--c)}
+.home h3{font:500 20px/1.25 var(--display);margin:6px 0 8px}
+.home .principles p,.home .status-card p,.home .project-card p,.home .structure-list p{margin:0;color:#c3cbe0;font-size:15.5px;line-height:1.6}
+.home .status-grid,.home .project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.home .status-card,.home .project-card{display:flex;flex-direction:column;gap:6px}
+.home .status{margin:0!important;font-size:13px!important;font-weight:600;color:#9bf5be!important}
+.home .status-badge{align-self:flex-start;margin-top:auto;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid #ffd27a66;color:#ffd27a;background:#2a220d}
+.home .status-card.evidence .status-badge{color:#a9c4ff;border-color:#a9c4ff66;background:#0f1a33}
+.home .project-card a{margin-top:auto;padding-top:8px;font-weight:600;font-size:15px}
+.home .project-card.quiet{border-style:dashed}
+.home .structure-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.home .roadmap ol{margin:0;padding:0;list-style:none;counter-reset:step;display:grid;gap:10px;max-width:860px}
+.home .roadmap li{counter-increment:step;position:relative;padding:14px 16px 14px 56px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:#dfe6f7;line-height:1.6}
+.home .roadmap li::before{content:counter(step);position:absolute;left:16px;top:13px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 13px var(--text);color:#020305;background:linear-gradient(135deg,#00C853,#2F6BFF)}
+.home .library-links .structure-list>div{padding:14px 16px}
+.home .library-links h3{font-size:17px;margin:0 0 4px}
+
+/* Tree explorer: starts on request, so the page stays light on phones. */
+.home .tree-source-strip{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;font-size:13px;color:var(--muted)}
+.home .tree-source-strip span{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.03)}
+.home .tree-source-strip code{font-family:var(--mono);font-size:12px}
+.explorer-start{display:flex;flex-wrap:wrap;gap:10px;margin:0}
+.explorer-note{font-size:14px;margin:10px 0 0}
+
+/* Fruit atlas sits inside the page width here. */
+.home #fruit-atlas{border-radius:28px;margin:clamp(36px,6vw,72px) 0;border:1px solid var(--line)}
+
+.home-papers .paper-buttons-title{font:400 clamp(21px,2.6vw,27px)/1.2 var(--display);margin:0 0 12px}
+.home-papers .paper-button-grid{display:flex;flex-wrap:wrap;gap:8px}
+.home-papers .paper-button{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:#dfe6f7;text-decoration:none;font-size:14.5px}
+.home-papers .paper-button:hover{border-color:#bff3d6}
+
+footer.site p{margin:6px 0;line-height:1.9}
+
+@media(max-width:860px){
+  .home-hero{grid-template-columns:1fr}
+  .home-hero__image{order:-1;max-height:170px}
+  .home-hero__image img{height:170px}
+  .home .intro{grid-template-columns:1fr}
+  .home .principles{grid-template-columns:1fr}
+}
+
+/* Live AIFT-Forge Tree Explorer (moved from styles.css; colours mapped to the shared palette). */
+.aift-tree-explorer{display: block;}
+.aift-tree-explorer__shell{overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px; background: #0f1715; box-shadow: 0 22px 60px var(--shadow);}
+.aift-tree-explorer__toolbar{display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px; border-bottom: 1px solid var(--line); background: #101917;}
+.aift-tree-explorer__domains{display: flex; flex: 1 1 640px; gap: 8px; overflow-x: auto; padding-bottom: 2px;}
+.aift-tree-explorer__button,
+.aift-tree-explorer__node-list button,
+.aift-tree-explorer__relationship-list button,
+.aift-tree-explorer__domain-list button,
+.aift-tree-explorer__atlas-bridge button,
+.aift-tree-explorer__atlas-list button,
+.aift-tree-explorer__traversal button,
+.aift-tree-explorer__back{min-height: 38px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer;}
+.aift-tree-explorer__button{flex: 0 0 auto; padding: 0 12px; white-space: nowrap;}
+.aift-tree-explorer__button.is-active,
+.aift-tree-explorer__node-list button:hover,
+.aift-tree-explorer__relationship-list button:hover,
+.aift-tree-explorer__domain-list button:hover,
+.aift-tree-explorer__atlas-bridge button:hover,
+.aift-tree-explorer__atlas-list button:hover,
+.aift-tree-explorer__atlas-list button.is-active,
+.aift-tree-explorer__traversal button:hover,
+.aift-tree-explorer__back:hover{border-color: rgba(71, 194, 122, 0.72); background: rgba(71, 194, 122, 0.16);}
+.aift-tree-explorer__lens-panel{display: flex; flex: 1 1 420px; flex-wrap: wrap; gap: 8px; align-items: end;}
+.aift-tree-explorer__select{display: grid; gap: 6px; color: var(--gold); font-size: 0.74rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;}
+.aift-tree-explorer__select select{min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #0b1110; color: var(--ink); font: inherit; letter-spacing: 0;}
+.aift-tree-explorer__search{display: grid; flex: 0 1 280px; gap: 6px; margin-left: auto; color: var(--gold); font-size: 0.74rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;}
+.aift-tree-explorer__search input{width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #0b1110; color: var(--ink); font: inherit; letter-spacing: 0;}
+.aift-tree-explorer__body{display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.55fr); min-height: 640px;}
+.aift-tree-explorer__figure{min-width: 0; margin: 0; overflow: auto; border-right: 1px solid var(--line); background: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px), #0b1110; background-size: 42px 42px;}
+.aift-tree-explorer__svg{display: block; width: 100%; height: 100%; min-height: 640px;}
+.aift-tree-explorer__edge-hit{fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke;}
+.aift-tree-explorer__edge-group{cursor: pointer; outline: none;}
+.aift-tree-explorer__edge{fill: none; stroke: rgba(131, 162, 160, 0.42); stroke-width: 2; pointer-events: none;}
+.aift-tree-explorer__edge-group.is-primary .aift-tree-explorer__edge{stroke: rgba(71, 194, 122, 0.56); stroke-width: 2.5;}
+.aift-tree-explorer__edge-group.is-cross-link .aift-tree-explorer__edge{stroke: rgba(210, 169, 77, 0.42); stroke-dasharray: 7 8;}
+.aift-tree-explorer__edge-group:hover .aift-tree-explorer__edge,
+.aift-tree-explorer__edge-group:focus .aift-tree-explorer__edge,
+.aift-tree-explorer__edge-group.is-selected .aift-tree-explorer__edge{stroke: var(--gold); stroke-width: 4;}
+.aift-tree-explorer__edge-group.is-selected .aift-tree-explorer__edge{stroke-dasharray: 2 6;}
+.aift-tree-explorer__edge-label{fill: var(--ink); paint-order: stroke; stroke: #0b1110; stroke-width: 5; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.04em; pointer-events: none; text-transform: uppercase;}
+.aift-tree-explorer__edge-group.is-dimmed,
+.aift-tree-explorer__domain-node.is-dimmed,
+.aift-tree-explorer__tree-node.is-dimmed{opacity: 0.32;}
+.aift-tree-explorer__domain-node,
+.aift-tree-explorer__tree-node{cursor: pointer; outline: none;}
+.aift-tree-explorer__domain-node rect{fill: #14211e; stroke: rgba(71, 194, 122, 0.52); stroke-width: 2;}
+.aift-tree-explorer__domain-node:hover rect,
+.aift-tree-explorer__domain-node:focus rect,
+.aift-tree-explorer__tree-node:hover rect,
+.aift-tree-explorer__tree-node:focus rect{stroke: var(--gold); stroke-width: 3;}
+.aift-tree-explorer__domain-title,
+.aift-tree-explorer__node-label{fill: var(--ink); font-size: 1rem; font-weight: 900;}
+.aift-tree-explorer__domain-count,
+.aift-tree-explorer__domain-lens,
+.aift-tree-explorer__node-meta,
+.aift-tree-explorer__node-badge{fill: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;}
+.aift-tree-explorer__domain-lens,
+.aift-tree-explorer__node-badge{fill: var(--gold);}
+.aift-tree-explorer__tree-node rect{fill: rgba(20, 33, 30, 0.95); stroke: rgba(131, 162, 160, 0.48); stroke-width: 1.5;}
+.aift-tree-explorer__tree-node.is-focus rect{fill: rgba(71, 194, 122, 0.16); stroke: rgba(71, 194, 122, 0.78);}
+.aift-tree-explorer__tree-node.is-selected rect{fill: rgba(210, 169, 77, 0.18); stroke: rgba(210, 169, 77, 0.86);}
+.aift-tree-explorer__tree-node.is-epistemic-doctrinal rect,
+.aift-tree-explorer__tree-node.is-epistemic-aspirational rect{stroke-dasharray: 5 5;}
+.aift-tree-explorer__tree-node.is-epistemic-active-research rect,
+.aift-tree-explorer__tree-node.is-epistemic-prototype rect{stroke-dasharray: 2 4;}
+.aift-tree-explorer__tree-node.is-epistemic-engineering rect,
+.aift-tree-explorer__tree-node.is-epistemic-architectural rect{stroke-width: 2.5;}
+.aift-tree-explorer__detail{display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 24px; background: #101917;}
+.aift-tree-explorer__detail h3{margin: 0; font-size: 1.55rem; line-height: 1.08;}
+.aift-tree-explorer__description,
+.aift-tree-explorer__epistemic-definition{margin: 0; color: var(--muted);}
+.aift-tree-explorer__breadcrumb{margin: 0; color: var(--gold); font-family: var(--mono); font-size: 0.74rem; font-weight: 800;}
+.aift-tree-explorer__meta-grid{display: grid; grid-template-columns: minmax(120px, 0.55fr) minmax(0, 1fr); gap: 1px; overflow: hidden; margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--line);}
+.aift-tree-explorer__meta-grid dt,
+.aift-tree-explorer__meta-grid dd{margin: 0; padding: 9px 10px; background: #0f1715; overflow-wrap: anywhere;}
+.aift-tree-explorer__meta-grid dt{color: var(--gold); font-size: 0.75rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;}
+.aift-tree-explorer__relationships,
+.aift-tree-explorer__atlas-bridge,
+.aift-tree-explorer__atlas-entity,
+.aift-tree-explorer__traversal{display: grid; gap: 16px;}
+.aift-tree-explorer__relationships h4,
+.aift-tree-explorer__atlas-bridge h4,
+.aift-tree-explorer__atlas-entity h4,
+.aift-tree-explorer__sources h4{margin: 0 0 8px; color: var(--gold); font-size: 0.82rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;}
+.aift-tree-explorer__node-list,
+.aift-tree-explorer__relationship-list,
+.aift-tree-explorer__domain-list,
+.aift-tree-explorer__atlas-list,
+.aift-tree-explorer__source-list{display: grid; gap: 8px;}
+.aift-tree-explorer__node-list button,
+.aift-tree-explorer__relationship-list button,
+.aift-tree-explorer__domain-list button,
+.aift-tree-explorer__atlas-bridge button,
+.aift-tree-explorer__atlas-list button,
+.aift-tree-explorer__traversal button{display: grid; gap: 3px; justify-items: start; padding: 10px; text-align: left;}
+.aift-tree-explorer__node-list small,
+.aift-tree-explorer__relationship-list small,
+.aift-tree-explorer__atlas-bridge small,
+.aift-tree-explorer__atlas-list small{color: var(--muted); font-size: 0.76rem;}
+.aift-tree-explorer__source-list a,
+.aift-tree-explorer__links a{color: var(--green); font-weight: 800; text-decoration: none;}
+.aift-tree-explorer__source-list a:hover,
+.aift-tree-explorer__links a:hover{text-decoration: underline;}
+.aift-tree-explorer__loading,
+.aift-tree-explorer__error{min-height: 220px; padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: #101917; color: var(--muted);}
+.aift-tree-explorer__error{color: #ffd3ba;}
+@media (max-width: 860px){
+  .intro,
+  .principles,
+  .project-grid,
+  .status-grid,
+  .aift-tree-explorer__body,
+  .structure-list{grid-template-columns: 1fr;}
+  .aift-tree-explorer__figure{border-right: 0;
+    border-bottom: 1px solid var(--line);}
+  .aift-tree-explorer__svg{width: 760px;
+    max-width: none;
+    min-height: 520px;}
+  .aift-tree-explorer__domains,
+  .aift-tree-explorer__lens-panel,
+  .aift-tree-explorer__search{flex-basis: 100%;
+    margin-left: 0;}
+  .aift-tree-explorer__select,
+  .aift-tree-explorer__select select{width: 100%;}
+}
+/* "Return to … fruit" buttons only make sense after someone has used a fruit. */
+.home .fruit-return{display:none}
+.fruit-visited .home .fruit-return{display:inline-flex}

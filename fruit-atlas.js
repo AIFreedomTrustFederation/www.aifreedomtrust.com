@@ -50,10 +50,11 @@
       choose(el.dataset.fruit);
       link.focus({ preventScroll: true });
     } else {
+      document.documentElement.classList.add('fruit-visited');
       try { sessionStorage.setItem(key, selected); } catch {}
     }
   }));
-  link.addEventListener('click', () => { try { sessionStorage.setItem(key, selected || 'umbrella'); } catch {} });
+  link.addEventListener('click', () => { document.documentElement.classList.add('fruit-visited'); try { sessionStorage.setItem(key, selected || 'umbrella'); } catch {} });
 
   function back() {
     let id = selected;

@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-test('homepage launches canonical cinematic world in embedded mode without replacing original vision',()=>{
+test('homepage links to the cinematic world without replacing original vision',()=>{
  const page=read('index.html');
- assert.match(page,/src="cinematic-world\.html\?embedded=1"/);
  assert.match(page,/id="umbrella"/);
  assert.match(page,/href="cinematic-world\.html"/);
 });
