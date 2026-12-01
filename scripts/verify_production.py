@@ -323,6 +323,16 @@ def check_https_redirect(host_url: str) -> dict:
     return {"url": http_url, "status": got.status, "location": location, "ok": ok}
 
 
+def check_www_redirect(www: str, base: str) -> dict:
+    """www -> apex: 301 keeping path and query; /.well-known/ must not redirect (cloudflare/redirects.json)."""
+    got = fetch(www.rstrip("/") + "/pages?x=1", follow=False)
+    want = base.rstrip("/") + "/pages?x=1"
+    well = fetch(www.rstrip("/") + "/.well-known/aift-check", follow=False)
+    well_redirects_to_apex = well.status in (301, 302, 307, 308) and well.headers.get("location", "").startswith(base.rstrip("/"))
+    return {"status": got.status, "location": got.headers.get("location"), "expected": want,
+            "well_known_status": well.status, "ok": got.status == 301 and got.headers.get("location") == want and not well_redirects_to_apex}
+
+
 def browser_pass(base: str, out_dir: Path) -> list[dict]:
     try:
         from playwright.sync_api import sync_playwright
@@ -398,6 +408,8 @@ def verify(args) -> dict:
         results = [rechecked.get(r.url, r) for r in results]
 
     evidence["https_redirect"] = [check_https_redirect(args.base)] + ([check_https_redirect(args.www)] if args.www else [])
+    if args.www:
+        evidence["www_redirect"] = check_www_redirect(args.www, args.base)
     if args.browser:
         # Browsers run against the same production deployment on its pages.dev
         # alias: the zone's Bot Fight Mode answers headless Chrome from CI with a
@@ -420,6 +432,8 @@ def verify(args) -> dict:
             d.append(f"{r.verdict}: {r.url}")
         d += r.problems
     d += [f"http redirect: {x}" for x in evidence["https_redirect"] if not x["ok"]]
+    if "www_redirect" in evidence and not evidence["www_redirect"]["ok"]:
+        d.append(f"www redirect: {evidence['www_redirect']}")
     d += [f"browser {b['profile']} {b['path']}: {b}" for b in evidence.get("browser", []) if not b.get("ok", True) and "skipped" not in b]
     evidence["verdict"] = "pass" if not d else "fail"
     return evidence

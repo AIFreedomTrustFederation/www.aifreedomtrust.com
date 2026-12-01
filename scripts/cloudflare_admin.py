@@ -2,17 +2,25 @@
 """Allow-listed Cloudflare administrative operations, run only from the
 `cloudflare-admin` GitHub environment (required reviewer: the operator).
 
-Operations:
-  audit            Read-only snapshot of the zone's security, cache and Pages state
-                   (no secrets) -> evidence JSON. Flags drift from docs/cache-policy.md.
-  purge-everything Purge the whole zone cache (emergency use; routine purges are
-                   targeted and run without approval via CLOUDFLARE_PURGE_TOKEN).
+Configuration is code: cloudflare/zone-settings.json, cloudflare/redirects.json and
+cloudflare/cache-rules.json describe the desired state and are reviewed in git.
 
-Anything else (DNS, SSL/TLS, HSTS, WAF, Bot Fight Mode, tokens) is deliberately not
-offered: those changes stay manual decisions by the operator.
+Operations (each writes JSON evidence; --mode plan shows the change, apply makes it):
+  audit                Read-only snapshot + drift against the cloudflare/*.json files.
+  apply-zone-settings  Set zone settings that differ from cloudflare/zone-settings.json.
+  apply-redirects      Replace Single Redirect rules with cloudflare/redirects.json.
+  apply-cache-rules    Replace Cache Rules with cloudflare/cache-rules.json.
+  purge-urls           Purge the given URLs (--urls, comma separated).
+  purge-everything     Purge the whole zone cache (emergency).
+  pages-rollback       Roll production back to a Pages deployment (--deployment ID).
+  pages-retry-latest   Re-run the latest production Pages deployment.
 
-Environment: CLOUDFLARE_ADMIN_TOKEN, CLOUDFLARE_ZONE_ID, CLOUDFLARE_ACCOUNT_ID (optional).
-Usage: python scripts/cloudflare_admin.py audit|purge-everything [--evidence path]
+Not offered: DNS record changes, WAF/firewall, Bot Fight Mode, API tokens. Those stay
+manual decisions by the operator.
+
+Environment: CLOUDFLARE_ADMIN_TOKEN, CLOUDFLARE_ZONE_ID, CLOUDFLARE_ACCOUNT_ID.
+Usage: python scripts/cloudflare_admin.py OPERATION [--mode plan|apply] [--urls ...]
+       [--deployment ID] [--evidence path]
 """
 
 from __future__ import annotations
@@ -27,7 +35,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 API = "https://api.cloudflare.com/client/v4"
-EXPECTED = {"browser_cache_ttl": 0, "always_use_https": "on", "ssl": "strict", "min_tls_version": "1.2"}
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = "aifreedomtrust"
+RULE_FIELDS = ("description", "expression", "action", "action_parameters", "enabled")
+PHASES = {"apply-redirects": ("http_request_dynamic_redirect", "redirects.json"),
+          "apply-cache-rules": ("http_request_cache_settings", "cache-rules.json")}
+
+
+def desired(name: str) -> dict:
+    data = json.loads((ROOT / "cloudflare" / name).read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
+EXPECTED = desired("zone-settings.json")
 
 
 def call(method: str, path: str, body: dict | None = None):
@@ -56,8 +76,11 @@ def audit(zone: str, account: str | None) -> dict:
         out["drift"].append("HSTS is not enabled at the zone")
     bot = call("GET", f"/zones/{zone}/bot_management")
     out["bot_management"] = {k: bot.get("result", {}).get(k) for k in ("fight_mode", "enable_js")} if bot.get("success") else {"error": bot.get("errors")}
-    rules = call("GET", f"/zones/{zone}/rulesets/phases/http_request_cache_settings/entrypoint")
-    out["cache_rules"] = len(rules.get("result", {}).get("rules", []) or []) if rules.get("success") else 0
+    for op, (phase, file) in PHASES.items():
+        current = current_rules(zone, phase)
+        if current != [norm(r) for r in desired(file)["rules"]]:
+            out["drift"].append(f"{phase} rules differ from cloudflare/{file} ({len(current)} live)")
+        out[phase] = current
     dns = call("GET", f"/zones/{zone}/dns_records?per_page=100")
     out["dns"] = [[r["type"], r["name"], r["content"], r.get("proxied")] for r in dns.get("result", [])] if dns.get("success") else {"error": dns.get("errors")}
     if account:
@@ -69,9 +92,51 @@ def audit(zone: str, account: str | None) -> dict:
     return out
 
 
+def norm(rule: dict) -> dict:
+    return {k: rule[k] for k in RULE_FIELDS if k in rule}
+
+
+def current_rules(zone: str, phase: str) -> list[dict]:
+    r = call("GET", f"/zones/{zone}/rulesets/phases/{phase}/entrypoint")
+    return [norm(x) for x in (r.get("result") or {}).get("rules", []) or []] if r.get("success") else []
+
+
+def apply_zone_settings(zone: str, apply: bool) -> dict:
+    changes = []
+    for name, want in EXPECTED.items():
+        r = call("GET", f"/zones/{zone}/settings/{name}")
+        have = (r.get("result") or {}).get("value")
+        if have != want:
+            entry = {"setting": name, "from": have, "to": want}
+            if apply:
+                w = call("PATCH", f"/zones/{zone}/settings/{name}", {"value": want})
+                entry["ok"] = bool(w.get("success"))
+                entry["errors"] = w.get("errors")
+            changes.append(entry)
+    return {"changes": changes, "ok": all(c.get("ok", True) for c in changes)}
+
+
+def apply_rules(zone: str, op: str, apply: bool) -> dict:
+    phase, file = PHASES[op]
+    want = [norm(r) for r in desired(file)["rules"]]
+    have = current_rules(zone, phase)
+    result = {"phase": phase, "live": have, "desired": want, "changed": have != want}
+    if apply and have != want:
+        w = call("PUT", f"/zones/{zone}/rulesets/phases/{phase}/entrypoint", {"rules": want})
+        result.update(ok=bool(w.get("success")), errors=w.get("errors"))
+        result["after"] = current_rules(zone, phase)
+    else:
+        result["ok"] = True
+    return result
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("operation", choices=["audit", "purge-everything"])
+    p.add_argument("operation", choices=["audit", "apply-zone-settings", "apply-redirects", "apply-cache-rules",
+                                         "purge-urls", "purge-everything", "pages-rollback", "pages-retry-latest"])
+    p.add_argument("--mode", choices=["plan", "apply"], default="plan")
+    p.add_argument("--urls", default="")
+    p.add_argument("--deployment", default="")
     p.add_argument("--evidence", type=Path, default=Path("evidence/cloudflare-admin.json"))
     a = p.parse_args(argv)
     if not os.environ.get("CLOUDFLARE_ADMIN_TOKEN"):
@@ -80,16 +145,48 @@ def main(argv=None) -> int:
     zone, account = os.environ["CLOUDFLARE_ZONE_ID"], os.environ.get("CLOUDFLARE_ACCOUNT_ID")
     ev = {"schema": "aift.cloudflare-admin/1", "operation": a.operation,
           "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(), "zone": zone}
+    apply = a.mode == "apply"
+    ev["mode"] = a.mode
     if a.operation == "audit":
         ev["result"] = audit(zone, account)
         ok = not ev["result"]["drift"]
-    else:
-        r = call("POST", f"/zones/{zone}/purge_cache", {"purge_everything": True})
-        ev["result"] = {"success": r.get("success"), "errors": r.get("errors")}
+    elif a.operation == "apply-zone-settings":
+        ev["result"] = apply_zone_settings(zone, apply)
+        ok = ev["result"]["ok"]
+    elif a.operation in PHASES:
+        ev["result"] = apply_rules(zone, a.operation, apply)
+        ok = ev["result"]["ok"]
+    elif a.operation in ("purge-urls", "purge-everything"):
+        body = {"purge_everything": True} if a.operation == "purge-everything" else \
+            {"files": [u.strip() for u in a.urls.split(",") if u.strip()][:30]}
+        if a.operation == "purge-urls" and not body["files"]:
+            print("::error::--urls is empty"); return 1
+        ev["request"] = body
+        r = call("POST", f"/zones/{zone}/purge_cache", body) if apply else {"success": True, "planned": True}
+        ev["result"] = {"success": r.get("success"), "errors": r.get("errors"), "planned": not apply}
+        ok = bool(r.get("success"))
+    else:  # Pages
+        if not account:
+            print("::error::CLOUDFLARE_ACCOUNT_ID is not set"); return 1
+        base = f"/accounts/{account}/pages/projects/{PROJECT}/deployments"
+        if a.operation == "pages-rollback":
+            if not a.deployment:
+                print("::error::--deployment is required"); return 1
+            target = call("GET", f"{base}/{a.deployment}")
+            ev["target"] = {k: (target.get("result") or {}).get(k) for k in ("id", "environment", "created_on", "url")}
+            path = f"{base}/{a.deployment}/rollback"
+        else:
+            latest = call("GET", f"{base}?env=production&per_page=1")
+            dep = (latest.get("result") or [{}])[0]
+            ev["target"] = {k: dep.get(k) for k in ("id", "created_on", "url")}
+            path = f"{base}/{dep.get('id')}/retry"
+        r = call("POST", path) if apply else {"success": True, "planned": True}
+        ev["result"] = {"success": r.get("success"), "errors": r.get("errors"), "planned": not apply,
+                        "new_deployment": (r.get("result") or {}).get("id") if isinstance(r.get("result"), dict) else None}
         ok = bool(r.get("success"))
     a.evidence.parent.mkdir(parents=True, exist_ok=True)
     a.evidence.write_text(json.dumps(ev, indent=1) + "\n", encoding="utf-8")
-    summary = f"### Cloudflare admin: {a.operation} — {'OK' if ok else 'ATTENTION'}\n\n```json\n{json.dumps(ev['result'], indent=1)[:6000]}\n```\n"
+    summary = f"### Cloudflare admin: {a.operation} ({a.mode}) — {'OK' if ok else 'ATTENTION'}\n\n```json\n{json.dumps(ev['result'], indent=1)[:6000]}\n```\n"
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8").write(summary)

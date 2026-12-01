@@ -80,9 +80,24 @@ scripts.
 | Secret | Where | Scope | Used by |
 | --- | --- | --- | --- |
 | `CLOUDFLARE_PURGE_TOKEN` | repository secret | Zone → Cache Purge on aifreedomtrust.com, no expiry | deploy `verify` job and hourly watch (targeted purges, no approval) |
-| `CLOUDFLARE_ADMIN_TOKEN` | **environment secret** in `cloudflare-admin` (required reviewer: operator) | Account API token, administrative groups, 90 d–1 y expiry | `cloudflare-admin.yml` only: `audit` (read-only drift report) and `purge-everything`; each run waits for the operator's Approve |
+| `CLOUDFLARE_PURGE_TOKEN` holds **AIFT-FEDERATION-AUTOMATION** | | Cache Purge, Cache Settings write, Pages write, read-only zone/DNS/analytics/bot settings; all zones in the account | |
+| `CLOUDFLARE_ADMIN_TOKEN` | **environment secret** in `cloudflare-admin` (required reviewer: operator, branch `main` only) | **AIFT-FEDERATION-ADMIN**: zone, settings, DNS, cache, rules, SSL, WAF, bot, Pages, Workers, KV, R2, D1 write; no API-token, billing or member rights; expires 2027-12-01 | `cloudflare-admin.yml` only; each run waits for the operator's Approve |
 
-DNS, SSL/TLS, HSTS, WAF, Bot Fight Mode and token changes are not automated.
+### Administrative operations (`cloudflare-admin.yml`, approval each run)
+
+Desired state lives in reviewed files: `cloudflare/zone-settings.json`, `cloudflare/redirects.json`
+(includes the www → apex 301 with the `/.well-known` exception), `cloudflare/cache-rules.json`.
+Run with `mode=plan` to see the change, then `mode=apply`.
+
+| Operation | Does |
+| --- | --- |
+| `audit` | Read-only snapshot; drift against the files above |
+| `apply-zone-settings` / `apply-redirects` / `apply-cache-rules` | Make the zone match the file |
+| `purge-urls` / `purge-everything` | Cache purge (targeted / whole zone) |
+| `pages-rollback` / `pages-retry-latest` | Roll production back to a deployment / re-run the latest |
+
+Not automated, even with the admin token: DNS record changes, WAF/firewall, Bot Fight Mode,
+API tokens. Rotate the admin token before 2027-12-01.
 
 ## Standing authorization (operator, 2026-12-01)
 
