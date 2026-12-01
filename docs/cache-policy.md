@@ -60,7 +60,7 @@ artifact; a summary in the run page.
 | When | Workflow | On failure |
 | --- | --- | --- |
 | After every production deploy | `cloudflare-pages-deploy.yml` → `verify` job | Stale URLs purged (targeted); job fails; comment on #82 with the discrepancies. |
-| Hourly (`:17`) | `production-watch.yml` | Same checks against the commit production serves, plus the Federation GitHub Pages sites (`scripts/check_federation_sites.py`, informational). If production is behind `main` for 30+ minutes with no deploy running or failed, it re-runs the deploy workflow on `main` once (the full gate runs first). Reports on #82 only when the state changes. |
+| Hourly (`:17`) | `production-watch.yml` | Same checks against the commit production serves, plus the Federation GitHub Pages sites (`scripts/check_federation_sites.py`, informational). If production is behind `main` for 30+ minutes with no deploy running or failed, it re-runs the deploy workflow on `main` once (the full gate runs first). Reports on #82 only when the state changes. Stands down (no verdict) while a deploy run is in progress, since the served release can switch mid-check and that deploy's own `verify` job covers it. |
 
 Purging needs a Cloudflare token with *Zone → Cache Purge* in `CLOUDFLARE_PURGE_TOKEN`
 (falls back to `CLOUDFLARE_API_TOKEN`). Without that permission, stale URLs are reported

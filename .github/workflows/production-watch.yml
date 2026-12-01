@@ -57,8 +57,13 @@ jobs:
           if [ -z "$commit" ]; then echo "::error::Could not read the commit from $BASE/release.json"; fi
           echo "main=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Production serves: ${commit:-unknown}; main is $(git rev-parse HEAD)"
+          # A deploy in progress can switch the served release mid-check (false "wrong commit");
+          # that deploy's own verify job checks it, so this hour's check stands down.
+          deploying="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloudflare-pages-deploy.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.status != "completed")] | length' || echo 0)"
+          echo "deploying=${deploying}" >> "$GITHUB_OUTPUT"
+          if [ "$deploying" != "0" ]; then echo "::notice::A Cloudflare Pages deploy is running; its verify job checks production. Skipping this check."; fi
       - name: Stage the served release
-        if: steps.served.outputs.commit != ''
+        if: steps.served.outputs.commit != '' && steps.served.outputs.deploying == '0'
         env:
           SERVED: ${{ steps.served.outputs.commit }}
         run: |
@@ -68,13 +73,13 @@ jobs:
           python /tmp/served/scripts/stage_public_site.py --root /tmp/served --out "$PWD/_site"
           python scripts/stamp_release.py --site _site --commit "$SERVED" --ref main
       - name: Install Playwright Chromium
-        if: steps.served.outputs.commit != ''
+        if: steps.served.outputs.commit != '' && steps.served.outputs.deploying == '0'
         run: |
           python -m pip install --disable-pip-version-check playwright==1.63.0
           python -m playwright install --with-deps chromium
       - name: Verify production
         id: verify
-        if: steps.served.outputs.commit != ''
+        if: steps.served.outputs.commit != '' && steps.served.outputs.deploying == '0'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           SERVED: ${{ steps.served.outputs.commit }}
@@ -121,8 +126,10 @@ jobs:
           VERIFY: ${{ steps.verify.outcome }}
           RECOVER: ${{ steps.recover.outputs.action }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DEPLOYING: ${{ steps.served.outputs.deploying }}
         run: |
           set -euo pipefail
+          if [ "$VERIFY" = "skipped" ] && [ -n "$DEPLOYING" ] && [ "$DEPLOYING" != "0" ]; then echo "Deploy running; no verdict this hour."; exit 0; fi
           state="ok"
           if [ "$VERIFY" != "success" ] || [ "$RECOVER" = "blocked" ]; then state="failing"; fi
           prev="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/production-watch.yml/runs?status=completed&per_page=2" --jq '[.workflow_runs[] | select(.id != '"${GITHUB_RUN_ID}"') | .conclusion][0] // "success"')"
