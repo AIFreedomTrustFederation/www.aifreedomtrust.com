@@ -65,7 +65,7 @@ jobs:
           REF_NAME: ${{ github.head_ref || github.ref_name }}
         run: python scripts/stamp_release.py --site _site --commit "$COMMIT_SHA" --ref "$REF_NAME"
       - name: Upload staged site
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: public-site
           path: _site/
@@ -203,7 +203,7 @@ jobs:
             --purge --browser --evidence evidence/production.json --wait 240
       - name: Upload deployment evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: production-evidence-${{ github.sha }}
           path: evidence/
