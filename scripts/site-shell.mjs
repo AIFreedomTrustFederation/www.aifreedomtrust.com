@@ -8,6 +8,15 @@ export const worksSlug = repo => repo.toLowerCase().replace(/[^a-z0-9]+/g, '-').
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** depth: '../' for pages one folder below the site root. section: 'tree' | 'library' | 'works' | 'explore'. */
+/** Link-preview image (Tree of Emergence), absolute so every app can fetch it. */
+export const SHARE_IMAGE = 'https://aifreedomtrust.com/assets/aift-share-tree.jpg';
+export const SHARE_META = `  <meta property="og:image" content="${SHARE_IMAGE}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Tree of Emergence glowing in violet, green and red beside the words AI Freedom Trust Federation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="${SHARE_IMAGE}">`;
+
 export function head({ title, description, canonicalPath, depth = '../', styles = [] }) {
   return `<!doctype html>
 <html lang="en">
@@ -18,8 +27,11 @@ export function head({ title, description, canonicalPath, depth = '../', styles 
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <link rel="canonical" href="https://aifreedomtrust.com/${canonicalPath}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aifreedomtrust.com/${canonicalPath}">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
+${SHARE_META}
   <link rel="icon" href="${depth}assets/living-spectrum/icon.svg" type="image/svg+xml">
 ${styles.map(s => `  <link rel="stylesheet" href="${s}">`).join('\n')}
 </head>`;

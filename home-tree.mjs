@@ -1,0 +1,67 @@
+// Live Tree of Emergence for the homepage hero.
+//
+// The still Tree image (assets/immutable/tree-of-emergence-*.webp) is always shown
+// first, so the page is fast and complete without JavaScript. When motion is
+// welcome and the device can afford it, the real renderer
+// (assets/living-spectrum/tree-renderer.mjs, unchanged) is loaded after the page
+// has finished loading and fades in over the still image. It pauses when the hero
+// scrolls out of view, when the tab is hidden, and whenever the visitor presses
+// Pause; the wheel keeps scrolling the page. Reduced motion, Data Saver, 2G and
+// very small devices keep the still image.
+
+const figure = document.querySelector('[data-live-tree]');
+const PAUSE_KEY = 'aift.homeTree.paused';
+
+function storedPause() {
+  try { return localStorage.getItem(PAUSE_KEY) === '1'; } catch { return false; }
+}
+function storePause(paused) {
+  try { localStorage.setItem(PAUSE_KEY, paused ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+
+export function canAnimate(win = window) {
+  const nav = win.navigator || {};
+  const conn = nav.connection || {};
+  if (win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  if (conn.saveData) return false;
+  if (/(^|-)2g$/.test(conn.effectiveType || '')) return false;
+  if ((nav.deviceMemory ?? 4) < 2 || (nav.hardwareConcurrency ?? 4) < 2) return false;
+  return true;
+}
+
+async function goLive() {
+  const canvas = figure.querySelector('canvas');
+  const button = figure.querySelector('.tree-motion');
+  const { createTreeRenderer } = await import('./assets/living-spectrum/tree-renderer.mjs');
+  canvas.hidden = false;
+  const renderer = createTreeRenderer(canvas, {
+    mode: 'cinematic', wheelZoom: false, maxZoom: 3.4, primaryFruits: true,
+  });
+  let paused = storedPause();
+  let visible = true;
+  const apply = () => {
+    if (paused || !visible || document.hidden) renderer.stop(); else renderer.start();
+    button.textContent = paused ? 'Play' : 'Pause';
+    button.setAttribute('aria-pressed', String(paused));
+    button.setAttribute('aria-label', paused ? 'Play the moving Tree' : 'Pause the moving Tree');
+  };
+  button.hidden = false;
+  button.addEventListener('click', () => { paused = !paused; storePause(paused); apply(); });
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; apply(); }, { threshold: 0.05 }).observe(figure);
+  document.addEventListener('visibilitychange', apply);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', e => {
+    if (e.matches) { renderer.stop(); figure.classList.remove('is-live'); button.hidden = true; }
+  });
+  if (paused) renderer.renderOnce();
+  apply();
+  requestAnimationFrame(() => requestAnimationFrame(() => figure.classList.add('is-live')));
+  window.__homeTree = { renderer };
+}
+
+if (figure && canAnimate()) {
+  const begin = () => {
+    const idle = window.requestIdleCallback || (cb => setTimeout(cb, 200));
+    idle(() => goLive().catch(error => { console.warn('[home-tree] still image kept:', error); }));
+  };
+  if (document.readyState === 'complete') begin(); else addEventListener('load', begin, { once: true });
+}

@@ -18,7 +18,12 @@
       property="og:description"
       content="A living federation for human freedom in the age of intelligence—uniting ethical AI, sovereign infrastructure, regenerative economics, open research, and practical service under accountable human stewardship."
     >
-    <meta property="og:image" content="assets/aift-federation-hero.png">
+    <meta property="og:image" content="https://aifreedomtrust.com/assets/aift-share-tree.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The Tree of Emergence glowing in violet, green and red beside the words AI Freedom Trust Federation">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://aifreedomtrust.com/assets/aift-share-tree.jpg">
     <link rel="icon" href="assets/living-spectrum/icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="tree/tree.css">
     <link rel="stylesheet" href="home.css">
@@ -57,11 +62,12 @@
             accountable stewardship, and a shared commitment to life.
         </p>
       </div>
-      <figure class="home-hero__image home-hero__tree">
-        <a href="living-spectrum.html" aria-label="Open the living Tree of Emergence">
+      <figure class="home-hero__image home-hero__tree" data-live-tree>
+        <a class="home-hero__still" href="living-spectrum.html" aria-label="Open the living Tree of Emergence">
           <img src="assets/immutable/tree-of-emergence-600.a6ce94b99e.webp" srcset="assets/immutable/tree-of-emergence-600.a6ce94b99e.webp 600w, assets/immutable/tree-of-emergence-1200.9ccb8775b5.webp 1200w" sizes="(max-width: 860px) 80vw, 46vw" width="1200" height="1500" fetchpriority="high" decoding="async" alt="The Tree of Emergence: white and violet branches at the crown, a glowing green heart at the centre, and red roots fading into the dark below.">
         </a>
-        <figcaption><a href="living-spectrum.html">Touch the living Tree →</a></figcaption>
+        <canvas class="home-hero__live" hidden aria-hidden="true" tabindex="-1"></canvas>
+        <figcaption><a href="living-spectrum.html">Touch the living Tree →</a><button type="button" class="tree-motion" hidden aria-pressed="false">Pause</button></figcaption>
       </figure>
     </section>
 
@@ -411,5 +417,6 @@
       document.getElementById("open-tree-explorer")?.addEventListener("click", openExplorer, { once: true });
     </script>
     <script defer src="fruit-atlas.js"></script>
+    <script type="module" src="home-tree.mjs"></script>
   </body>
 </html>
