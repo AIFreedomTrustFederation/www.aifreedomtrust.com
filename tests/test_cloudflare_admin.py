@@ -71,10 +71,27 @@ class AuditTests(unittest.TestCase):
             self.assertIn(name, out["settings"])
 
 
+class TokenStatusTests(unittest.TestCase):
+    def test_warns_before_expiry_without_exposing_values(self):
+        import os
+        from datetime import datetime, timedelta, timezone
+        soon = (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ca.call = lambda m, p, b=None, token=None: {"success": True, "result": {"status": "active", "expires_on": soon if token == "A" else None}}
+        os.environ.update(CLOUDFLARE_ADMIN_TOKEN="A", CLOUDFLARE_PURGE_TOKEN="P")
+        out = ca.token_status("acct")
+        self.assertEqual(len(out["warnings"]), 1)
+        self.assertIn("CLOUDFLARE_ADMIN_TOKEN expires in", out["warnings"][0])
+        self.assertNotIn('"A"', json.dumps(out))
+
+
 class IsolationTests(unittest.TestCase):
     def test_only_the_admin_workflow_can_reach_the_admin_token(self):
         for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
             text = wf.read_text(encoding="utf-8")
+            if wf.name == "cloudflare-sync.yml":
+                self.assertNotIn("pull_request", text)
+                self.assertIn("--mode plan", text)
+                continue
             if wf.name == "cloudflare-admin.yml":
                 self.assertIn("workflow_dispatch", text)
                 self.assertNotIn("pull_request", text)

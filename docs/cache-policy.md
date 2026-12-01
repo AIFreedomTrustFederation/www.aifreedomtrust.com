@@ -66,6 +66,13 @@ Purging needs a Cloudflare token with *Zone → Cache Purge* in `CLOUDFLARE_PURG
 (falls back to `CLOUDFLARE_API_TOKEN`). Without that permission, stale URLs are reported
 but not purged.
 
+## Self-healing and maintenance (no manual steps)
+
+| Workflow | When | Does |
+| --- | --- | --- |
+| `cloudflare-sync.yml` | daily 23:41 UTC, and on any change to `cloudflare/` or `scripts/cloudflare_admin.py` on main | Token status (warns on #82 30 days before either token expires); audit against `cloudflare/*.json`; on drift plans and applies the fix, re-audits and triggers the Production watch. **Change Cloudflare by editing `cloudflare/*.json`; dashboard edits to these settings are reverted.** |
+| `dependabot-automerge.yml` | each Dependabot GitHub Actions PR | Minor/patch: waits for every check, then squash-merges. Major: comment, left for review. |
+
 ## Other Federation sites
 
 The other public sites are GitHub Pages project sites (`aifreedomtrustfederation.github.io/<repo>/`).

@@ -7,6 +7,7 @@ cloudflare/cache-rules.json describe the desired state and are reviewed in git.
 
 Operations (each writes JSON evidence; --mode plan shows the change, apply makes it):
   audit                Read-only snapshot + drift against the cloudflare/*.json files.
+  token-status         Status and expiry of both tokens (no values); warns 30 days ahead.
   apply-zone-settings  Set zone settings that differ from cloudflare/zone-settings.json.
   apply-redirects      Replace Single Redirect rules with cloudflare/redirects.json.
   apply-cache-rules    Replace Cache Rules with cloudflare/cache-rules.json.
@@ -50,8 +51,8 @@ def desired(name: str) -> dict:
 EXPECTED = desired("zone-settings.json")
 
 
-def call(method: str, path: str, body: dict | None = None):
-    token = os.environ["CLOUDFLARE_ADMIN_TOKEN"]
+def call(method: str, path: str, body: dict | None = None, token: str | None = None):
+    token = token or os.environ["CLOUDFLARE_ADMIN_TOKEN"]
     req = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                                           "User-Agent": "AIFT-cloudflare-admin/1"})
@@ -88,6 +89,31 @@ def audit(zone: str, account: str | None) -> dict:
             d = dep["result"][0]
             out["pages_production"] = {"commit": d.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash"),
                                        "created_on": d.get("created_on"), "stage": d.get("latest_stage", {}).get("status")}
+    return out
+
+
+def token_status(account: str | None, warn_days: int = 30) -> dict:
+    """Status and expiry of both Cloudflare tokens (no values), flagging any expiring soon."""
+    out = {"tokens": {}, "warnings": []}
+    for label, var in (("admin", "CLOUDFLARE_ADMIN_TOKEN"), ("automation", "CLOUDFLARE_PURGE_TOKEN")):
+        token = os.environ.get(var)
+        if not token:
+            out["tokens"][label] = {"present": False}
+            out["warnings"].append(f"{var} is not available to this job")
+            continue
+        r = call("GET", f"/accounts/{account}/tokens/verify", token=token) if account else {"success": False}
+        if not r.get("success"):
+            r = call("GET", "/user/tokens/verify", token=token)
+        res = r.get("result") or {}
+        entry = {"present": True, "status": res.get("status"), "expires_on": res.get("expires_on")}
+        if entry["status"] != "active":
+            out["warnings"].append(f"{var} status is {entry['status']!r}")
+        if entry["expires_on"]:
+            left = (datetime.fromisoformat(entry["expires_on"].replace("Z", "+00:00")) - datetime.now(timezone.utc)).days
+            entry["days_left"] = left
+            if left <= warn_days:
+                out["warnings"].append(f"{var} expires in {left} days ({entry['expires_on']}): rotate it")
+        out["tokens"][label] = entry
     return out
 
 
@@ -131,7 +157,7 @@ def apply_rules(zone: str, op: str, apply: bool) -> dict:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("operation", choices=["audit", "apply-zone-settings", "apply-redirects", "apply-cache-rules",
+    p.add_argument("operation", choices=["audit", "token-status", "apply-zone-settings", "apply-redirects", "apply-cache-rules",
                                          "purge-urls", "purge-everything", "pages-rollback", "pages-retry-latest"])
     p.add_argument("--mode", choices=["plan", "apply"], default="plan")
     p.add_argument("--urls", default="")
@@ -149,6 +175,9 @@ def main(argv=None) -> int:
     if a.operation == "audit":
         ev["result"] = audit(zone, account)
         ok = not ev["result"]["drift"]
+    elif a.operation == "token-status":
+        ev["result"] = token_status(account)
+        ok = not ev["result"]["warnings"]
     elif a.operation == "apply-zone-settings":
         ev["result"] = apply_zone_settings(zone, apply)
         ok = ev["result"]["ok"]
