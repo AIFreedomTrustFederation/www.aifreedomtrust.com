@@ -64,8 +64,7 @@ def call(method: str, path: str, body: dict | None = None):
 
 def audit(zone: str, account: str | None) -> dict:
     out: dict = {"settings": {}, "drift": []}
-    for name in ("browser_cache_ttl", "always_use_https", "ssl", "min_tls_version", "security_header",
-                 "cache_level", "email_obfuscation", "brotli", "http3", "development_mode"):
+    for name in dict.fromkeys([*EXPECTED, "security_header", "development_mode"]):
         r = call("GET", f"/zones/{zone}/settings/{name}")
         out["settings"][name] = r.get("result", {}).get("value") if r.get("success") else {"error": r.get("errors")}
     for name, want in EXPECTED.items():

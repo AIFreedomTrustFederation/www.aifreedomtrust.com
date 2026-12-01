@@ -60,6 +60,17 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(res["after"]), 1)
 
 
+class AuditTests(unittest.TestCase):
+    def test_audit_reads_every_desired_setting(self):
+        fake = FakeAPI({**ca.EXPECTED, "security_header": {"strict_transport_security": {"enabled": True}}},
+                       {"http_request_dynamic_redirect": ca.desired("redirects.json")["rules"]})
+        ca.call = fake
+        out = ca.audit("z", None)
+        self.assertEqual(out["drift"], [])
+        for name in ca.EXPECTED:
+            self.assertIn(name, out["settings"])
+
+
 class IsolationTests(unittest.TestCase):
     def test_only_the_admin_workflow_can_reach_the_admin_token(self):
         for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
