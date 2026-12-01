@@ -75,6 +75,15 @@ whether its latest Pages deployment matches its default branch and whether it an
 Any site moved to Cloudflare Pages should copy this `_headers` policy and the two
 scripts.
 
+## Credentials
+
+| Secret | Where | Scope | Used by |
+| --- | --- | --- | --- |
+| `CLOUDFLARE_PURGE_TOKEN` | repository secret | Zone → Cache Purge on aifreedomtrust.com, no expiry | deploy `verify` job and hourly watch (targeted purges, no approval) |
+| `CLOUDFLARE_ADMIN_TOKEN` | **environment secret** in `cloudflare-admin` (required reviewer: operator) | Account API token, administrative groups, 90 d–1 y expiry | `cloudflare-admin.yml` only: `audit` (read-only drift report) and `purge-everything`; each run waits for the operator's Approve |
+
+DNS, SSL/TLS, HSTS, WAF, Bot Fight Mode and token changes are not automated.
+
 ## Standing authorization (operator, 2026-12-01)
 
 Routine, non-destructive cache maintenance, targeted invalidation, deployment
