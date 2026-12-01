@@ -1,0 +1,9 @@
+/* pages.html — "Every page on this site". Builds on tree/tree.css and explore/explore.css. */
+.pages-map .part h2{font-size:clamp(23px,2.8vw,30px)}
+.pm-tag{align-self:flex-start;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid #9bf5be66;color:#9bf5be;background:#0d2a1c}
+.pm-projects{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.pm-projects li>div{display:flex;flex-direction:column;gap:8px;height:100%;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.pm-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:auto;font-size:14.5px;font-weight:600}
+.pm-links a{min-height:32px;display:inline-flex;align-items:center}
+.pm-projects .pm-links a{display:inline-flex;flex-direction:row;height:auto;padding:0;background:none;border:0;border-radius:0;color:#bff3d6;text-decoration:underline;transform:none}
+.pm-projects .pm-links a:hover{color:#fff;transform:none}
