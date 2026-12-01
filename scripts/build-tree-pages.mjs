@@ -49,7 +49,7 @@ export const DOMAINS = {
   'technological': 'Technology', 'ai': 'Artificial intelligence', 'federation': 'The Federation', 'future': 'The future',
 };
 
-const RELATION = {
+export const RELATION = {
   emerges_from: ['Emerges from', 'Gives rise to'], branches_from: ['Branches from', 'Branches into'],
   enables: ['Made possible by', 'Makes possible'], influences: ['Shaped by', 'Shapes'],
   contains: ['Part of', 'Contains'], implements: ['Built on', 'Is built into'],
@@ -63,14 +63,16 @@ const refs = Object.fromEntries(manifest.sourceRefs.map(r => [r.id, r]));
 const partOrder = manifest.parts;
 const ordered = partOrder.flatMap(p => nodes.filter(n => n.metadata?.part === p));
 const slug = id => id.replace(/[^a-z0-9-]/g, '-');
+/** File name (without .html) of the /connections/ page for a manifest edge. */
+export const connectionSlug = edgeId => slug(edgeId.replace(/^e-/, ''));
 
 // Plain-English lists of edges into and out of a stage.
 function relations(id) {
   const into = [], out = [];
   for (const e of manifest.edges) {
     const rel = RELATION[e.relation] ?? [e.relation, e.relation];
-    if (e.to === id && byId[e.from]) into.push({ node: byId[e.from], verb: rel[0], text: e.description, primary: e.role === 'primary' });
-    if (e.from === id && byId[e.to]) out.push({ node: byId[e.to], verb: rel[1], text: e.description, primary: e.role === 'primary' });
+    if (e.to === id && byId[e.from]) into.push({ node: byId[e.from], verb: rel[0], text: e.description, primary: e.role === 'primary', edge: e.id });
+    if (e.from === id && byId[e.to]) out.push({ node: byId[e.to], verb: rel[1], text: e.description, primary: e.role === 'primary', edge: e.id });
   }
   return { into, out };
 }
@@ -92,7 +94,7 @@ function stagePage(node, index) {
   const prev = ordered[index - 1], next = ordered[index + 1];
   const link = (n, cls = '') => `<a class="stage-chip ${cls}" href="${slug(n.id)}.html" data-part="${esc(n.metadata?.part)}">${esc(n.label)}</a>`;
   const relList = (list, empty) => list.length ? `<ul class="relations">${list.map(r => `
-          <li${r.primary ? '' : ' class="cross"'}><span class="verb">${esc(r.verb)}</span> ${link(r.node)}<p>${esc(r.text)}</p></li>`).join('')}
+          <li${r.primary ? '' : ' class="cross"'}><span class="verb">${esc(r.verb)}</span> ${link(r.node)}<p>${esc(r.text)}</p><a class="how" href="../connections/${connectionSlug(r.edge)}.html">How they connect →</a></li>`).join('')}
         </ul>` : `<p class="muted">${empty}</p>`;
   const sources = (node.sourceRefs ?? []).map(id => refs[id]).filter(Boolean);
   const boundary = node.metadata?.claimBoundary;
@@ -179,6 +181,7 @@ ${SITE_HEADER('../')}
         <p class="lede">One way of seeing how everything is connected — from the universe, to life, to minds, to the tools we build and what we hope to grow together. ${nodes.length} stages, each with its own page.</p>
         <p class="hub-note">Some stages are science, some are philosophy or belief, and some are hopes. Each one is labelled, so you always know which is which.</p>
         <a class="begin" href="${slug(ordered[0].id)}.html">Start at the seed →</a>
+        <p class="hub-more"><a href="../connections/index.html">Or see how the stages connect — ${manifest.edges.length} connections, each explained →</a></p>
       </div>
       <figure class="stage-tree hub-tree">
         <canvas class="tree-canvas" role="img" aria-label="The Tree of Emergence: red roots, a green base, a blue and violet crown."></canvas>

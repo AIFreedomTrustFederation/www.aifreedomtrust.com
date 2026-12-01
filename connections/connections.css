@@ -1,0 +1,28 @@
+/* "How the Tree connects" pages — extends ../tree/tree.css. */
+.role{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:4px}
+.role[data-role="cross-link"]{border-style:dashed}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(10px,2vw,24px);align-items:stretch;margin:clamp(28px,5vw,56px) 0}
+.end{display:flex;flex-direction:column;gap:8px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:16px;text-decoration:none;color:var(--ink);transition:border-color .2s,transform .2s}
+.end:hover{transform:translateY(-2px);border-color:var(--c)}
+.end-role{font-size:13px;color:var(--c);font-weight:600}
+.end strong{font:500 22px/1.2 var(--display)}
+.end .desc{font-size:15px;color:#c9d1e6;line-height:1.5;flex:1}
+.end .certainty{align-self:flex-start}
+.link-verb{margin:0;display:flex;align-items:center;justify-content:center;position:relative;min-width:120px}
+.link-verb::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:linear-gradient(90deg,#62ED9600,#62ED96,#62ED9600)}
+.link-verb span{position:relative;background:var(--bg);border:1px solid #62ED9666;border-radius:999px;padding:6px 12px;font-size:14px;color:#bff3d6;white-space:nowrap}
+.link-verb span::after{content:" →"}
+.nearby ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 18px}
+.nearby li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.nearby li.cross a{text-decoration-style:dashed}
+.nearby{margin:0 0 28px}
+.conn-hero{max-width:760px}
+.pair-line{font-size:13px;color:var(--muted)}
+.cards li.cross a{border-style:dashed}
+@media(max-width:760px){
+  .pair{grid-template-columns:1fr}
+  .link-verb{min-height:44px}
+  .link-verb::before{left:50%;right:auto;top:0;bottom:0;width:2px;height:auto;background:linear-gradient(180deg,#62ED9600,#62ED96,#62ED9600)}
+  .link-verb span::after{content:" ↓"}
+  .nearby ul{grid-template-columns:1fr}
+}

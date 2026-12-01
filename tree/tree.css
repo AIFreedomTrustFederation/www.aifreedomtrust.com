@@ -62,6 +62,8 @@ h2{font:400 clamp(21px,2.6vw,27px)/1.2 var(--display);margin:0 0 12px}
 .walk a{text-decoration:none;color:var(--ink);font-weight:600;min-height:44px;display:flex;flex-direction:column;justify-content:center}
 .walk a span{font-size:12.5px;color:var(--muted);font-weight:400}
 .walk-next{text-align:right;align-items:flex-end}.walk-all{font-weight:500!important;color:#bff3d6!important;text-align:center}
+.relations .how{display:inline-block;margin-top:6px;font-size:14px;min-height:32px;line-height:32px}
+.hub-more{margin:14px 0 0;font-size:15px}
 .sources ul{padding-left:18px;margin:0}.sources li{margin:4px 0}
 
 .hub-note{color:var(--muted);margin:0 0 22px;max-width:60ch}
