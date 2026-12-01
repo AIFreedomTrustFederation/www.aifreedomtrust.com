@@ -282,10 +282,11 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
             result.verdict = "stale"
         elif fresh.sha256 == got.sha256:
             result.verdict = "transformed"  # same edge rewrite on both copies; content is current
-            mine, _ = normalize(got.body)
-            staged = (site / rel).read_bytes()
+            mine = _BETWEEN_TAGS.sub(b"><", _CF_AGENT_META.sub(b"", normalize(got.body)[0]))
+            staged = _BETWEEN_TAGS.sub(b"><", (site / rel).read_bytes())
             at = next((i for i, (x, y) in enumerate(zip(mine, staged)) if x != y), min(len(mine), len(staged)))
-            result.note = f"first difference at byte {at}: served {mine[max(0, at - 40):at + 80]!r} release {staged[max(0, at - 40):at + 80]!r}"
+            result.note = (f"after removing known rewrites, first difference at byte {at}: "
+                           f"served {mine[max(0, at - 40):at + 400]!r} release {staged[max(0, at - 40):at + 160]!r}")
         else:
             result.verdict = "mismatch"
             mine, _ = normalize(got.body)
@@ -437,7 +438,7 @@ def summary_markdown(evidence: dict) -> str:
         lines.append(f"- Cloudflare edge rewrites undone before comparing: {', '.join(rewrites)}")
     sample = next((r["note"] for r in evidence["results"] if r.get("note")), None)
     if sample:
-        lines.append(f"- Remaining edge difference (sample): {sample[:400]}")
+        lines.append(f"- Remaining edge difference (sample): {sample[:900]}")
     if evidence["discrepancies"]:
         lines += ["", "Discrepancies:"] + [f"- {x}" for x in evidence["discrepancies"][:40]]
     return "\n".join(lines) + "\n"
