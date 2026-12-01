@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--evidence", type=Path, default=Path("evidence/federation-sites.json"))
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args(argv)
-    repos = [r for r in api(f"/orgs/{args.org}/repos?type=public&per_page=100") if r.get("has_pages") and not r.get("archived")]
+    repos = [r for r in api(f"/users/{args.org}/repos?type=owner&per_page=100") if r.get("has_pages") and not r.get("archived")]
     sites = [check_repo(args.org, r) for r in sorted(repos, key=lambda r: r["name"].lower())]
     evidence = {"schema": "aift.federation-sites/1",
                 "checked_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
