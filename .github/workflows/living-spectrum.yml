@@ -21,6 +21,9 @@ on:
       - 'scripts/vendor-our-works.mjs'
       - 'explore/**'
       - 'scripts/build-explore-pages.mjs'
+      - 'scripts/build-search-index.mjs'
+      - 'data/search-index.json'
+      - 'tests/search-index.test.mjs'
       - 'living-universe.html'
       - 'scripts/site-shell.mjs'
       - 'assets/living-spectrum/**'
@@ -53,6 +56,9 @@ on:
       - 'scripts/vendor-our-works.mjs'
       - 'explore/**'
       - 'scripts/build-explore-pages.mjs'
+      - 'scripts/build-search-index.mjs'
+      - 'data/search-index.json'
+      - 'tests/search-index.test.mjs'
       - 'living-universe.html'
       - 'scripts/site-shell.mjs'
       - 'assets/living-spectrum/**'
@@ -86,13 +92,14 @@ jobs:
           for f in assets/living-spectrum/*.mjs scripts/generate-living-spectrum-parity.mjs tests/living-spectrum-browser.mjs; do node --check "$f"; done
       - name: Token, geometry, parity and Awakening contracts
         run: |
-          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs tests/connection-pages.test.mjs tests/atlas-pages.test.mjs tests/works-pages.test.mjs tests/explore-pages.test.mjs
+          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs tests/connection-pages.test.mjs tests/atlas-pages.test.mjs tests/works-pages.test.mjs tests/explore-pages.test.mjs tests/search-index.test.mjs
           node scripts/build-tree-pages.mjs --check
           node scripts/build-library-pages.mjs --check
           node scripts/build-connection-pages.mjs --check
           node scripts/build-atlas-pages.mjs --check
           node scripts/build-works-pages.mjs --check
           node scripts/build-explore-pages.mjs --check
+          node scripts/build-search-index.mjs --check
           node scripts/verify-works-evidence.mjs
           node scripts/generate-living-spectrum-parity.mjs --check
       - name: Install pinned Chromium acceptance runtime
