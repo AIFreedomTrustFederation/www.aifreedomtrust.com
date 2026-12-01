@@ -163,7 +163,8 @@ def busted(url: str) -> str:
 # - Web Analytics automatic setup: the beacon snippet;
 # - E-mail obfuscation: addresses XOR-encoded into data-cfemail / #hex links.
 _CF_JSD = re.compile(rb"<script>(?:(?!</script>).)*?__CF\$cv\$params(?:(?!</script>).)*?</script>", re.S)
-_CF_RUM = re.compile(rb"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->", re.S)
+_CF_RUM = re.compile(rb"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->"
+                     rb"|<script[^>]*static\.cloudflareinsights\.com/beacon[^>]*></script>", re.S)
 _CF_EMAIL_JS = re.compile(rb'<script data-cfasync="false" src="/cdn-cgi/scripts/[^"]+/cloudflare-static/email-decode\.min\.js"></script>')
 _CF_EMAIL_SPAN = re.compile(rb'<(span|a) class="__cf_email__" (?:href="/cdn-cgi/l/email-protection" )?data-cfemail="([0-9a-f]+)">\[email(?:&#160;|\xc2\xa0| )protected\]</\1>')
 _CF_EMAIL_HREF = re.compile(rb'/cdn-cgi/l/email-protection#([0-9a-f]+)')
