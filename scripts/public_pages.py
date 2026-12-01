@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_ORIGIN = "https://aifreedomtrust.com"
 # Public pages outside the repository root.
 EXTRA_PUBLIC_PAGES = ("docs/organization-map.html",)
+# Directories whose *.html files are all public pages (generated Tree pages).
+PUBLIC_PAGE_DIRS = ("tree",)
 # Root HTML files that are build artifacts or fixtures rather than public pages.
 EXCLUDED_PAGES: frozenset[str] = frozenset()
 
@@ -19,6 +21,17 @@ def public_pages(root: Path = ROOT) -> list[str]:
         if path.is_file() and path.name not in EXCLUDED_PAGES
     )
     pages += [page for page in EXTRA_PUBLIC_PAGES if (root / page).is_file()]
+    for directory in PUBLIC_PAGE_DIRS:
+        folder = root / directory
+        if folder.is_dir():
+            index = folder / "index.html"
+            if index.is_file():
+                pages.append(f"{directory}/index.html")
+            pages += sorted(
+                f"{directory}/{path.name}"
+                for path in folder.glob("*.html")
+                if path.is_file() and path.name != "index.html"
+            )
     if "index.html" in pages:
         pages.remove("index.html")
         pages.insert(0, "index.html")

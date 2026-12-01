@@ -3,6 +3,9 @@ name: Living Spectrum design system
 on:
   pull_request:
     paths:
+      - 'tree/**'
+      - 'data/tree-of-emergence/**'
+      - 'scripts/build-tree-pages.mjs'
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
       - 'index.html'
@@ -14,6 +17,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'tree/**'
+      - 'data/tree-of-emergence/**'
+      - 'scripts/build-tree-pages.mjs'
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
       - 'index.html'
@@ -44,7 +50,8 @@ jobs:
           for f in assets/living-spectrum/*.mjs scripts/generate-living-spectrum-parity.mjs tests/living-spectrum-browser.mjs; do node --check "$f"; done
       - name: Token, geometry, parity and Awakening contracts
         run: |
-          node --test tests/living-spectrum.test.mjs
+          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs
+          node scripts/build-tree-pages.mjs --check
           node scripts/generate-living-spectrum-parity.mjs --check
       - name: Install pinned Chromium acceptance runtime
         run: |
