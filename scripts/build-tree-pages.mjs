@@ -18,6 +18,9 @@ const OUT = join(ROOT, 'tree');
 const SOURCE_COMMIT = '78f36a2';
 const SOURCE_REPO = 'https://github.com/AIFreedomTrustFederation/AIFT-Genesis';
 const manifest = JSON.parse(readFileSync(join(ROOT, 'data/tree-of-emergence/tree.manifest.json'), 'utf8'));
+// Living Atlas (same Genesis commit): real things that carry each stage today.
+const atlas = JSON.parse(readFileSync(join(ROOT, 'data/living-atlas/living-atlas.manifest.json'), 'utf8'));
+const atlasEntity = Object.fromEntries(atlas.entities.map(e => [e.id, e]));
 
 // ------------------------------------------------------------ plain language
 export const PARTS = {
@@ -98,6 +101,7 @@ function stagePage(node, index) {
         </ul>` : `<p class="muted">${empty}</p>`;
   const sources = (node.sourceRefs ?? []).map(id => refs[id]).filter(Boolean);
   const boundary = node.metadata?.claimBoundary;
+  const inAtlas = atlas.treeMappings.filter(m => m.treeNodeId === node.id && atlasEntity[m.atlasEntityId]);
   return `${HEAD(`${node.label} — The Tree of Emergence`, `${node.label}: ${node.description}`, `tree/${slug(node.id)}`, '../')}
 <body data-part="${esc(node.metadata?.part)}" data-phase="${part.phase}">
 ${SITE_HEADER('../')}
@@ -132,7 +136,15 @@ ${SITE_HEADER('../')}
       </div>
     </section>
 
-    <nav class="walk" aria-label="Walk the Tree">
+    ${inAtlas.length ? `<section class="in-atlas" aria-label="${esc(node.label)} in the Living Atlas">
+      <h2>In the Living Atlas</h2>
+      <p class="muted">Real things you can look at today that carry this stage, as recorded in the Living Atlas.</p>
+      <ul class="relations">${inAtlas.map(m => `
+          <li><span class="verb">${esc(atlas.mappingRelations[m.relation]?.label ?? m.relation)}</span> <a class="stage-chip" href="../living-atlas/${esc(atlasEntity[m.atlasEntityId].id)}.html">${esc(atlasEntity[m.atlasEntityId].label)}</a><p>${esc(m.description)}</p></li>`).join('')}
+        </ul>
+    </section>
+
+    ` : ''}<nav class="walk" aria-label="Walk the Tree">
       ${prev ? `<a class="walk-prev" href="${slug(prev.id)}.html"><span>Previous</span>${esc(prev.label)}</a>` : '<span></span>'}
       <a class="walk-all" href="index.html">See the whole Tree</a>
       ${next ? `<a class="walk-next" href="${slug(next.id)}.html"><span>Next</span>${esc(next.label)}</a>` : '<span></span>'}
@@ -182,6 +194,7 @@ ${SITE_HEADER('../')}
         <p class="hub-note">Some stages are science, some are philosophy or belief, and some are hopes. Each one is labelled, so you always know which is which.</p>
         <a class="begin" href="${slug(ordered[0].id)}.html">Start at the seed →</a>
         <p class="hub-more"><a href="../connections/index.html">Or see how the stages connect — ${manifest.edges.length} connections, each explained →</a></p>
+        <p class="hub-more"><a href="../living-atlas/index.html">Or see what exists today in the Living Atlas — ${atlas.entities.length} real projects, papers and services →</a></p>
       </div>
       <figure class="stage-tree hub-tree">
         <canvas class="tree-canvas" role="img" aria-label="The Tree of Emergence: red roots, a green base, a blue and violet crown."></canvas>

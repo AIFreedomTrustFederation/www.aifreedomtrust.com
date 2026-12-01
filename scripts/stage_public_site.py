@@ -5,8 +5,8 @@ Only an explicit allowlist is published (see docs/published-files.md):
 
 * root web files: *.html, *.css, *.js, *.mjs, robots.txt, sitemap.xml, _headers
   (excluding *.test.* and *-acceptance.mjs harnesses);
-* the public directories assets/, data/, docs/, tree/, library/ and connections/
-  (generated Tree of Emergence, Library and Tree connection pages, see
+* the public directories assets/, data/, docs/, tree/, library/, connections/ and living-atlas/
+  (generated Tree of Emergence, Library, Tree connection and Living Atlas pages, see
   scripts/build-*-pages.mjs).
 
 Everything else -- .git, .github, .aift, scripts/, tests/, source/, release/,
@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROOT_SUFFIXES = {".html", ".css", ".js", ".mjs"}
 ROOT_FILES = {"robots.txt", "sitemap.xml", "_headers"}
-PUBLIC_DIRS = ("assets", "data", "docs", "tree", "library", "connections")
+PUBLIC_DIRS = ("assets", "data", "docs", "tree", "library", "connections", "living-atlas")
 EXCLUDED_ROOT_MARKERS = (".test.", "-acceptance.")
 
 
