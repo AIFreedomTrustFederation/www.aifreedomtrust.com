@@ -46,7 +46,13 @@ time. `scripts/verify_production.py` then checks production:
 4. Cache and security headers match the policy; `http://` redirects to `https://`.
 5. Desktop Chromium (1280×800) and an emulated Android phone (Pixel 7) load the homepage,
    site map, Tree, Works, AIFT-OS, Library, Explore, Living Universe and Tree of Emergence:
-   status 200, a visible `h1`, no script errors, no sideways scrolling.
+   status 200, a visible `h1`, no script errors, no sideways scrolling. These run against the
+   same production deployment on `aifreedomtrust.pages.dev`, because the zone's Bot Fight Mode
+   answers headless Chrome from CI with a 403 challenge.
+
+Cloudflare rewrites HTML at the edge on this zone (Bot Fight Mode JavaScript detections add a
+per-request script; Web Analytics adds its beacon; e-mail obfuscation encodes addresses). The
+verifier undoes these before comparing and lists them in the evidence; they are not staleness.
 
 Evidence: JSON (`aift.deploy-evidence/1`) plus screenshots, uploaded as a workflow
 artifact; a summary in the run page.

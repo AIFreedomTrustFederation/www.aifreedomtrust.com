@@ -244,6 +244,7 @@ class Result:
     cf_cache_status: str | None = None
     edge_rewrites: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    note: str | None = None
 
 
 def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result:
@@ -270,6 +271,10 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
             result.verdict = "stale"
         elif fresh.sha256 == got.sha256:
             result.verdict = "transformed"  # same edge rewrite on both copies; content is current
+            mine, _ = normalize(got.body)
+            staged = (site / rel).read_bytes()
+            at = next((i for i, (x, y) in enumerate(zip(mine, staged)) if x != y), min(len(mine), len(staged)))
+            result.note = f"first difference at byte {at}: served {mine[max(0, at - 40):at + 80]!r} release {staged[max(0, at - 40):at + 80]!r}"
         else:
             result.verdict = "mismatch"
             mine, _ = normalize(got.body)
@@ -361,7 +366,7 @@ def verify(args) -> dict:
         "release": check_release(args.base, commit, args.wait), "purges": [], "discrepancies": [],
     }
     if args.www:
-        evidence["release_www"] = check_release(args.www, commit, 0)
+        evidence["release_www"] = check_release(args.www, commit, min(args.wait, 120))
     paths = canonical_paths(site)
     targets = [(args.base, p) for p in paths] + ([(args.www, p) for p in ("/", "/pages", "/tree/", "/sitemap.xml")] if args.www else [])
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
@@ -376,7 +381,11 @@ def verify(args) -> dict:
 
     evidence["https_redirect"] = [check_https_redirect(args.base)] + ([check_https_redirect(args.www)] if args.www else [])
     if args.browser:
-        evidence["browser"] = browser_pass(args.base, args.evidence.parent / "screenshots")
+        # Browsers run against the same production deployment on its pages.dev
+        # alias: the zone's Bot Fight Mode answers headless Chrome from CI with a
+        # 403 challenge. Freshness of the custom domain is covered above.
+        evidence["browser_base"] = args.browser_base or args.base
+        evidence["browser"] = browser_pass(evidence["browser_base"], args.evidence.parent / "screenshots")
 
     counts: dict[str, int] = {}
     for r in results:
@@ -415,6 +424,9 @@ def summary_markdown(evidence: dict) -> str:
     rewrites = sorted({w for r in evidence["results"] for w in r.get("edge_rewrites", [])})
     if rewrites:
         lines.append(f"- Cloudflare edge rewrites undone before comparing: {', '.join(rewrites)}")
+    sample = next((r["note"] for r in evidence["results"] if r.get("note")), None)
+    if sample:
+        lines.append(f"- Remaining edge difference (sample): {sample[:400]}")
     if evidence["discrepancies"]:
         lines += ["", "Discrepancies:"] + [f"- {x}" for x in evidence["discrepancies"][:40]]
     return "\n".join(lines) + "\n"
@@ -428,6 +440,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--www", default="https://www.aifreedomtrust.com")
     parser.add_argument("--purge", action="store_true", help="purge stale canonical URLs (targeted) and re-check")
     parser.add_argument("--browser", action="store_true", help="desktop + Android Playwright pass")
+    parser.add_argument("--browser-base", default="https://aifreedomtrust.pages.dev",
+                        help="origin for the browser pass (production pages.dev alias; same deployment)")
     parser.add_argument("--evidence", type=Path, default=Path("evidence/production.json"))
     parser.add_argument("--wait", type=int, default=180, help="seconds to wait for release.json to show the commit")
     args = parser.parse_args(argv)

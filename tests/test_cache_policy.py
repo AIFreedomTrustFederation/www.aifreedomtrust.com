@@ -150,7 +150,7 @@ class VerifierTests(unittest.TestCase):
     def run_verify(self, commit=None):
         evidence = self.tmp / "evidence.json"
         args = type("A", (), dict(site=self.site, expected_commit=commit, base=self.base, www=None,
-                                  purge=False, browser=False, evidence=evidence, wait=0))()
+                                  purge=False, browser=False, browser_base=None, evidence=evidence, wait=0))()
         return vp.verify(args)
 
     def test_release_and_every_canonical_url_match(self):
