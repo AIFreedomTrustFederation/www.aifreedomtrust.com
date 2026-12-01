@@ -5,11 +5,20 @@ name: Cloudflare Pages deploy
 # requests get preview deployments. Fork PRs never receive secrets and only run
 # the gate. Deploys are skipped (not failed) until CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID are configured. GitHub Pages remains the fallback host.
+#
+# Every production deploy is followed by the `verify` job
+# (scripts/verify_production.py, docs/cache-policy.md): it proves production
+# serves the deployed commit on the canonical URLs, purges any stale URL
+# (targeted), checks cache and security headers, runs desktop + Android
+# browser checks, uploads machine-readable evidence and reports failures on #82.
+# workflow_dispatch on main is the safe recovery path: it re-runs the full gate
+# and redeploys the validated main commit (used by production-watch.yml).
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,6 +59,11 @@ jobs:
         run: python scripts/stage_public_site.py --out _site
       - name: Check the staged upload
         run: python scripts/check_published_site.py --root _site
+      - name: Stamp release.json (commit + file hashes for production verification)
+        env:
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REF_NAME: ${{ github.head_ref || github.ref_name }}
+        run: python scripts/stamp_release.py --site _site --commit "$COMMIT_SHA" --ref "$REF_NAME"
       - name: Upload staged site
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -63,10 +77,14 @@ jobs:
         env:
           HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           HAS_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
-          SAME_REPO: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+          SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          DISPATCH_OFF_MAIN: ${{ github.event_name == 'workflow_dispatch' && github.ref_name != 'main' }}
         run: |
           set -euo pipefail
-          if [ "$SAME_REPO" != "true" ]; then
+          if [ "$DISPATCH_OFF_MAIN" = "true" ]; then
+            echo "::notice::Manual runs deploy main only; this run validates without deploying."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          elif [ "$SAME_REPO" != "true" ]; then
             echo "Fork pull request: validation only, no deployment."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           elif [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
@@ -86,7 +104,7 @@ jobs:
       contents: read
       deployments: write
     environment:
-      name: ${{ github.event_name == 'push' && 'cloudflare-pages-production' || 'cloudflare-pages-preview' }}
+      name: ${{ github.event_name != 'pull_request' && 'cloudflare-pages-production' || 'cloudflare-pages-preview' }}
       url: ${{ steps.deploy.outputs.url }}
     steps:
       - name: Download staged site
@@ -103,7 +121,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          BRANCH: ${{ github.event_name == 'push' && github.ref_name || github.head_ref }}
+          BRANCH: ${{ github.event_name != 'pull_request' && github.ref_name || github.head_ref }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
@@ -147,3 +165,56 @@ jobs:
             fi
           done
           echo "Smoke check passed for $URL"
+
+  verify:
+    name: Verify production (content, cache, desktop + Android)
+    needs: [gate, deploy]
+    if: github.event_name != 'pull_request' && github.ref_name == 'main' && needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    env:
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '04ad412885cc161452cc1110e0c7d400' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Download staged site (with release.json)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-site
+          path: _site
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Verify production against the deployed release
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python scripts/verify_production.py --site _site --expected-commit "$GITHUB_SHA" \
+            --purge --browser --evidence evidence/production.json --wait 240
+      - name: Upload deployment evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Report discrepancies on #82
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          summary="$(python -c 'import json;e=json.load(open("evidence/production.json"));print("\n".join("- "+d for d in e["discrepancies"][:15]))' 2>/dev/null || echo '- verifier did not produce evidence')"
+          body="$(printf '**Production verification failed** for `%s` (automated, %s)\n\n%s\n\nEvidence artifact: %s\nRecovery: stale URLs were purged where the token allows; re-run this workflow on main (workflow_dispatch) to redeploy the validated commit.' "${GITHUB_SHA:0:12}" "$RUN_URL" "$summary" "$RUN_URL")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null

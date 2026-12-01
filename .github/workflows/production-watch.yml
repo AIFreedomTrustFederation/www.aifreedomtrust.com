@@ -1,0 +1,132 @@
+name: Production watch
+
+# Hourly check that aifreedomtrust.com still serves the release it should, with
+# the right cache and security headers, on desktop and Android. Between deploys
+# it catches stale caches and drift; it purges stale URLs (targeted) and, when
+# production is behind a validated main commit with no deploy running or failed
+# for it, re-runs the Cloudflare Pages deploy workflow on main (safe recovery:
+# the full gate runs again before anything is deployed). Failures are reported
+# on #82 only when the state changes, so the issue is not flooded.
+# Policy and procedures: docs/cache-policy.md.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-watch
+  cancel-in-progress: false
+
+env:
+  PYTHONPYCACHEPREFIX: /tmp/aift-portal-pycache
+  BASE: https://aifreedomtrust.com
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    env:
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '04ad412885cc161452cc1110e0c7d400' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 100
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Find the commit production serves
+        id: served
+        run: |
+          set -euo pipefail
+          # Origin truth: a unique query string bypasses any cached copy of release.json.
+          commit="$(curl -fsS "$BASE/release.json?watch=${GITHUB_RUN_ID}" | python -c 'import json,sys;print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)"
+          echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+          echo "main=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Production serves: ${commit:-unknown}; main is $(git rev-parse HEAD)"
+      - name: Stage the served release
+        if: steps.served.outputs.commit != ''
+        env:
+          SERVED: ${{ steps.served.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "${SERVED}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$SERVED"
+          git worktree add -q /tmp/served "$SERVED"
+          python /tmp/served/scripts/stage_public_site.py --root /tmp/served --out "$PWD/_site"
+          python scripts/stamp_release.py --site _site --commit "$SERVED" --ref main
+      - name: Install Playwright Chromium
+        if: steps.served.outputs.commit != ''
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Verify production
+        id: verify
+        if: steps.served.outputs.commit != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          SERVED: ${{ steps.served.outputs.commit }}
+        run: |
+          python scripts/verify_production.py --site _site --expected-commit "$SERVED" \
+            --purge --browser --evidence evidence/production.json --wait 0
+      - name: Check Federation GitHub Pages sites (informational)
+        if: always()
+        continue-on-error: true
+        run: python scripts/check_federation_sites.py --evidence evidence/federation-sites.json
+      - name: Recover if production is behind main
+        id: recover
+        if: always() && steps.served.outputs.commit != '' && steps.served.outputs.commit != steps.served.outputs.main
+        env:
+          SERVED: ${{ steps.served.outputs.commit }}
+          MAIN: ${{ steps.served.outputs.main }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloudflare-pages-deploy.yml/runs?head_sha=${MAIN}&per_page=20" --jq '[.workflow_runs[] | {status, conclusion, event}]')"
+          active="$(echo "$runs" | python -c 'import json,sys;print(sum(r["status"]!="completed" for r in json.load(sys.stdin)))')"
+          failed="$(echo "$runs" | python -c 'import json,sys;print(sum(r["conclusion"] in ("failure","timed_out") for r in json.load(sys.stdin)))')"
+          retried="$(echo "$runs" | python -c 'import json,sys;print(sum(r["event"]=="workflow_dispatch" for r in json.load(sys.stdin)))')"
+          age=$(( $(date +%s) - $(git log -1 --format=%ct "$MAIN") ))
+          echo "served=${SERVED:-unknown} main=${MAIN} age=${age}s active=${active} failed=${failed}"
+          if [ "$active" != "0" ]; then echo "A deploy of main is running; nothing to do."; exit 0; fi
+          if [ "$failed" != "0" ]; then echo "::warning::main ${MAIN:0:12} has a failed deploy run; not redeploying automatically."; echo "action=blocked" >> "$GITHUB_OUTPUT"; exit 1; fi
+          if [ "$retried" != "0" ]; then echo "::warning::A recovery redeploy of ${MAIN:0:12} already ran and production is still behind; needs a person."; echo "action=blocked" >> "$GITHUB_OUTPUT"; exit 1; fi
+          if [ "$age" -lt 1800 ]; then echo "main is under 30 minutes old; waiting for its own deploy."; exit 0; fi
+          gh workflow run cloudflare-pages-deploy.yml --ref main
+          echo "action=redeploy" >> "$GITHUB_OUTPUT"
+          echo "::notice::Production served ${SERVED:0:12}; dispatched a validated redeploy of main ${MAIN:0:12}."
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-watch-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Report state changes on #82
+        if: always()
+        env:
+          OUTCOME: ${{ job.status }}
+          VERIFY: ${{ steps.verify.outcome }}
+          RECOVER: ${{ steps.recover.outputs.action }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          state="ok"
+          if [ "$VERIFY" = "failure" ] || [ "$RECOVER" = "blocked" ]; then state="failing"; fi
+          prev="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/production-watch.yml/runs?status=completed&per_page=2" --jq '[.workflow_runs[] | select(.id != '"${GITHUB_RUN_ID}"') | .conclusion][0] // "success"')"
+          prev_state="ok"; [ "$prev" = "failure" ] && prev_state="failing"
+          if [ "$state" = "$prev_state" ] && [ "$RECOVER" != "redeploy" ]; then echo "No state change ($state)."; exit 0; fi
+          summary="$(python -c 'import json;e=json.load(open("evidence/production.json"));print("\n".join("- "+d for d in e["discrepancies"][:15]) or "- all checks passed")' 2>/dev/null || echo '- no evidence file')"
+          body="$(printf '**Production watch: %s** (automated, %s)\n\nRecovery: %s\n\n%s' "$state" "$RUN_URL" "${RECOVER:-none needed}" "$summary")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null
+          [ "$state" = "ok" ]

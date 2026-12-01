@@ -1,0 +1,77 @@
+# Cache policy and production verification
+
+Visitors should never have to clear a cache to see the current site. This page
+describes how aifreedomtrust.com achieves that, how it is checked after every
+deploy and every hour, and what happens when something is wrong.
+
+## Policy
+
+Set in [`_headers`](../_headers) and enforced by `tests/test_cache_policy.py`.
+
+| What | Cache-Control | Effect |
+| --- | --- | --- |
+| HTML pages, `sitemap.xml`, `robots.txt`, JSON manifests and registries (`data/`, `assets/**/*.json`), every non-versioned CSS/JS/MJS file | `public, max-age=0, must-revalidate` | Browsers and Cloudflare keep a copy but ask before reusing it (ETag, usually a fast `304`). A deploy is visible on the next page load. |
+| `release.json` (deployed commit + file hashes) | `no-cache, no-store, must-revalidate` | Always fresh. |
+| Non-versioned images and fonts (`*.png`, `*.jpg`, `*.webp`, `*.svg`, `*.woff2`) | `public, max-age=3600, stale-while-revalidate=86400` | Reused for an hour, then refreshed in the background. If an image changes meaning, give it a new file name. |
+| Fingerprinted files in `assets/immutable/` (content hash in the name, e.g. `app.3f9a2c1b.js`) | `public, max-age=31536000, immutable` | Cached for a year. The test refuses files there without a hash in the name. |
+
+Security headers (`X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`,
+`Referrer-Policy`, `Permissions-Policy`) apply to every path. HSTS (180 days,
+include subdomains), Always Use HTTPS, TLS 1.2+, Brotli and HTTP/3 are set on the
+Cloudflare zone and are unchanged.
+
+Cloudflare zone setting **Browser Cache TTL = Respect Existing Headers**
+(changed 2026-12-01 with the operator's approval; it was 4 hours, which
+overrode `max-age=0` and let browsers show old pages for up to 4 hours).
+
+There are no service workers on the site; `tests/test_cache_policy.py` keeps
+it that way unless a reviewed one is added (a service worker can pin old pages
+regardless of HTTP headers).
+
+`_headers` rules apply in file order and values of the same header are joined;
+a narrower rule must `! Cache-Control` before setting its own value, and must
+come after the broader rule.
+
+## Verification
+
+`scripts/stamp_release.py` writes `release.json` into the staged site at deploy
+time. `scripts/verify_production.py` then checks production:
+
+1. `release.json` on the canonical URL names the deployed commit (waits up to 4 minutes).
+2. Every canonical URL in `sitemap.xml`, key assets and the `www` host return 200 and
+   exactly the staged bytes (SHA-256).
+3. When a canonical copy differs, one cache-busted fetch tells *stale cache* (busted copy
+   matches: purge that URL and re-check) from *edge transformation* (both copies identical,
+   e.g. Cloudflare e-mail obfuscation: recorded, not a failure) from *wrong content* (failure).
+4. Cache and security headers match the policy; `http://` redirects to `https://`.
+5. Desktop Chromium (1280×800) and an emulated Android phone (Pixel 7) load the homepage,
+   site map, Tree, Works, AIFT-OS, Library, Explore, Living Universe and Tree of Emergence:
+   status 200, a visible `h1`, no script errors, no sideways scrolling.
+
+Evidence: JSON (`aift.deploy-evidence/1`) plus screenshots, uploaded as a workflow
+artifact; a summary in the run page.
+
+| When | Workflow | On failure |
+| --- | --- | --- |
+| After every production deploy | `cloudflare-pages-deploy.yml` → `verify` job | Stale URLs purged (targeted); job fails; comment on #82 with the discrepancies. |
+| Hourly (`:17`) | `production-watch.yml` | Same checks against the commit production serves, plus the Federation GitHub Pages sites (`scripts/check_federation_sites.py`, informational). If production is behind `main` for 30+ minutes with no deploy running or failed, it re-runs the deploy workflow on `main` once (the full gate runs first). Reports on #82 only when the state changes. |
+
+Purging needs a Cloudflare token with *Zone → Cache Purge* in `CLOUDFLARE_PURGE_TOKEN`
+(falls back to `CLOUDFLARE_API_TOKEN`). Without that permission, stale URLs are reported
+but not purged.
+
+## Other Federation sites
+
+The other public sites are GitHub Pages project sites (`aifreedomtrustfederation.github.io/<repo>/`).
+GitHub Pages sends its own `Cache-Control: max-age=600` that cannot be changed, so those
+sites can be up to ten minutes behind after a deploy. The hourly watch records, for each,
+whether its latest Pages deployment matches its default branch and whether it answers 200.
+Any site moved to Cloudflare Pages should copy this `_headers` policy and the two
+scripts.
+
+## Standing authorization (operator, 2026-12-01)
+
+Routine, non-destructive cache maintenance, targeted invalidation, deployment
+verification and cache-header corrections may be done without asking again when tests
+pass and nothing conflicts. Unrelated high-impact infrastructure, credential, DNS,
+governance or security changes still need the operator's approval.
