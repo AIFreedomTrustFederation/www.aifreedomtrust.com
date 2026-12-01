@@ -25,8 +25,9 @@ test('the cinematic lens continues into the existing source-backed Evidence Flig
  assert.match(js,/Enter Evidence Flight/);
  assert.match(js,/getElementById\('evidence-world'\)/);
  assert.match(js,/getElementById\('evidence-list'\)/);
- assert.match(js,/getElementById\('evidence-search'\)/);
- assert.match(js,/record\.label/);
+ // Since #48 the lens hands over the validated published ID, not a mutable label typed into search.
+ assert.match(js,/aift:evidence-select/);
+ assert.match(js,/nodeId:record\.id/);
  assert.match(js,/scrollIntoView/);
  assert.match(js,/prefers-reduced-motion/);
  assert.match(css,/awakening-cinema-flight/);

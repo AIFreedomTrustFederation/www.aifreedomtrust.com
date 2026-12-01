@@ -5,7 +5,7 @@ test('six source-backed biological kinds and evidence-only fruit qualification',
 test('accessible, reversible, mobile and reduced-motion experience',()=>{for(const term of ['aria-expanded','aria-live','aria-current','Escape','previous','next','prefers-reduced-motion','prefers-reduced-data'])assert.ok((js+css).includes(term),term);});
 test('javascript syntax',()=>{execFileSync(process.execPath,['--check','cinematic-pilgrimage.js'])});
 
-test('cinematic route uses only projected published ancestry',()=>{for(const token of ['sourceAnchors','positionOf','drawRoute','ancestry(node)','if(!a||!b)continue','if(!p)continue','pilgrimage-route-layer'])assert.ok(js.includes(token),token);assert.doesNotMatch(js,/Math\\.random|localStorage|fetch\\(/)});
+test('cinematic route uses only projected published ancestry',()=>{for(const token of ['sourceAnchors','positionOf','drawRoute','ancestry(node)','if(!a||!b)continue','if(!p)continue','pilgrimage-route-layer'])assert.ok(js.includes(token),token);assert.doesNotMatch(js,/Math\.random|localStorage|fetch\(/)});
 test('lineage buttons reverse the journey without inventing missing records',()=>{for(const token of ['pilgrimage-lineage','Reversible source ancestry','chapters.findIndex','items.some','aria-current'])assert.ok(js.includes(token),token);assert.match(css,/pilgrimage-route-edge/);assert.match(css,/prefers-reduced-data/);});
 
 test('voyage filters only published records and exposes real descendant paths',()=>{
@@ -32,9 +32,10 @@ test('cinematic pilgrimage retains reversible source history and session-only ex
 
 test('playable lineage flight uses only actual ancestry and projected SVG nodes',()=>{
  for(const token of ['pilgrimage-flight','trail.length>1','Start at the root','Previous source','Next source','Published waypoint','trail[step]','drawRoute(record)','sourceAnchors','CSS.escape(record.id)','No achievement is awarded'])assert.ok(js.includes(token),token);
- assert.match(js,/begin\.addEventListener\('click',\(\)=>showStep\(0\)\)/);
- assert.match(js,/prev\.addEventListener\('click',\(\)=>showStep\(step-1\)\)/);
- assert.match(js,/next\.addEventListener\('click',\(\)=>showStep\(step\+1\)\)/);
+ // Controls pause autoplay before moving (optional pause();).
+ assert.match(js,/begin\.addEventListener\('click',\(\)=>\{?(?:pause\(\);)?showStep\(0\)/);
+ assert.match(js,/prev\.addEventListener\('click',\(\)=>\{?(?:pause\(\);)?showStep\(step-1\)/);
+ assert.match(js,/next\.addEventListener\('click',\(\)=>\{?(?:pause\(\);)?showStep\(step\+1\)/);
  assert.match(css,/pilgrimage-flight-controls/);
  assert.match(css,/pilgrimage-flight-trail button\[aria-current=true\]/);
  assert.match(css,/min-height:44px/);

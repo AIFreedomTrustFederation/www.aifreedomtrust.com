@@ -21,7 +21,7 @@ assert.ok(css.includes('prefers-reduced-motion:reduce'),'reduced motion fallback
 assert.ok(css.includes('prefers-reduced-data:reduce'),'reduced data fallback');
 assert.ok(css.includes('max-width:440px'),'narrow Android breakpoint');
 assert.ok(css.includes('max-height:640px'),'short Android viewport breakpoint');
-assert.ok(!/https?:\\/\\//.test(css),'visual layer must not add remote requests');
-assert.ok(!/url\\s*\\(/i.test(css),'visual layer must not load new assets');
+assert.ok(!/https?:\/\//.test(css),'visual layer must not add remote requests');
+assert.ok(!/url\s*\(/i.test(css),'visual layer must not load new assets');
 assert.ok(legacy.includes('.world'),'canonical CSS must remain present');
 console.log('Cinematic depth static integration: PASS (browser acceptance still required)');
