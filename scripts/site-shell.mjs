@@ -1,8 +1,8 @@
 // Shared header, menu and footer for generated newcomer pages (/tree/, /library/).
 // One plain menu across the site: Our vision · The Tree · Our works · Library.
 
-/** Page name under /works/ for a public Federation repository (e.g. "AIFT-Genesis" → "aift-genesis"). */
-export const worksSlug = repo => repo.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+/** Page name under /works/ for a public Federation repository (e.g. "AIFT-Genesis" → "aift-genesis", ".github" → "github"). */
+export const worksSlug = repo => repo.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

@@ -1,0 +1,24 @@
+{
+  "repository": "Aether_Coin_biozonecurrency",
+  "url": "https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "f7076b842a7326ae5da381bcb10967eafde355f8",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "35316db7551afcea51bd34647527c49c78108129"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "b351e6e9d7b48a869a672a870431aee9af7b9df5"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

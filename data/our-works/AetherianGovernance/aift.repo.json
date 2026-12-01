@@ -1,0 +1,25 @@
+{
+  "schema": "https://aifreedomtrust.org/schemas/aift.repo.schema.json",
+  "name": "AetherianGovernance",
+  "layer": "governance",
+  "role": "Aetherian governance, delegated authority, policy, consent, decision records, and constitutional governance interfaces",
+  "workspacePath": "/data/data/com.termux/files/home/AIFT/AetherianGovernance",
+  "federation": {
+    "workspace": "AIFT",
+    "controlPlane": "/data/data/com.termux/files/home/AIFT/aift-os.sh",
+    "manifest": "/data/data/com.termux/files/home/AIFT/manifests/workspace.json",
+    "doctrine": "AI-Freedom-Trust/SOP-ALOHA-001.md"
+  },
+  "commands": {
+    "status": "git status --short",
+    "pull": "git pull --ff-only",
+    "verify": ".aift/commands/verify.sh"
+  },
+  "standards": {
+    "localFirst": true,
+    "inspectable": true,
+    "sovereignByDefault": true,
+    "aiBehindProviderInterfaces": true,
+    "humanAuthorityForHighImpactDecisions": true
+  }
+}

@@ -9,3 +9,10 @@
 .covers ol{padding-left:22px;margin:0;display:grid;gap:6px}
 .covers li{padding:3px 0;line-height:1.5}
 @media(max-width:760px){.glance .facts{grid-template-columns:1fr}.glance .facts dt{margin-top:6px}.glance .facts dd{margin-bottom:2px}}
+.own-words blockquote{margin:0 0 14px;padding:4px 0 4px 16px;border-left:3px solid #7fe3f0}
+.own-words blockquote p{margin:0}
+.atlas-type.none{color:var(--muted);border-color:var(--line);background:transparent}
+.fork-note{max-width:760px}
+.fork-note p{margin:0 0 10px;line-height:1.6}
+.no-manifest{max-width:760px;font-size:14px;color:var(--muted)}
+.hub .cards .desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}

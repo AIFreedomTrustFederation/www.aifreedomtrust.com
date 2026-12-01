@@ -1,0 +1,3 @@
+# Vendored "Our works" sources are byte-for-byte copies (checked against git blob ids):
+# never normalise their line endings or whitespace.
+data/our-works/*/** -text -whitespace

@@ -1,0 +1,27 @@
+{
+  "repository": "OpenMontage",
+  "url": "https://github.com/AIFreedomTrustFederation/OpenMontage",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "fd5aefd93829402a9fa45e1b856d7b94c91e4925",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "f0a8ea4a4612c8f1c0b749aefb6c3ca157398447"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "34326f9f5b1f3ab9d75bdff1a3af6c1c7b07b8bc"
+    },
+    {
+      "path": "LICENSE",
+      "role": "license",
+      "blob": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

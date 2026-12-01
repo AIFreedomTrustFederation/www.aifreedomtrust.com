@@ -17,6 +17,8 @@ on:
       - 'works/**'
       - 'data/our-works/**'
       - 'scripts/build-works-pages.mjs'
+      - 'scripts/verify-works-evidence.mjs'
+      - 'scripts/vendor-our-works.mjs'
       - 'scripts/site-shell.mjs'
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
@@ -44,6 +46,8 @@ on:
       - 'works/**'
       - 'data/our-works/**'
       - 'scripts/build-works-pages.mjs'
+      - 'scripts/verify-works-evidence.mjs'
+      - 'scripts/vendor-our-works.mjs'
       - 'scripts/site-shell.mjs'
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
@@ -82,6 +86,7 @@ jobs:
           node scripts/build-connection-pages.mjs --check
           node scripts/build-atlas-pages.mjs --check
           node scripts/build-works-pages.mjs --check
+          node scripts/verify-works-evidence.mjs
           node scripts/generate-living-spectrum-parity.mjs --check
       - name: Install pinned Chromium acceptance runtime
         run: |

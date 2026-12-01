@@ -1,0 +1,27 @@
+{
+  "repository": "chktex",
+  "url": "https://github.com/AIFreedomTrustFederation/chktex",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "master",
+  "commit": "ddc266672baf701dbb183ef0cf0911c8eef6d591",
+  "files": [
+    {
+      "path": "README",
+      "role": "readme",
+      "blob": "5d503edbff149b682743795ad0593bd406bd3eb7"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "b6e8db8e6d18ac9948caba2e2e6a6487e3605949"
+    },
+    {
+      "path": "COPYING",
+      "role": "license",
+      "blob": "d4e8cec11288977ce912a526a0713001b7967c05"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}
