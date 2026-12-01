@@ -447,7 +447,9 @@ def summary_markdown(evidence: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--site", type=Path, required=True, help="staged site with release.json (scripts/stamp_release.py)")
+    parser.add_argument("--site", type=Path, help="staged site with release.json (scripts/stamp_release.py)")
+    parser.add_argument("--served-commit", action="store_true",
+                        help="print the commit the origin serves (cache-busted release.json) and exit")
     parser.add_argument("--expected-commit")
     parser.add_argument("--base", default="https://aifreedomtrust.com")
     parser.add_argument("--www", default="https://www.aifreedomtrust.com")
@@ -458,6 +460,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--evidence", type=Path, default=Path("evidence/production.json"))
     parser.add_argument("--wait", type=int, default=180, help="seconds to wait for release.json to show the commit")
     args = parser.parse_args(argv)
+    if args.served_commit:
+        got = fetch(busted(args.base.rstrip("/") + "/release.json"))
+        try:
+            print(json.loads(got.body).get("commit", "") if got.status == 200 else "")
+        except ValueError:
+            print("")
+        return 0
+    if not args.site:
+        parser.error("--site is required")
     args.evidence.parent.mkdir(parents=True, exist_ok=True)
     evidence = verify(args)
     args.evidence.write_text(json.dumps(evidence, indent=1) + "\n", encoding="utf-8")

@@ -51,8 +51,10 @@ jobs:
         run: |
           set -euo pipefail
           # Origin truth: a unique query string bypasses any cached copy of release.json.
-          commit="$(curl -fsS "$BASE/release.json?watch=${GITHUB_RUN_ID}" | python -c 'import json,sys;print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)"
+          # (The verifier's own client: the zone's Bot Fight Mode challenges curl.)
+          commit="$(python scripts/verify_production.py --base "$BASE" --served-commit)"
           echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+          if [ -z "$commit" ]; then echo "::error::Could not read the commit from $BASE/release.json"; fi
           echo "main=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Production serves: ${commit:-unknown}; main is $(git rev-parse HEAD)"
       - name: Stage the served release
@@ -122,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           state="ok"
-          if [ "$VERIFY" = "failure" ] || [ "$RECOVER" = "blocked" ]; then state="failing"; fi
+          if [ "$VERIFY" != "success" ] || [ "$RECOVER" = "blocked" ]; then state="failing"; fi
           prev="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/production-watch.yml/runs?status=completed&per_page=2" --jq '[.workflow_runs[] | select(.id != '"${GITHUB_RUN_ID}"') | .conclusion][0] // "success"')"
           prev_state="ok"; [ "$prev" = "failure" ] && prev_state="failing"
           if [ "$state" = "$prev_state" ] && [ "$RECOVER" != "redeploy" ]; then echo "No state change ($state)."; exit 0; fi

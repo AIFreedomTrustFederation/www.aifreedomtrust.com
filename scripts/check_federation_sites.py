@@ -34,12 +34,18 @@ UA = "AIFT-federation-site-check/1"
 
 
 def api(path: str):
+    """GitHub REST GET. A workflow token is scoped to its own repository, so on
+    401/403/404 the public, unauthenticated API is tried before giving up."""
     headers = {"Accept": "application/vnd.github+json", "User-Agent": UA}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    with urllib.request.urlopen(urllib.request.Request(API + path, headers=headers), timeout=30) as r:
-        return json.loads(r.read())
+    for auth in ([True, False] if token else [False]):
+        h = {**headers, **({"Authorization": f"Bearer {token}"} if auth else {})}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(API + path, headers=h), timeout=30) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if not (auth and e.code in (401, 403, 404)):
+                raise
 
 
 def head(url: str) -> dict:
