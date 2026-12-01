@@ -1,12 +1,13 @@
-// Shared header, menu and footer for generated newcomer pages (/tree/, /library/).
-// One plain menu across the site: Our vision · The Tree · Our works · Library.
+// Shared header, menu and footer for generated newcomer pages
+// (/tree/, /library/, /connections/, /living-atlas/, /works/, /explore/).
+// One plain menu across the site: Our vision · The Tree · Our works · Library · Explore.
 
 /** Page name under /works/ for a public Federation repository (e.g. "AIFT-Genesis" → "aift-genesis", ".github" → "github"). */
 export const worksSlug = repo => repo.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** depth: '../' for pages one folder below the site root. section: 'tree' | 'library'. */
+/** depth: '../' for pages one folder below the site root. section: 'tree' | 'library' | 'works' | 'explore'. */
 export function head({ title, description, canonicalPath, depth = '../', styles = [] }) {
   return `<!doctype html>
 <html lang="en">
@@ -33,16 +34,33 @@ export function siteHeader({ depth = '../', section }) {
     <nav aria-label="Main">
       ${item(`${depth}index.html#umbrella`, 'Our vision', 'vision')}
       ${item(`${depth}tree/index.html`, 'The Tree', 'tree')}
-      ${item(`${depth}index.html#projects`, 'Our works', 'works')}
+      ${item(`${depth}works/index.html`, 'Our works', 'works')}
       ${item(`${depth}library/index.html`, 'Library', 'library')}
+      ${item(`${depth}explore/index.html`, 'Explore', 'explore')}
     </nav>
   </header>`;
+}
+
+/** Footer links: the site menu's places, then any section links whose label is not already there. */
+export function footerLinks(depth, links = []) {
+  const base = [[`${depth}index.html`, 'Home'], [`${depth}tree/index.html`, 'The Tree'], [`${depth}works/index.html`, 'Our works'], [`${depth}library/index.html`, 'Library'], [`${depth}explore/index.html`, 'Explore']];
+  const seen = new Set(base.map(([, l]) => l));
+  return [...base, ...links.filter(([, l]) => !seen.has(l))];
 }
 
 export function siteFooter({ depth = '../', note, links = [] }) {
   return `
   <footer class="site">
     <p>${note}</p>
-    <p>${[[`${depth}index.html`, 'Home'], [`${depth}tree/index.html`, 'The Tree'], [`${depth}library/index.html`, 'Library'], ...links].map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join(' · ')}</p>
+    <p>${footerLinks(depth, links).map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join(' · ')}</p>
   </footer>`;
 }
+
+/** The approved site menu, in order: [label, path from the site root]. Tests check every generated page uses it. */
+export const MENU = [
+  ['Our vision', 'index.html#umbrella'],
+  ['The Tree', 'tree/index.html'],
+  ['Our works', 'works/index.html'],
+  ['Library', 'library/index.html'],
+  ['Explore', 'explore/index.html'],
+];

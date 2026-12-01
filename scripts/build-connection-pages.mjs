@@ -80,7 +80,7 @@ function connectionPage(e, index) {
   const sources = (e.sourceRefs ?? []).map(id => refs[id]).filter(Boolean);
   return `${HEAD(`${title} — The Tree of Emergence`, `${title}: ${e.description}`, `connections/${connectionSlug(e.id)}`)}
 <body data-part="${esc(to.metadata?.part)}">
-${siteHeader({ depth: '../', section: 'tree' })}
+${siteHeader({ depth: '../', section: 'explore' })}
   <main id="main">
     <nav class="crumbs" aria-label="You are here"><a href="../tree/index.html">The Tree</a> <span aria-hidden="true">›</span> <a href="index.html">Connections</a> <span aria-hidden="true">›</span> <span aria-current="page">${esc(from.label)} → ${esc(to.label)}</span></nav>
     <section class="stage-hero">
@@ -156,7 +156,7 @@ function hubPage() {
   const side = edges.filter(e => e.role !== 'primary').length;
   return `${HEAD('How the Tree connects — AI Freedom Trust Federation', `${edges.length} connections between the stages of the Tree of Emergence, each explained in plain language with how sure we are about it.`, 'connections/')}
 <body class="hub" data-part="seed">
-${siteHeader({ depth: '../', section: 'tree' })}
+${siteHeader({ depth: '../', section: 'explore' })}
   <main id="main">
     <nav class="crumbs" aria-label="You are here"><a href="../tree/index.html">The Tree</a> <span aria-hidden="true">›</span> <span aria-current="page">Connections</span></nav>
     <section class="conn-hero">

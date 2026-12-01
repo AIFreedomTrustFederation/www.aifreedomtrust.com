@@ -66,7 +66,7 @@ function entityPage(e, index) {
   const boundary = e.metadata?.claimBoundary;
   return `${HEAD(`${e.label} — The Living Atlas`, `${e.label}: ${e.description}`, `living-atlas/${entitySlug(e.id)}`)}
 <body data-part="${esc(stages[0]?.metadata?.part ?? 'leaves')}">
-${siteHeader({ depth: '../', section: 'tree' })}
+${siteHeader({ depth: '../', section: 'explore' })}
   <main id="main">
     <nav class="crumbs" aria-label="You are here"><a href="../tree/index.html">The Tree</a> <span aria-hidden="true">›</span> <a href="index.html">The Living Atlas</a> <span aria-hidden="true">›</span> <span aria-current="page">${esc(e.label)}</span></nav>
     <section class="stage-hero">
@@ -144,7 +144,7 @@ function hubPage() {
   const b = atlas.boundaries;
   return `${HEAD('The Living Atlas — AI Freedom Trust Federation', `${entities.length} things that exist today — repositories, papers, services and more — and where each one shows up in the Tree of Emergence.`, 'living-atlas/')}
 <body class="hub" data-part="leaves">
-${siteHeader({ depth: '../', section: 'tree' })}
+${siteHeader({ depth: '../', section: 'explore' })}
   <main id="main">
     <nav class="crumbs" aria-label="You are here"><a href="../tree/index.html">The Tree</a> <span aria-hidden="true">›</span> <span aria-current="page">The Living Atlas</span></nav>
     <section class="conn-hero">
