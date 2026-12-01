@@ -1,11 +1,15 @@
-name: Cloudflare admin (approval required)
+name: Cloudflare admin
+run-name: "Cloudflare admin: ${{ inputs.operation }} (${{ inputs.mode }})"
 
 # Allow-listed administrative operations (scripts/cloudflare_admin.py) driven by the
-# reviewed config files in cloudflare/. The job runs in the `cloudflare-admin`
-# environment, whose required reviewer is the operator: nothing runs and
-# CLOUDFLARE_ADMIN_TOKEN is not exposed until the operator clicks Approve.
-# Start with mode=plan to see the exact change; re-run with mode=apply to make it.
-# Routine work (targeted purges, verification) never uses this token.
+# reviewed config files in cloudflare/. Runs in the `cloudflare-admin` environment
+# (main only). Operator decision 2026-12-01: no per-run approval. Guardrails instead:
+# - mode=apply only after a successful mode=plan of the same operation on the same
+#   commit within 24 hours;
+# - every run is reported on #82;
+# - every apply triggers the Production watch to verify the live site.
+# No other workflow may use this environment or CLOUDFLARE_ADMIN_TOKEN
+# (tests/test_cloudflare_admin.py). Routine purges/verification use CLOUDFLARE_PURGE_TOKEN.
 
 on:
   workflow_dispatch:
@@ -33,6 +37,8 @@ on:
 
 permissions:
   contents: read
+  actions: write
+  issues: write
 
 concurrency:
   group: cloudflare-admin
@@ -61,7 +67,22 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: "3.13"
+      - name: Require a recent plan before apply
+        if: inputs.mode == 'apply' && inputs.operation != 'audit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          want="Cloudflare admin: ${OPERATION} (plan)"
+          since="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+          found="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloudflare-admin.yml/runs?head_sha=${GITHUB_SHA}&status=success&per_page=50" \
+            --jq "[.workflow_runs[] | select(.display_title == \"${want}\" and .created_at >= \"${since}\")] | length")"
+          if [ "$found" = "0" ]; then
+            echo "::error::Run '${want}' on ${GITHUB_SHA:0:12} first (within 24 h), check its summary, then apply."
+            exit 1
+          fi
       - name: Run operation
+        id: op
         run: |
           python scripts/cloudflare_admin.py "$OPERATION" --mode "$MODE" --urls "$URLS" \
             --deployment "$DEPLOYMENT" --evidence evidence/cloudflare-admin.json
@@ -73,3 +94,18 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
           retention-days: 90
+      - name: Verify the live site after apply
+        if: always() && inputs.mode == 'apply' && steps.op.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run production-watch.yml --ref main
+      - name: Report on #82
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.op.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          detail="$(python -c 'import json;e=json.load(open("evidence/cloudflare-admin.json"));r=e.get("result",{});print((("drift: "+"; ".join(r.get("drift",[]))) if r.get("drift") else ("changes: "+json.dumps(r.get("changes") or r.get("changed") or r.get("success"))))[:900])' 2>/dev/null || echo 'no evidence (did not run)')"
+          body="$(printf '**Cloudflare admin** `%s` (%s) by %s on `%s`: **%s**\n\n%s\n\n%s' "$OPERATION" "$MODE" "$GITHUB_ACTOR" "${GITHUB_SHA:0:12}" "${RESULT:-skipped}" "$detail" "$RUN_URL")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null

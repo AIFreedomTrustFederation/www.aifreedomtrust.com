@@ -60,5 +60,18 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(res["after"]), 1)
 
 
+class IsolationTests(unittest.TestCase):
+    def test_only_the_admin_workflow_can_reach_the_admin_token(self):
+        for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
+            text = wf.read_text(encoding="utf-8")
+            if wf.name == "cloudflare-admin.yml":
+                self.assertIn("workflow_dispatch", text)
+                self.assertNotIn("pull_request", text)
+                self.assertIn("Require a recent plan before apply", text)
+                continue
+            self.assertNotIn("CLOUDFLARE_ADMIN_TOKEN", text, wf.name)
+            self.assertNotIn("cloudflare-admin", text.replace("cloudflare-admin.yml", ""), wf.name)
+
+
 if __name__ == "__main__":
     unittest.main()
