@@ -385,6 +385,11 @@ def verify(args) -> dict:
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda t: check_url(t[0], t[1], site, files), targets))
 
+    if args.purge:
+        # Harmless probe (release.json is never cached): proves the token can purge,
+        # so a missing permission shows up before a stale page ever needs it.
+        probe = purge([args.base.rstrip("/") + "/release.json"])
+        evidence["purge_capability"] = {"ok": probe["ok"], "reason": probe.get("reason") or probe.get("errors")}
     stale = [r for r in results if r.verdict == "stale"]
     if stale and args.purge:
         evidence["purges"].append(purge([r.url for r in stale]))
@@ -426,6 +431,9 @@ def summary_markdown(evidence: dict) -> str:
              f"- Expected commit `{evidence['expected_commit'][:12]}`; served `{(rel['served_commit'] or 'none')[:12]}`",
              f"- URLs checked: {sum(evidence['counts'].values())} ({', '.join(f'{k} {v}' for k, v in sorted(evidence['counts'].items()))})",
              f"- Targeted purges: {len(evidence['purges'])}"]
+    if "purge_capability" in evidence:
+        cap = evidence["purge_capability"]
+        lines.append("- Cache purge capability: " + ("available" if cap["ok"] else f"NOT available ({str(cap['reason'])[:160]})"))
     if "browser" in evidence:
         ok = sum(1 for b in evidence["browser"] if b.get("ok"))
         lines.append(f"- Browser checks (desktop + Android): {ok}/{len(evidence['browser'])} ok")
