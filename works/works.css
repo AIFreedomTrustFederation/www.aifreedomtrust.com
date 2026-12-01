@@ -1,0 +1,11 @@
+/* "Our works" pages — extends ../tree/tree.css, ../connections/connections.css and ../living-atlas/atlas.css. */
+.work-hero{max-width:820px}
+.work-hero h1{overflow-wrap:anywhere}
+.own-words,.covers{max-width:760px;margin:clamp(28px,5vw,48px) 0}
+.own-words p{color:#cfd7ea;font-size:16.5px;line-height:1.65;margin:0 0 14px}
+.own-words .note,.glance .note{font-size:13.5px;color:var(--muted)}
+.glance{max-width:900px}
+.glance .facts{grid-template-columns:minmax(0,180px) minmax(0,1fr)}
+.covers ol{padding-left:22px;margin:0;display:grid;gap:6px}
+.covers li{padding:3px 0;line-height:1.5}
+@media(max-width:760px){.glance .facts{grid-template-columns:1fr}.glance .facts dt{margin-top:6px}.glance .facts dd{margin-bottom:2px}}

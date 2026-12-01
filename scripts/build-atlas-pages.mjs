@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
-import { esc, head, siteHeader, siteFooter } from './site-shell.mjs';
+import { esc, head, siteHeader, siteFooter, worksSlug } from './site-shell.mjs';
 import { PARTS, CERTAINTY } from './build-tree-pages.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +36,13 @@ export const refUrl = uri => /^https?:\/\//.test(uri) ? uri : `${SOURCE_REPO}/bl
 /** Tree mappings for one Atlas entity, or for one Tree stage. */
 export const mappingsFor = entityId => mappings.filter(m => m.atlasEntityId === entityId);
 export const mappingsForStage = nodeId => mappings.filter(m => m.treeNodeId === nodeId);
+const WORKS_DIR = join(ROOT, 'data/our-works');
+const worksRepos = existsSync(WORKS_DIR) ? readdirSync(WORKS_DIR, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name) : [];
+/** The /works/ page for an Atlas entry whose link is a Federation repository with its own page, if any. */
+export const worksPageFor = e => {
+  const repo = worksRepos.find(r => (e.links ?? []).some(l => l.uri === `https://github.com/AIFreedomTrustFederation/${r}`));
+  return repo ? `../works/${worksSlug(repo)}.html` : null;
+};
 const partOf = n => PARTS[n?.metadata?.part] ?? PARTS.branches;
 
 const HEAD = (title, description, canonicalPath) => head({ title, description, canonicalPath, depth: '../', styles: ['../tree/tree.css', '../connections/connections.css', 'atlas.css'] });
@@ -106,7 +113,7 @@ ${siteHeader({ depth: '../', section: 'tree' })}
 
     ${e.links?.length ? `<section class="visit">
       <h2>Visit it</h2>
-      <ul>${e.links.map(l => `<li><a href="${esc(l.uri)}">${esc(l.label)}</a> <span class="muted">${esc(l.uri.replace(/^https:\/\//, ''))}</span></li>`).join('')}</ul>
+      <ul>${e.links.map(l => `<li><a href="${esc(l.uri)}">${esc(l.label)}</a> <span class="muted">${esc(l.uri.replace(/^https:\/\//, ''))}</span></li>`).join('')}${worksPageFor(e) ? `<li><a href="${worksPageFor(e)}">Read how the project describes itself</a> <span class="muted">Our works</span></li>` : ''}</ul>
     </section>` : ''}
 
     <nav class="walk" aria-label="Walk the Atlas">
