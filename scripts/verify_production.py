@@ -122,6 +122,7 @@ class Fetch:
     sha256: str | None
     error: str | None = None
     body: bytes = field(default=b"", repr=False)
+    edge_rewrites: list[str] = field(default_factory=list)
 
 
 def fetch(url: str, *, follow: bool = True, timeout: float = 30) -> Fetch:
@@ -134,9 +135,10 @@ def fetch(url: str, *, follow: bool = True, timeout: float = 30) -> Fetch:
     for attempt in range(3):
         try:
             with opener.open(request, timeout=timeout) as response:
-                body = response.read()
+                raw = response.read()
+                body, rewrites = normalize(raw)
                 return Fetch(url, response.status, response.geturl(), {k.lower(): v for k, v in response.headers.items()},
-                             hashlib.sha256(body).hexdigest(), body=body)
+                             hashlib.sha256(body).hexdigest(), body=raw, edge_rewrites=rewrites)
         except urllib.error.HTTPError as error:
             return Fetch(url, error.code, url, {k.lower(): v for k, v in (error.headers or {}).items()}, None)
         except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError) as error:
@@ -150,6 +152,41 @@ def busted(url: str) -> str:
     parts = urllib.parse.urlsplit(url)
     query = (parts.query + "&" if parts.query else "") + f"aift-verify={uuid.uuid4().hex[:12]}"
     return urllib.parse.urlunsplit(parts._replace(query=query))
+
+
+# ---------------------------------------------------------------- edge rewrites
+
+# Cloudflare features on this zone rewrite HTML at the edge. None of them means
+# stale content, so they are undone before bodies are compared:
+# - Bot Fight Mode JavaScript detections: an inline script with a per-request
+#   ray id (window.__CF$cv$params), so two fetches of one page never match;
+# - Web Analytics automatic setup: the beacon snippet;
+# - E-mail obfuscation: addresses XOR-encoded into data-cfemail / #hex links.
+_CF_JSD = re.compile(rb"<script>(?:(?!</script>).)*?__CF\$cv\$params(?:(?!</script>).)*?</script>", re.S)
+_CF_RUM = re.compile(rb"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->", re.S)
+_CF_EMAIL_JS = re.compile(rb'<script data-cfasync="false" src="/cdn-cgi/scripts/[^"]+/cloudflare-static/email-decode\.min\.js"></script>')
+_CF_EMAIL_SPAN = re.compile(rb'<(span|a) class="__cf_email__" (?:href="/cdn-cgi/l/email-protection" )?data-cfemail="([0-9a-f]+)">\[email(?:&#160;|\xc2\xa0| )protected\]</\1>')
+_CF_EMAIL_HREF = re.compile(rb'/cdn-cgi/l/email-protection#([0-9a-f]+)')
+
+
+def _decode_cfemail(hexstr: bytes) -> bytes:
+    data = bytes.fromhex(hexstr.decode())
+    key = data[0]
+    return bytes(b ^ key for b in data[1:])
+
+
+def normalize(body: bytes) -> tuple[bytes, list[str]]:
+    """Undo Cloudflare edge rewrites; return (body, names of rewrites found)."""
+    found = []
+    for name, pattern in (("bot-fight-js", _CF_JSD), ("web-analytics", _CF_RUM), ("email-decode-script", _CF_EMAIL_JS)):
+        body, n = pattern.subn(b"", body)
+        if n:
+            found.append(name)
+    body, n1 = _CF_EMAIL_SPAN.subn(lambda m: _decode_cfemail(m.group(2)), body)
+    body, n2 = _CF_EMAIL_HREF.subn(lambda m: b"mailto:" + _decode_cfemail(m.group(1)), body)
+    if n1 or n2:
+        found.append("email-obfuscation")
+    return body, found
 
 
 # ---------------------------------------------------------------- site model
@@ -205,6 +242,7 @@ class Result:
     verdict: str  # match | stale | transformed | mismatch | missing | error
     cache_control: str | None = None
     cf_cache_status: str | None = None
+    edge_rewrites: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
 
@@ -213,7 +251,7 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
     got = fetch(url)
     rel = staged_file(site, path)
     expected = files.get(rel) if rel else None
-    result = Result(url, base, path, got.status, "match", got.headers.get("cache-control"), got.headers.get("cf-cache-status"))
+    result = Result(url, base, path, got.status, "match", got.headers.get("cache-control"), got.headers.get("cf-cache-status"), got.edge_rewrites)
     if got.error or got.status != 200:
         result.verdict = "error"
         result.problems.append(f"{url}: HTTP {got.status} {got.error or ''}".strip())
@@ -234,7 +272,12 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
             result.verdict = "transformed"  # same edge rewrite on both copies; content is current
         else:
             result.verdict = "mismatch"
-            result.problems.append(f"{url}: body differs from release (fresh copy differs too)")
+            mine, _ = normalize(got.body)
+            staged = (site / rel).read_bytes()
+            at = next((i for i, (x, y) in enumerate(zip(mine, staged)) if x != y), min(len(mine), len(staged)))
+            result.problems.append(
+                f"{url}: body differs from release at byte {at} (served {len(mine)} B, release {len(staged)} B); "
+                f"served {mine[max(0, at - 60):at + 100]!r} release {staged[max(0, at - 60):at + 100]!r}")
     return result
 
 
@@ -364,6 +407,14 @@ def summary_markdown(evidence: dict) -> str:
     if "browser" in evidence:
         ok = sum(1 for b in evidence["browser"] if b.get("ok"))
         lines.append(f"- Browser checks (desktop + Android): {ok}/{len(evidence['browser'])} ok")
+    bad_browser = [b for b in evidence.get("browser", []) if not b.get("ok", True) and "skipped" not in b]
+    if bad_browser:
+        lines += ["", "Browser failures:"] + [
+            f"- {b['profile']} `{b['path']}`: status {b.get('status')}, h1 {b.get('h1')!r}, overflow {b.get('overflow_px')}px, "
+            f"errors {b.get('page_errors') or b.get('error') or 'none'}" for b in bad_browser]
+    rewrites = sorted({w for r in evidence["results"] for w in r.get("edge_rewrites", [])})
+    if rewrites:
+        lines.append(f"- Cloudflare edge rewrites undone before comparing: {', '.join(rewrites)}")
     if evidence["discrepancies"]:
         lines += ["", "Discrepancies:"] + [f"- {x}" for x in evidence["discrepancies"][:40]]
     return "\n".join(lines) + "\n"
