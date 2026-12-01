@@ -8,7 +8,12 @@
 .home-hero h1{font-size:clamp(38px,6.4vw,66px)}
 .home-hero__more{color:#c3cbe0;font-size:16px;line-height:1.65;max-width:62ch;margin:24px 0 0}
 .home-hero__image{margin:0;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px var(--shadow)}
-.home-hero__image img{display:block;width:100%;height:auto;aspect-ratio:1717/916;object-fit:cover}
+/* The Tree of Emergence (rendered by assets/living-spectrum, seed DEFAULT_SEED) replaces the old stock image. */
+.home-hero__tree{background:#04060b;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 30px 90px rgba(0,200,83,.18),0 -20px 80px rgba(161,43,240,.22)}
+.home-hero__tree a{display:block}
+.home-hero__tree img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
+.home-hero__tree figcaption{padding:10px 16px 12px;text-align:center;font-size:14px}
+.home-hero__tree figcaption a{color:#bff3d6;text-decoration:none}
 .home-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0}
 .ghost{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:999px;border:1px solid #bff3d655;background:transparent;color:#bff3d6;font:600 16px var(--text);text-decoration:none;cursor:pointer}
 .ghost:hover{border-color:#bff3d6;color:#fff}
@@ -70,8 +75,7 @@ footer.site p{margin:6px 0;line-height:1.9}
 
 @media(max-width:860px){
   .home-hero{grid-template-columns:1fr}
-  .home-hero__image{order:-1;max-height:170px}
-  .home-hero__image img{height:170px}
+  .home-hero__image{order:-1;max-width:360px;width:100%;justify-self:center}
   .home .intro{grid-template-columns:1fr}
   .home .principles{grid-template-columns:1fr}
 }
