@@ -6,6 +6,10 @@ on:
       - 'tree/**'
       - 'data/tree-of-emergence/**'
       - 'scripts/build-tree-pages.mjs'
+      - 'library/**'
+      - 'data/library/**'
+      - 'scripts/build-library-pages.mjs'
+      - 'scripts/site-shell.mjs'
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
       - 'index.html'
@@ -20,6 +24,10 @@ on:
       - 'tree/**'
       - 'data/tree-of-emergence/**'
       - 'scripts/build-tree-pages.mjs'
+      - 'library/**'
+      - 'data/library/**'
+      - 'scripts/build-library-pages.mjs'
+      - 'scripts/site-shell.mjs'
       - 'assets/living-spectrum/**'
       - 'living-spectrum.html'
       - 'index.html'
@@ -50,8 +58,9 @@ jobs:
           for f in assets/living-spectrum/*.mjs scripts/generate-living-spectrum-parity.mjs tests/living-spectrum-browser.mjs; do node --check "$f"; done
       - name: Token, geometry, parity and Awakening contracts
         run: |
-          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs
+          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs
           node scripts/build-tree-pages.mjs --check
+          node scripts/build-library-pages.mjs --check
           node scripts/generate-living-spectrum-parity.mjs --check
       - name: Install pinned Chromium acceptance runtime
         run: |

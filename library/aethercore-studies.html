@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#020305">
+  <title>AetherCore Test 001: Trust Density and COVID Shock Recovery — Library — AI Freedom Trust Federation</title>
+  <meta name="description" content="This folder contains the reproducible empirical research package for the first AetherCore trust-density test suite.">
+  <link rel="canonical" href="https://aifreedomtrust.com/library/aethercore-studies">
+  <meta property="og:title" content="AetherCore Test 001: Trust Density and COVID Shock Recovery — Library — AI Freedom Trust Federation">
+  <meta property="og:description" content="This folder contains the reproducible empirical research package for the first AetherCore trust-density test suite.">
+  <link rel="icon" href="../assets/living-spectrum/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../tree/tree.css">
+  <link rel="stylesheet" href="library.css">
+</head>
+<body class="library-doc" data-group="research">
+
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <a class="brand" href="../index.html"><span class="mark" aria-hidden="true"></span>AI Freedom Trust Federation</a>
+    <nav aria-label="Main">
+      <a href="../index.html#umbrella">Our vision</a>
+      <a href="../tree/index.html">The Tree</a>
+      <a href="../index.html#projects">Our works</a>
+      <a href="../library/index.html" aria-current="page">Library</a>
+    </nav>
+  </header>
+  <main id="main">
+    <nav class="crumbs" aria-label="You are here"><a href="index.html">Library</a> <span aria-hidden="true">›</span> <a href="index.html#research">Research</a></nav>
+    <header class="doc-head">
+      <p class="part-label">Research · 5 min read</p>
+      <h1>AetherCore Test 001: Trust Density and COVID Shock Recovery</h1>
+      <p class="lede">This folder contains the reproducible empirical research package for the first AetherCore trust-density test suite.</p>
+      <div class="doc-facts">
+        
+        <div class="sure limits"><h2>Please keep in mind</h2><p>This is early, exploratory research. It looks for patterns in data.</p><ul><li>No causal proof is claimed.</li><li>No formal peer review is claimed.</li><li>No independent replication is claimed.</li></ul></div>
+        <p class="doc-links"><a class="begin" href="https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/aethercore-empirical-trust-density-covid.pdf">Read the PDF</a><a href="https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/dc2acf6/research/aethercore-test-001/README.md">View the original</a></p>
+      </div>
+    </header>
+    <div class="doc-layout">
+      <nav class="toc" aria-label="In this document"><details open><summary>In this document</summary><ol><li><a href="#short-findings">Short Findings</a></li><li><a href="#folder-structure">Folder Structure</a></li><li><a href="#environment-baseline">Environment Baseline</a></li><li><a href="#data-sources">Data Sources</a></li><li><a href="#constructed-variables">Constructed Variables</a></li><li><a href="#test-suite">Test Suite</a></li><li><a href="#reproduction">Reproduction</a></li><li><a href="#raw-data-policy">Raw Data Policy</a></li><li><a href="#generated-artifact-policy">Generated Artifact Policy</a></li><li><a href="#main-scientific-cautions">Main Scientific Cautions</a></li><li><a href="#publication-artifacts">Publication Artifacts</a></li></ol></details></nav>
+      <article class="doc-body">
+<p>The research question is:</p>
+<blockquote><p>Do measurable trust variables improve prediction of COVID-19 shock-response and recovery outcomes after controlling for conventional explanatory variables?</p></blockquote>
+<p>The goal is <strong>not final proof</strong>. The goal is a falsifiable, reproducible first pass that can be improved, challenged, replicated, and expanded.</p>
+<h3 id="short-findings">Short Findings</h3>
+<p>The results are mixed but informative:</p>
+<ul><li>Trust variables can add predictive information beyond material controls in some COVID response models.</li><li>Trust is not one thing. Centralized institutional trust, expert trust, generalized interpersonal trust, and decentralized community trust behave differently.</li><li>Centralized institutional and expert trust are generally more protective in vaccination and mortality models.</li><li>A large gap between decentralized social trust and centralized institutional trust can mark vulnerability during institutional shocks.</li><li>The results are correlational and country-level. They do not prove causality.</li></ul>
+<h3 id="folder-structure">Folder Structure</h3>
+<ul><li><code>data_raw/</code>: local-only raw datasets. Ignored by git.</li><li><code>data_processed/</code>: cleaned country-level datasets tracked in git.</li><li><code>scripts/</code>: executable Python analysis scripts.</li><li><code>outputs/</code>: regression tables, model comparisons, audits, and summary JSON/CSV files.</li><li><code>figures/</code>: generated plots.</li><li><code>report/</code>: plain-English markdown reports for each test.</li><li><code>ARTIFACT_POLICY.md</code>: canonical vs local-only artifact rules and review expectations.</li></ul>
+<h3 id="environment-baseline">Environment Baseline</h3>
+<ul><li>Python baseline for the current tracked outputs: <code>3.13.7</code></li><li>Dependency baseline: pinned in <code>requirements.txt</code></li></ul>
+<p>If you rerun this project with a different Python minor version or unpinned dependencies, treat any changed coefficients, plots, or formatting as potentially environment-driven until reviewed.</p>
+<h3 id="data-sources">Data Sources</h3>
+<h4 id="world-values-survey-wave-7">World Values Survey Wave 7</h4>
+<p>Source: https://www.worldvaluessurvey.org/WVSDocumentationWV7.jsp</p>
+<p>Use: country-level trust variables.</p>
+<p>Raw WVS data may require free registration and license acceptance. Place the downloaded Wave 7 country-pooled file in:</p>
+<pre><code>data_raw/</code></pre>
+<p>Accepted file types include <code>.csv</code>, <code>.dta</code>, <code>.sav</code>, <code>.xlsx</code>, and <code>.zip</code>, depending on what was downloaded.</p>
+<p>Generated processed files:</p>
+<ul><li><code>data_processed/wvs_wave7_country_trust.csv</code></li><li><code>data_processed/wvs_trust_taxonomy_country.csv</code></li><li><code>data_processed/wvs_fieldwork_timing_country.csv</code></li></ul>
+<p>Variable audit:</p>
+<ul><li><code>outputs/wvs_variable_audit.json</code></li><li><code>outputs/test003_trust_taxonomy_audit.json</code></li></ul>
+<h4 id="our-world-in-data-covid-19">Our World in Data COVID-19</h4>
+<p>Source CSV: https://covid.ourworldindata.org/data/owid-covid-data.csv Source repository: https://github.com/owid/covid-19-data</p>
+<p>Use: COVID outcomes and controls including vaccination, mortality, GDP per capita, HDI, median age, population density, hospital beds, and policy stringency where available.</p>
+<p>Generated processed file:</p>
+<ul><li><code>data_processed/owid_covid_country.csv</code></li></ul>
+<h4 id="world-governance-indicators">World Governance Indicators</h4>
+<p>Source: https://www.worldbank.org/en/publication/worldwide-governance-indicators</p>
+<p>Use: state-capacity controls and institutional quality proxies.</p>
+<p>Generated processed file:</p>
+<ul><li><code>data_processed/wgi_state_capacity_2019.csv</code></li></ul>
+<h4 id="yougov-imperial-covid-19-behaviour-tracker">YouGov / Imperial COVID-19 Behaviour Tracker</h4>
+<p>Use: behavioral resistance and trust-in-health-authority proxies where available.</p>
+<p>Because public archive availability can vary, local raw files should be placed under:</p>
+<pre><code>data_raw/yougov_behavior_tracker/</code></pre>
+<p>Generated processed files:</p>
+<ul><li><code>data_processed/yougov_behavior_country.csv</code></li><li><code>data_processed/yougov_behavior_country_phase_long.csv</code></li><li><code>data_processed/aethercore_test002_behavioral_merged.csv</code></li></ul>
+<h3 id="constructed-variables">Constructed Variables</h3>
+<p>Core trust variables:</p>
+<ul><li><code>trust_generalized</code>: generalized interpersonal trust from WVS.</li><li><code>trust_institutions</code>: average trust across selected centralized institutions.</li><li><code>trust_experts</code>: expert trust proxy where available, generally based on trust in universities, science/technology confidence, doctors, or adjacent WVS items depending on data availability.</li><li><code>trust_density_composite</code>: standardized composite of available trust variables.</li><li><code>centralized_trust</code>: institutional/government/legal/health authority trust grouping.</li><li><code>decentralized_trust</code>: interpersonal/community/social trust grouping.</li><li><code>centralization_gap</code>: decentralized trust minus centralized trust.</li></ul>
+<p>COVID outcome variables:</p>
+<ul><li><code>vaccination_rate</code></li><li><code>vaccination_rate_2021</code></li><li><code>non_vaccinated_share</code></li><li><code>excess_mortality</code></li><li><code>deaths_per_million</code></li><li><code>acute_deaths_per_million</code></li><li><code>recovery_deaths_per_million</code></li></ul>
+<p>Controls:</p>
+<ul><li><code>gdp_per_capita</code></li><li><code>human_development_index</code></li><li><code>median_age</code></li><li><code>population_density</code></li><li><code>hospital_beds_per_thousand</code></li><li><code>stringency_index</code></li><li>WGI state-capacity proxies where available.</li></ul>
+<p>Behavioral variables:</p>
+<ul><li>vaccine refusal or non-uptake proxies.</li><li>mask refusal or non-mask-use proxies.</li><li>health authority trust.</li><li>belief that government control measures are excessive.</li><li>pre-shock, acute-shock, and recovery-phase aggregates where available.</li></ul>
+<h3 id="test-suite">Test Suite</h3>
+<h4 id="test-001-core-trust-density-models">Test 001: Core Trust Density Models</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_analysis.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test001_merged.csv</code></li><li><code>outputs/regression_results.csv</code></li><li><code>outputs/model_comparison.csv</code></li><li><code>figures/coefficient_plot.png</code></li><li><code>figures/correlation_heatmap.png</code></li><li><code>report/aethercore_test_001_report.md</code></li></ul>
+<h4 id="test-002-behavioral-resistance">Test 002: Behavioral Resistance</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_behavioral_test002.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test002_behavioral_merged.csv</code></li><li><code>outputs/test002_behavioral_regression_results.csv</code></li><li><code>figures/test002_behavior_coefficient_plot.png</code></li><li><code>report/aethercore_test_002_behavioral_resistance.md</code></li></ul>
+<h4 id="test-003-trust-taxonomy">Test 003: Trust Taxonomy</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_trust_taxonomy_test003.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test003_trust_taxonomy_merged.csv</code></li><li><code>outputs/test003_trust_taxonomy_regression_results.csv</code></li><li><code>figures/test003_taxonomy_coefficient_plot.png</code></li><li><code>report/aethercore_test_003_trust_taxonomy.md</code></li></ul>
+<h4 id="test-004-robustness">Test 004: Robustness</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_robustness_test004.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>outputs/test004_robustness_results.csv</code></li><li><code>outputs/test004_leave_one_out.csv</code></li><li><code>outputs/test004_leave_one_out_summary.csv</code></li><li><code>figures/test004_robustness_coefficients.png</code></li><li><code>report/aethercore_test_004_robustness.md</code></li></ul>
+<h4 id="test-005-timing-and-state-capacity">Test 005: Timing and State Capacity</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_timing_statecapacity_test005.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test005_timing_statecapacity_merged.csv</code></li><li><code>outputs/test005_timing_statecapacity_results.csv</code></li><li><code>report/aethercore_test_005_timing_statecapacity.md</code></li></ul>
+<h4 id="test-006-mechanism-interactions">Test 006: Mechanism Interactions</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_mechanism_test006.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test006_mechanism_merged.csv</code></li><li><code>outputs/test006_mechanism_interactions_results.csv</code></li><li><code>figures/test006_mechanism_coefficients.png</code></li><li><code>report/aethercore_test_006_mechanism_interactions.md</code></li></ul>
+<h4 id="test-007-strict-pre-shock-trust-baseline">Test 007: Strict Pre-Shock Trust Baseline</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_preshock_test007.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test007_preshock_only.csv</code></li><li><code>data_processed/aethercore_test007_samples_long.csv</code></li><li><code>outputs/test007_preshock_regression_results.csv</code></li><li><code>outputs/test007_all_vs_preshock_comparison.csv</code></li><li><code>outputs/test007_preshock_summary.json</code></li><li><code>figures/test007_preshock_coefficients.png</code></li><li><code>report/aethercore_test_007_preshock_baseline.md</code></li></ul>
+<p>Key result: when countries with WVS fieldwork in 2020 or later are excluded, the pre-shock subset preserves the direction of all comparable key trust-topology coefficients from the all-Wave-7 sample. Mortality models remain especially consistent; vaccination models keep the expected direction but lose precision in several specifications because the strict pre-shock sample is smaller.</p>
+<h4 id="test-008-post-shock-trust-topology-and-sphere-of-fear-proxy">Test 008: Post-Shock Trust Topology and Sphere of Fear Proxy</h4>
+<p>Script:</p>
+<pre><code>python scripts\run_postshock_sphere_test008.py</code></pre>
+<p>Main outputs:</p>
+<ul><li><code>data_processed/aethercore_test008_postshock_sphere.csv</code></li><li><code>outputs/test008_group_differences.csv</code></li><li><code>outputs/test008_postshock_sphere_regression_results.csv</code></li><li><code>outputs/test008_postshock_sphere_summary.json</code></li><li><code>figures/test008_centralization_gap_by_timing.png</code></li><li><code>figures/test008_sphere_proxy_by_timing.png</code></li><li><code>figures/test008_sphere_vs_deaths.png</code></li><li><code>figures/test008_misalignment_vs_deaths.png</code></li><li><code>figures/test008_misalignment_vs_nonvaccinated.png</code></li><li><code>report/aethercore_test_008_postshock_sphere.md</code></li></ul>
+<p>Key result: pandemic-overlap WVS countries do not show a higher average Sphere-of-Fear trust-topology score than strict pre-shock countries. The stronger signal is conditional: within the pandemic-overlap group, higher fear-topology and misalignment scores predict worse mortality and vaccination outcomes. This refines the hypothesis away from &quot;all post-shock societies collapse into fear&quot; and toward &quot;fear topology is harmful where it appears.&quot;</p>
+<h3 id="reproduction">Reproduction</h3>
+<p>Install dependencies:</p>
+<pre><code>python --version
+python -m pip install -r requirements.txt</code></pre>
+<p>Run all tests from this directory:</p>
+<pre><code>python scripts\run_analysis.py
+python scripts\run_behavioral_test002.py
+python scripts\run_trust_taxonomy_test003.py
+python scripts\run_robustness_test004.py
+python scripts\run_timing_statecapacity_test005.py
+python scripts\run_mechanism_test006.py
+python scripts\run_preshock_test007.py
+python scripts\run_postshock_sphere_test008.py</code></pre>
+<h3 id="raw-data-policy">Raw Data Policy</h3>
+<p>The following are intentionally <strong>not</strong> committed:</p>
+<ul><li>WVS raw country-pooled files.</li><li>OWID raw COVID download.</li><li>WGI archive files.</li><li>YouGov/Imperial raw behavioral files.</li></ul>
+<p>Reasons:</p>
+<ul><li>Raw files are large.</li><li>Some sources have license or registration requirements.</li><li>GitHub is not the correct archival location for large raw public datasets.</li></ul>
+<p>The tracked <code>data_processed/</code> files are country-level derived datasets suitable for review and replication checks.</p>
+<h3 id="generated-artifact-policy">Generated Artifact Policy</h3>
+<p>This repository intentionally tracks selected generated artifacts because the raw source datasets are excluded and some outputs are the published research record.</p>
+<p>Tracked generated artifacts:</p>
+<ul><li><code>data_processed/*.csv</code></li><li><code>outputs/*.csv</code></li><li><code>outputs/*.json</code></li><li><code>figures/*.png</code></li><li><code>report/*.md</code></li></ul>
+<p>Non-tracked local artifacts should include raw source downloads, local environments, caches, and exploratory exports that are not part of the published result set.</p>
+<p>See <code>ARTIFACT_POLICY.md</code> for the full review and commit policy.</p>
+<h3 id="main-scientific-cautions">Main Scientific Cautions</h3>
+<ul><li>This is observational, country-level analysis.</li><li>Correlation is not causation.</li><li>WVS fieldwork timing varies by country, so trust measures are not a perfect pre-shock baseline everywhere.</li><li>Country-level aggregation can hide within-country variation.</li><li>Trust variables are sensitive to coding decisions and survey-item availability.</li><li>Behavioral tracker data availability differs across countries and waves.</li><li>Results should be treated as evidence for further testing, not final confirmation.</li></ul>
+<h3 id="publication-artifacts">Publication Artifacts</h3>
+<ul><li>Empirical white paper PDF: <code>../../docs/pdf/aethercore-empirical-trust-density-covid.pdf</code></li><li>LaTeX source: <code>../../latex/documents/aethercore-empirical-trust-density-covid.tex</code></li><li>Main report: <code>report/aethercore_test_001_report.md</code></li><li>Follow-up test reports: <code>report/aethercore_test_002_behavioral_resistance.md</code> through <code>report/aethercore_test_006_mechanism_interactions.md</code></li><li>Strict pre-shock report: <code>report/aethercore_test_007_preshock_baseline.md</code></li><li>Post-shock Sphere of Fear report: <code>report/aethercore_test_008_postshock_sphere.md</code></li></ul>
+      </article>
+    </div>
+    <nav class="walk" aria-label="More from the Library">
+      <a class="walk-prev" href="aethercore-white-paper.html"><span>Previous</span>The AetherCore White Paper, Volume I</a>
+      <a class="walk-all" href="index.html">The whole Library</a>
+      <a class="walk-next" href="aethercore-review-packet.html"><span>Next</span>AetherCore External Review Packet</a>
+    </nav>
+  </main>
+
+  <footer class="site">
+    <p>Every Library page shows the complete original writing from the Federation’s public research and doctrine record. Drafts, plans and hopes are labelled as such.</p>
+    <p><a href="../index.html">Home</a> · <a href="../tree/index.html">The Tree</a> · <a href="../library/index.html">Library</a> · <a href="https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust">The research and doctrine record</a></p>
+  </footer>
+  <script type="module" src="library.js"></script>
+</body>
+</html>

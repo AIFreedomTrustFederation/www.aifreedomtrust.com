@@ -8,7 +8,7 @@ CANONICAL_ORIGIN = "https://aifreedomtrust.com"
 # Public pages outside the repository root.
 EXTRA_PUBLIC_PAGES = ("docs/organization-map.html",)
 # Directories whose *.html files are all public pages (generated Tree pages).
-PUBLIC_PAGE_DIRS = ("tree",)
+PUBLIC_PAGE_DIRS = ("tree", "library")
 # Root HTML files that are build artifacts or fixtures rather than public pages.
 EXCLUDED_PAGES: frozenset[str] = frozenset()
 

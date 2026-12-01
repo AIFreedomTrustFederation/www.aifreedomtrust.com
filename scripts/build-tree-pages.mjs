@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
+import { esc, head, siteHeader, siteFooter } from './site-shell.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'tree');
@@ -56,7 +57,6 @@ const RELATION = {
 };
 
 // ----------------------------------------------------------------- helpers
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nodes = manifest.nodes;
 const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
 const refs = Object.fromEntries(manifest.sourceRefs.map(r => [r.id, r]));
@@ -75,38 +75,9 @@ function relations(id) {
   return { into, out };
 }
 
-const HEAD = (title, description, canonicalPath, depth) => `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#020305">
-  <title>${esc(title)}</title>
-  <meta name="description" content="${esc(description)}">
-  <link rel="canonical" href="https://aifreedomtrust.com/${canonicalPath}">
-  <meta property="og:title" content="${esc(title)}">
-  <meta property="og:description" content="${esc(description)}">
-  <link rel="icon" href="${depth}assets/living-spectrum/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tree.css">
-</head>`;
-
-const SITE_HEADER = depth => `
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="site">
-    <a class="brand" href="${depth}index.html"><span class="mark" aria-hidden="true"></span>AI Freedom Trust Federation</a>
-    <nav aria-label="Main">
-      <a href="${depth}index.html#umbrella">Our vision</a>
-      <a href="index.html" aria-current="${depth ? 'page' : 'false'}">The Tree</a>
-      <a href="${depth}index.html#projects">Our works</a>
-      <a href="${depth}index.html#docs-title">Library</a>
-    </nav>
-  </header>`;
-
-const FOOTER = depth => `
-  <footer class="site">
-    <p>The Tree of Emergence is shared by the AI Freedom Trust Federation as a way of seeing how everything is connected. It mixes science, philosophy, belief and hope — each page tells you which is which.</p>
-    <p><a href="${depth}index.html">Home</a> · <a href="index.html">The whole Tree</a> · <a href="${SOURCE_REPO}/blob/${SOURCE_COMMIT}/civilization/TREE_OF_EMERGENCE.md">Read the original Tree document</a></p>
-  </footer>`;
+const HEAD = (title, description, canonicalPath, depth) => head({ title, description, canonicalPath, depth, styles: ['tree.css'] });
+const SITE_HEADER = depth => siteHeader({ depth, section: 'tree' });
+const FOOTER = depth => siteFooter({ depth, note: 'The Tree of Emergence is shared by the AI Freedom Trust Federation as a way of seeing how everything is connected. It mixes science, philosophy, belief and hope — each page tells you which is which.', links: [[`${SOURCE_REPO}/blob/${SOURCE_COMMIT}/civilization/TREE_OF_EMERGENCE.md`, 'Read the original Tree document']] });
 
 const certaintyChip = c => {
   const k = CERTAINTY[c] ?? { label: c, tone: 'view' };

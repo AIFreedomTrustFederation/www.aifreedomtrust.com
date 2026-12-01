@@ -17,6 +17,7 @@ The site has no build step. Two hosts publish `main`:
 | Root `*.html`, `*.css`, `*.js`, `*.mjs` | Except `*.test.*` and `*-acceptance.*` harnesses |
 | `robots.txt`, `sitemap.xml`, `_headers` | |
 | `assets/`, `data/`, `docs/` | `docs/` is public documentation linked from the pages |
+| `library/` | Generated Library pages (`node scripts/build-library-pages.mjs`) from `data/library/sources/` |
 | `tree/` | Generated Tree of Emergence pages (`node scripts/build-tree-pages.mjs`) from `data/tree-of-emergence/tree.manifest.json` |
 
 Everything else stays out of the Cloudflare upload: `.git`, `.github`, `.aift`,

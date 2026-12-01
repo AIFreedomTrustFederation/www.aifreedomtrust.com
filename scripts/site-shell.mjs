@@ -1,0 +1,45 @@
+// Shared header, menu and footer for generated newcomer pages (/tree/, /library/).
+// One plain menu across the site: Our vision · The Tree · Our works · Library.
+
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** depth: '../' for pages one folder below the site root. section: 'tree' | 'library'. */
+export function head({ title, description, canonicalPath, depth = '../', styles = [] }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#020305">
+  <title>${esc(title)}</title>
+  <meta name="description" content="${esc(description)}">
+  <link rel="canonical" href="https://aifreedomtrust.com/${canonicalPath}">
+  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(description)}">
+  <link rel="icon" href="${depth}assets/living-spectrum/icon.svg" type="image/svg+xml">
+${styles.map(s => `  <link rel="stylesheet" href="${s}">`).join('\n')}
+</head>`;
+}
+
+export function siteHeader({ depth = '../', section }) {
+  const item = (href, label, key) => `<a href="${href}"${section === key ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <a class="brand" href="${depth}index.html"><span class="mark" aria-hidden="true"></span>AI Freedom Trust Federation</a>
+    <nav aria-label="Main">
+      ${item(`${depth}index.html#umbrella`, 'Our vision', 'vision')}
+      ${item(`${depth}tree/index.html`, 'The Tree', 'tree')}
+      ${item(`${depth}index.html#projects`, 'Our works', 'works')}
+      ${item(`${depth}library/index.html`, 'Library', 'library')}
+    </nav>
+  </header>`;
+}
+
+export function siteFooter({ depth = '../', note, links = [] }) {
+  return `
+  <footer class="site">
+    <p>${note}</p>
+    <p>${[[`${depth}index.html`, 'Home'], [`${depth}tree/index.html`, 'The Tree'], [`${depth}library/index.html`, 'Library'], ...links].map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join(' · ')}</p>
+  </footer>`;
+}
