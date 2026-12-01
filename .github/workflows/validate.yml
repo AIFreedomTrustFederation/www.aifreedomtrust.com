@@ -66,6 +66,10 @@
           "run": "node scripts/build-pages-map.mjs --check"
         },
         {
+          "name": "Older-page site bar and Living Universe guide tests",
+          "run": "node --test tests/site-bar.test.mjs tests/living-universe-guide.test.mjs"
+        },
+        {
           "name": "Verify clean checkout and workflow commit",
           "run": "set -euo pipefail\nif [ -n \"$(git status --porcelain)\" ]; then\n  echo \"Refusing portal validation: checkout is dirty\" >&2\n  exit 1\nfi\nif [ \"$(git rev-parse HEAD)\" != \"${{ github.sha }}\" ]; then\n  echo \"Refusing portal validation: checkout HEAD differs from workflow commit\" >&2\n  exit 1\nfi"
         }

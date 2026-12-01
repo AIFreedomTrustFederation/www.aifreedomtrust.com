@@ -1,0 +1,16 @@
+/* "On this page" guide for living-universe.html. Structure only: links to existing
+   section ids, each labelled with that section's own heading. */
+.lu-guide{margin:1.6rem 0 1.4rem;border:1px solid #ffffff2e;border-radius:18px;background:#0a1426d9;padding:1rem clamp(1rem,2.4vw,1.5rem)}
+.lu-guide>h2{font:600 1rem/1.3 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#64f5dc;margin:0 0 .8rem}
+.lu-guide__groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem 1.4rem;margin:0;padding:0;list-style:none}
+.lu-guide__group h3{margin:0 0 .45rem;font:600 .98rem/1.3 Georgia,serif;color:#f9d489}
+.lu-guide__group ol{margin:0;padding:0;list-style:none;display:grid;gap:.15rem}
+.lu-guide__group a{display:block;padding:.32rem 0;color:#d9e6f7;text-decoration:none;line-height:1.35;border-bottom:1px solid transparent}
+.lu-guide__group a:hover{color:#fff;border-bottom-color:#64f5dc66}
+.lu-guide__group a:focus-visible{outline:2px solid #f9d489;outline-offset:2px;border-radius:4px}
+#journey-heading,#provenance-heading,#node-title,#path-title,#milestone-title,#universe-index,
+#world-quests,#evidence-odyssey,#world-lineage-theatre,#genesis-bridge,#evidence-garden,#lineage-observatory,
+#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio{scroll-margin-top:1rem}
+@media(max-width:1000px){.lu-guide__groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.lu-guide__groups{grid-template-columns:1fr}.lu-guide__group a{padding:.5rem 0}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
