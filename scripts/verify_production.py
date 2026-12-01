@@ -167,6 +167,15 @@ _CF_RUM = re.compile(rb"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare 
 _CF_EMAIL_JS = re.compile(rb'<script data-cfasync="false" src="/cdn-cgi/scripts/[^"]+/cloudflare-static/email-decode\.min\.js"></script>')
 _CF_EMAIL_SPAN = re.compile(rb'<(span|a) class="__cf_email__" (?:href="/cdn-cgi/l/email-protection" )?data-cfemail="([0-9a-f]+)">\[email(?:&#160;|\xc2\xa0| )protected\]</\1>')
 _CF_EMAIL_HREF = re.compile(rb'/cdn-cgi/l/email-protection#([0-9a-f]+)')
+# Agent-discovery metadata Cloudflare adds to <head> (<meta name="agent:...">).
+_CF_AGENT_META = re.compile(rb'\s*<meta name="agent:[A-Za-z0-9_:-]+" content="[^"]*"\s*/?>')
+_BETWEEN_TAGS = re.compile(rb">\s+<")
+
+
+def equivalent(served: bytes, release: bytes) -> bool:
+    """True when the only differences are Cloudflare agent meta tags and whitespace between tags."""
+    a = _BETWEEN_TAGS.sub(b"><", _CF_AGENT_META.sub(b"", served))
+    return a == _BETWEEN_TAGS.sub(b"><", release)
 
 
 def _decode_cfemail(hexstr: bytes) -> bytes:
@@ -265,6 +274,8 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
     if expected is None:
         result.verdict = "missing"
         result.problems.append(f"{path}: not in the staged release")
+    elif got.sha256 != expected and equivalent(normalize(got.body)[0], (site / rel).read_bytes()):
+        result.edge_rewrites.append("agent-meta")  # identical apart from Cloudflare's agent metadata
     elif got.sha256 != expected:
         fresh = fetch(busted(url))
         if fresh.sha256 == expected:
