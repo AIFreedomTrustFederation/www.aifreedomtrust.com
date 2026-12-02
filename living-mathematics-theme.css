@@ -1,0 +1,42 @@
+/* Living Mathematics (living-mathematics.html) on the newcomer look shared with
+   evidence-quest-atlas.html, evidence-expedition.html, living-universe.html and semantic-scene.html.
+   Linked in <body> after the inline style block, so it only restyles the page.
+   No id, script or behaviour changes. The seed colours (gold/green) are drawn by the script and kept. */
+:root{--lm-bg:#05070d;--lm-panel:#0b111c;--lm-panel2:#0e1624;--lm-line:rgba(220,230,255,.12);--lm-ink:#eef2ff;--lm-muted:#a9b3cc;--lm-soft:#c9d1e4;--lm-accent:#9bf5be;--lm-focus:#62ED96;--lm-gold:#f8ce78;
+--lm-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--lm-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--lm-gutter:max(5vw,16px);color-scheme:dark;background:var(--lm-bg)}
+html{background:var(--lm-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--lm-bg) 55%) fixed;color:var(--lm-ink);font:17px/1.6 var(--lm-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--lm-focus)!important;outline-offset:3px}
+
+/* One reading column, one gutter. */
+main{max-width:760px;margin:0 auto;padding:clamp(18px,3vw,40px) var(--lm-gutter) 8px}
+body>.related{box-sizing:border-box;width:calc(100% - 2 * var(--lm-gutter));max-width:calc(760px - 2 * var(--lm-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+main>.eyebrow{font-size:14px;color:var(--lm-muted);margin:0 0 14px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--lm-display);color:var(--lm-ink);letter-spacing:-.01em;margin:0 0 12px}
+main>.lede{font-size:18px;color:var(--lm-soft);max-width:65ch;margin:0 0 24px}
+
+/* Headings: one calm serif. */
+main h2{font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--lm-display);color:var(--lm-ink);margin:0 0 8px}
+main p{color:var(--lm-soft)}
+main strong{color:var(--lm-ink)}
+section{margin:0 0 32px}
+
+/* The interactive panel: one calm surface. */
+.panel{background:var(--lm-panel);border:1px solid var(--lm-line);border-radius:20px;padding:clamp(16px,3vw,24px)}
+svg{background:#070b13;border:1px solid var(--lm-line);border-radius:14px;margin-top:16px}
+label{margin:12px 0 6px;color:var(--lm-soft)}
+output{color:var(--lm-gold);font-variant-numeric:tabular-nums}
+input[type=range]{min-height:44px;accent-color:var(--lm-accent)}
+button{background:var(--lm-panel2);color:var(--lm-ink);border:1px solid var(--lm-line);border-radius:10px;min-height:44px;padding:0 16px;font-family:var(--lm-text)}
+button:hover{background:#13202f}
+#explain{margin:12px 0 0;color:var(--lm-muted)}
+
+/* Related pages (replaces the old in-page back links). */
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:40px;padding-top:20px;border-top:1px solid var(--lm-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}main>.lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){.panel,svg{border:1px solid CanvasText}}
