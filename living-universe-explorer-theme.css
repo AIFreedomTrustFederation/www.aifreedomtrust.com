@@ -1,0 +1,61 @@
+/* Tree of Emergence explorer (living-universe-explorer.html) on the newcomer look shared with
+   living-universe-expedition.html, living-universe-2.html, atlas.html and the other redesigned pages.
+   Linked after the inline style block and living-universe-spectrum.css (which other pages share and is
+   not changed), so it only restyles this page. No id, script or behaviour changes.
+   Stage colours (--accent per node, root → fruit) are kept. */
+:root{--lux-bg:#05070d;--lux-panel:#0b111c;--lux-panel2:#0e1624;--lux-line:rgba(220,230,255,.14);--lux-ink:#eef2ff;--lux-muted:#a9b3cc;--lux-soft:#c9d1e4;--lux-accent:#9bf5be;--lux-focus:#62ED96;
+--lux-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--lux-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--lux-gutter:max(4vw,16px);--lux-width:1280px;
+--muted:var(--lux-muted);color-scheme:dark;background:var(--lux-bg)}
+html{background:var(--lux-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--lux-bg) 55%) fixed;color:var(--lux-ink);font:17px/1.6 var(--lux-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+p{color:var(--lux-soft)}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--lux-focus)!important;outline-offset:3px}
+.node:focus-visible{outline:none!important}
+.node[aria-pressed=true] circle,.node:focus-visible circle,.lineage-cinema .path-node[aria-current=step] circle,.lineage-cinema .path-node:focus-visible circle{stroke:var(--lux-focus);filter:none}
+.edge.focus,.lineage-cinema .path-edge{stroke:var(--lux-accent)}
+.skip:focus{background:var(--lux-panel2);border:1px solid var(--lux-line);border-radius:10px;color:var(--lux-ink);z-index:1000}
+
+/* One column width and gutter for main and the related row. */
+main.layout{max-width:var(--lux-width);margin:0 auto;padding:clamp(18px,3vw,40px) var(--lux-gutter) 8px;gap:16px}
+body>.related{box-sizing:border-box;width:calc(100% - 2 * var(--lux-gutter));max-width:calc(var(--lux-width) - 2 * var(--lux-gutter));margin:28px auto 40px}
+
+/* Opening (was the page's own header). */
+.lux-opening{margin:0 0 12px}
+.lux-opening .eyebrow{font-size:14px;color:var(--lux-muted);text-transform:none;letter-spacing:0;margin:0 0 10px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--lux-display);color:var(--lux-ink);letter-spacing:-.01em;margin:0 0 12px}
+.lux-opening .lede{font-size:18px;color:var(--lux-soft);max-width:70ch;margin:0}
+
+/* Headings: one calm serif, no gold. */
+main h2,.detail h2{font:500 clamp(1.35rem,2.6vw,1.7rem)/1.25 var(--lux-display);color:var(--lux-ink);margin:.1rem 0 .7rem}
+main h3,.atlas-card h3{font-family:var(--lux-display);font-weight:500;color:var(--lux-ink)}
+.quest strong,.evidence-workbench .audit strong{color:var(--lux-ink)}
+
+/* Panels: one calm surface. */
+.panel{background:var(--lux-panel)!important;border:1px solid var(--lux-line)!important;border-radius:18px;box-shadow:none!important;backdrop-filter:none}
+:is(.status,.detail,.quest,.atlas-card,.journey-theatre,.evidence-workbench .audit,.journal,.dossier-handoff,.lineage .step,.journal-step,.minimap){background:var(--lux-panel2)!important;box-shadow:none}
+:is(.status,.quest,.atlas-card,.journey-theatre,.evidence-workbench .audit,.journal,.dossier-handoff,.minimap){border-color:var(--lux-line)!important}
+.journey-theatre:before{opacity:.12}
+.detail{border-left-color:var(--lux-accent)}
+.journal-step[data-visited=true]{border-color:var(--lux-accent)}
+:is(.scene,.lineage-cinema .route-canvas){background:repeating-radial-gradient(circle at 50% 50%,transparent 0 48px,#c1e9ff0d 49px 50px),radial-gradient(ellipse at center,#0f1d2a,var(--lux-panel) 72%);border-color:var(--lux-line)}
+.minimap{background:var(--lux-panel2)}
+
+/* Controls: calm buttons, 44px targets, green for the current/pressed state. Stage top borders kept. */
+button{background:var(--lux-panel2);color:var(--lux-ink);border-color:var(--lux-line);border-radius:10px;min-height:44px;font-family:var(--lux-text)}
+button:not(:disabled):hover{background:#13202f;border-color:var(--lux-accent);box-shadow:none;transform:none}
+:is(.stage-buttons,.journey-rail,.journey-results) button{border-color:var(--lux-line)}
+.stage-buttons button,.journey-stop{border-top-color:var(--accent)}
+button[aria-pressed=true],.stage-buttons button[aria-pressed=true],.evidence-workbench .route-choices button[aria-pressed=true]{background:#13202f;border-color:var(--lux-accent);box-shadow:none}
+:is(.journey-stop,.evidence-workbench .route-step,.lineage-cinema .path-list button)[aria-current=step]{background:#13202f;border-color:var(--lux-accent);box-shadow:0 0 0 2px var(--lux-accent)}
+.journey-stop,.journey-results button,.evidence-workbench .route-step,.lineage-cinema .path-list button{background:var(--lux-panel2)}
+:is(input,select,.toolbar input,.evidence-workbench select){background:var(--lux-panel2);border:1px solid var(--lux-line);border-radius:10px;color:var(--lux-ink);min-height:44px}
+.dossier-handoff a{border-color:var(--lux-accent);color:var(--lux-ink)}
+#evidence-handoff,.atlas-card .route-link,.journey a,.evidence-workbench .audit a{display:inline-flex;align-items:center;min-height:44px}
+
+/* Related pages (replaces the old in-page header link). */
+.related{display:flex;flex-wrap:wrap;gap:4px 20px;padding-top:20px;border-top:1px solid var(--lux-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}.lux-opening .lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){.panel{border:1px solid CanvasText!important}}
