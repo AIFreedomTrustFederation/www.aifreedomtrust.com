@@ -14,7 +14,9 @@ const ROOT = new URL('../../', import.meta.url);
 const KEYS = { journey: 'aift.world.journey', saved: 'aift.world.saved', calm: 'aift.world.calm', remember: 'aift.world.remember' };
 const MAX_JOURNEY = 12;
 // Pages whose own controls occupy the bottom edge get the HUD at the top right instead.
-const TOP_HUD = /\/living-spectrum(\.html)?$/;
+// Pages whose own controls sit at the bottom of a phone screen: the HUD moves to the top.
+// cinematic-world: its provenance compass and voyage toggle were covered at 360–390px.
+const TOP_HUD = /\/(living-spectrum|cinematic-world)(\.html)?$/;
 
 /** Real places only. `status` marks what is not yet a working experience. */
 export const PLACES = [

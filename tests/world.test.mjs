@@ -59,3 +59,9 @@ test('the world layer is on every public page except the byte-preserved release'
   }
   assert.doesNotMatch(read('living-universe-full.html'), /assets\/world\//);
 });
+
+test('the HUD moves to the top on pages with bottom-edge controls', () => {
+  const re = new RegExp(js.match(/const TOP_HUD = \/(.+)\/;/)[1]);
+  for (const p of ['/living-spectrum.html', '/living-spectrum', '/cinematic-world.html', '/cinematic-world']) assert.ok(re.test(p), p);
+  for (const p of ['/', '/index.html', '/tree/index.html', '/living-universe.html']) assert.ok(!re.test(p), p);
+});
