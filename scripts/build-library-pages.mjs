@@ -28,8 +28,11 @@ export const GROUPS = {
   research: { name: 'Research', intro: 'Early studies that test ideas against real data. Exploratory: they look for patterns and do not claim proof.' },
 };
 
-// slug, source path (or null for PDF-only), group, optional PDF file name.
+// slug, source path (or null for PDF-only), group, optional PDF file name,
+// optional title, optional source commit (when a writing is vendored from a
+// different AI-Freedom-Trust commit than SOURCE_COMMIT).
 export const DOCS = [
+  ['founders-covenant', 'docs/founders-covenant/AIFT-FC-001.md', 'teachings', undefined, undefined, 'e879e14'],
   ['overview', 'README.md', 'teachings'],
   ['prime-directive', 'FEDERATION-PRIME-DIRECTIVE.md', 'teachings'],
   ['covenant-loop', 'SOP-ALOHA-001.md', 'teachings'],
@@ -65,10 +68,11 @@ export const DOCS = [
   ['aethercore-test-006', 'research/aethercore-test-001/report/aethercore_test_006_mechanism_interactions.md', 'research'],
   ['aethercore-test-007', 'research/aethercore-test-001/report/aethercore_test_007_preshock_baseline.md', 'research'],
   ['aethercore-test-008', 'research/aethercore-test-001/report/aethercore_test_008_postshock_sphere.md', 'research'],
-].map(([slug, path, group, pdf, title]) => ({ slug, path, group, pdf, title }));
+].map(([slug, path, group, pdf, title, commit]) => ({ slug, path, group, pdf, title, commit }));
 
 // Plain explanations beside each document's own status line (never replacing it).
 const STATUS_PLAIN = [
+  [/founder-authored personal declaration/i, 'The founder’s own words about why the Federation exists. A personal letter, not a rule, a legal document or a financial promise. This page shows a reading excerpt; the complete letter is still being prepared.'],
   [/awaiting external review/i, 'Shared openly so outside experts can check it. No outside review has been completed yet.'],
   [/doctrine draft|foundational doctrine|constitutional doctrine/i, 'A working draft of the Federation’s teaching. It may still change.'],
   [/draft basis for future constitution/i, 'Draft wording that may later be adapted into the Constitution. Not yet adopted.'],
@@ -168,7 +172,7 @@ function load(doc) {
   const title = doc.title ?? (md.match(/^#\s+(.+)$/m)?.[1] ?? doc.slug).replace(/[*_`]/g, '').trim();
   const status = md.match(/^\s*(?:\*\*)?Status:?(?:\*\*)?:?\s*(.+)$/mi)?.[1]?.replace(/[*_`]/g, '').trim() ?? null;
   const body = md.replace(/^#\s+.+$/m, '');
-  const paras = body.split(/\n\s*\n/).map(p => p.trim()).filter(p => p && !/^(#|\||```|[-*+] |\d+[.)] |>|!\[|<)/.test(p) && !/^(\*\*)?(Status|Scope|Date|Purpose|Last updated|Last reviewed)\b/i.test(p));
+  const paras = body.split(/\n\s*\n/).map(p => p.trim()).filter(p => p && !/^(#|\||```|[-*+] |\d+[.)] |>|!\[|<)/.test(p) && !/^(\*\*)?(Status|Scope|Date|Purpose|Last updated|Last reviewed|Document ID)\b/i.test(p));
   const summary = (paras[0] ?? '').replace(/\s+/g, ' ').replace(/[*_`]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   const words = md.split(/\s+/).length;
   let { html, toc } = markdown(body, doc.path);
@@ -186,7 +190,7 @@ const short = (s, n = 220) => (s.length > n ? s.slice(0, s.lastIndexOf(' ', n)) 
 function docPage(doc, info, prev, next) {
   const group = GROUPS[doc.group];
   const plain = plainStatus(info.status);
-  const source = doc.path ? `${REPO}/blob/${SOURCE_COMMIT}/${doc.path}` : null;
+  const source = doc.path ? `${REPO}/blob/${doc.commit ?? SOURCE_COMMIT}/${doc.path}` : null;
   const pdf = doc.pdf ? PDF + doc.pdf : null;
   return `${head({ title: `${info.title} — Library — AI Freedom Trust Federation`, description: short(info.summary || `${info.title}, from the AI Freedom Trust Federation library.`, 160), canonicalPath: `library/${doc.slug}`, styles: ['../tree/tree.css', 'library.css'] })}
 <body class="library-doc" data-group="${doc.group}">

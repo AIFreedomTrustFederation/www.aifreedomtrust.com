@@ -6,7 +6,7 @@
     "summary",
     "url"
   ],
-  "count": 190,
+  "count": 191,
   "pages": [
     {
       "title": "The Tree of Emergence",
@@ -467,7 +467,7 @@
     {
       "title": "Library",
       "section": "Library",
-      "summary": "Read 35 writings from the AI Freedom Trust Federation: its teachings, papers and early research, each shown in full.",
+      "summary": "Read 36 writings from the AI Freedom Trust Federation: its teachings, papers and early research, each shown in full.",
       "url": "library/"
     },
     {
@@ -577,6 +577,12 @@
       "section": "Library",
       "summary": "The Federation API describes how trust seeds, applications, repositories, manifests, AI stewards, maps, missions, and economy records should communicate.",
       "url": "library/federation-api.html"
+    },
+    {
+      "title": "The Founder's Covenant",
+      "section": "Library",
+      "summary": "To my beloved wife, Kiara, to all the loves who have touched my heart, past, present, and future, to my children, my future children, their children and their…",
+      "url": "library/founders-covenant.html"
     },
     {
       "title": "Federation Governance",
