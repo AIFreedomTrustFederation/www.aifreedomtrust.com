@@ -67,7 +67,7 @@
         },
         {
           "name": "Older-page site bar, Living Universe guide and Constellations tests",
-          "run": "node --test tests/site-bar.test.mjs tests/living-universe-guide.test.mjs tests/constellations.test.mjs tests/root-lineage.test.mjs tests/semantic-scene-page.test.mjs tests/living-universe-page.test.mjs tests/evidence-expedition-page.test.mjs tests/evidence-quest-atlas-page.test.mjs tests/living-mathematics-page.test.mjs tests/portable-evidence-theatre-page.test.mjs tests/release-readiness-page.test.mjs tests/atlas-page.test.mjs tests/living-universe-3-page.test.mjs tests/living-universe-2-page.test.mjs tests/living-spectrum-page.test.mjs tests/home-tree.test.mjs tests/world.test.mjs"
+          "run": "node --test tests/site-bar.test.mjs tests/living-universe-guide.test.mjs tests/constellations.test.mjs tests/root-lineage.test.mjs tests/semantic-scene-page.test.mjs tests/living-universe-page.test.mjs tests/evidence-expedition-page.test.mjs tests/evidence-quest-atlas-page.test.mjs tests/living-mathematics-page.test.mjs tests/portable-evidence-theatre-page.test.mjs tests/release-readiness-page.test.mjs tests/atlas-page.test.mjs tests/living-universe-3-page.test.mjs tests/living-universe-2-page.test.mjs tests/living-universe-expedition-page.test.mjs tests/living-spectrum-page.test.mjs tests/home-tree.test.mjs tests/world.test.mjs"
         },
         {
           "name": "Verify clean checkout and workflow commit",
