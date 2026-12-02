@@ -307,9 +307,16 @@
       insets: () => {
         const panel = $('awaken').getBoundingClientRect();
         const head = document.querySelector('header').getBoundingClientRect();
-        const portrait = innerHeight > innerWidth;
         const landscapeSide = panel.left > innerWidth * 0.4;
-        return { top: portrait ? head.bottom + 8 : 0, bottom: landscapeSide ? 0 : innerHeight - panel.top + 8 };
+        const bottom = landscapeSide ? 0 : innerHeight - panel.top + 8;
+        // Keep the crown below the title block. In landscape, where that can leave
+        // too little room (short phones), keep it below the site bar instead.
+        const portrait = innerHeight > innerWidth;
+        const bar = document.querySelector('.aift-bar')?.getBoundingClientRect();
+        const below = head.bottom + 8;
+        const roomy = innerHeight - below - bottom >= innerHeight * 0.4;
+        const top = portrait || roomy || !bar ? below : bar.bottom + 8;
+        return { top, bottom };
       },
     });
     $('zoom-in').addEventListener('click',()=>renderer.zoomTo(renderer.state.zoom*1.5));
