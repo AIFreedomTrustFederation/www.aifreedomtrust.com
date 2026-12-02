@@ -1,0 +1,68 @@
+/* Theatre of Living Stories (portable-evidence-theatre.html) on the newcomer look shared with
+   living-mathematics.html, evidence-quest-atlas.html, evidence-expedition.html, living-universe.html
+   and semantic-scene.html. Linked in <body> after the inline style block and
+   living-universe-spectrum.css, so it only restyles the page. No id, script or behaviour changes.
+   Stage colours (roots → fruits, via --accent and the script's map colours) are kept: they carry meaning. */
+:root{--pt-bg:#05070d;--pt-panel:#0b111c;--pt-panel2:#0e1624;--pt-line:rgba(220,230,255,.12);--pt-ink:#eef2ff;--pt-muted:#a9b3cc;--pt-soft:#c9d1e4;--pt-accent:#9bf5be;--pt-focus:#62ED96;--pt-gold:#f8ce78;
+--pt-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--pt-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--pt-gutter:max(5vw,16px);color-scheme:dark}
+html{background:var(--pt-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--pt-bg) 55%) fixed;color:var(--pt-ink);font:17px/1.6 var(--pt-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--pt-focus)!important;outline-offset:3px}
+.skip:focus{background:var(--pt-panel);color:var(--pt-ink);border-radius:10px;z-index:10}
+
+/* The spectrum band stays, thinner. */
+body>.ribbon{height:3px;opacity:.85;box-shadow:none}
+
+/* One gutter; results become one column below 800px (inline rule kept). */
+main{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) var(--pt-gutter) 8px}
+body>.related{box-sizing:border-box;width:calc(100% - 2 * var(--pt-gutter));max-width:calc(1180px - 2 * var(--pt-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+main>.eyebrow{font-size:14px;color:var(--pt-muted);margin:0 0 14px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--pt-display);color:var(--pt-ink);letter-spacing:-.01em;margin:0 0 12px}
+main>.lede{font-size:18px;color:var(--pt-soft);max-width:75ch;margin:0 0 24px}
+
+/* Headings: one calm serif. */
+main h2{font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--pt-display);color:var(--pt-ink);margin:1.4rem 0 8px}
+main :is(h3,h4){font-family:var(--pt-text);font-size:1.05rem;color:var(--pt-ink);margin:1.2rem 0 6px}
+main :is(p,li),.muted,.spatial-help{color:var(--pt-soft)}
+.panel h2:first-child{margin-top:0}
+
+/* Panels: one calm surface instead of gradients and heavy shadows. */
+.panel{background:var(--pt-panel);border:1px solid var(--pt-line);border-radius:20px;box-shadow:none;padding:clamp(16px,3vw,24px);margin:0 0 16px}
+.layout{gap:16px}
+.layout>.panel{margin:0}
+.upload{border:1px dashed var(--pt-line);border-radius:14px;background:var(--pt-panel2)}
+.status{background:var(--pt-panel2);border:1px solid var(--pt-line);color:var(--pt-soft)}
+.handoff{background:var(--pt-panel2);border:1px solid var(--pt-line);border-left:4px solid var(--pt-gold);border-radius:16px}
+.handoff-actions a{border:1px solid var(--pt-line);border-radius:10px}
+.stage{background:var(--pt-panel2);border:1px solid var(--pt-line);border-top:4px solid var(--accent);border-radius:12px;color:var(--pt-ink)}
+.stage small{color:var(--pt-muted)}
+.stage[aria-current=step]{box-shadow:inset 0 0 0 1px var(--pt-gold)}
+.lineage article{background:var(--pt-panel2);border:1px solid var(--pt-line);border-left:4px solid var(--accent);border-radius:12px}
+.gaps{color:var(--pt-gold)}
+
+/* The constellation keeps its drawing; only its frame calms down. */
+.map{background:#070b13;border:1px solid var(--pt-line);border-radius:14px}
+.spatial-minimap{background:#070b13;border:1px solid var(--pt-line);border-radius:10px}
+
+/* Controls: 44px targets, green focus and selection. */
+button,input,select{background:var(--pt-panel2);color:var(--pt-ink);border:1px solid var(--pt-line);border-radius:10px;font-family:var(--pt-text);min-height:44px;max-width:100%}
+input[type=file]{padding:8px 0;border:0;background:none}
+.explore-controls :is(input,select){background:var(--pt-panel2);border:1px solid var(--pt-line)}
+.explore-controls label{color:var(--pt-soft)}
+button:hover{background:#13202f}
+button:disabled:hover{background:var(--pt-panel2)}
+.records button{border-left:4px solid var(--accent)}
+.records small{color:var(--pt-muted)}
+.routes button{border-left:4px solid var(--pt-gold)}
+:is(.records,.routes,.spatial-toolbar,.stages) button[aria-pressed=true]{background:#0d2a1c;outline:0;box-shadow:inset 0 0 0 1px var(--pt-accent)}
+.spatial-toolbar output{color:var(--pt-gold);font-variant-numeric:tabular-nums}
+
+/* Related pages (replaces the old page header). */
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:40px;padding-top:20px;border-top:1px solid var(--pt-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}main>.lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){:is(.panel,.stage,.handoff,.lineage article,.map){border:1px solid CanvasText}}
