@@ -27,7 +27,7 @@ export const PAGES = [
   ['constellations.html', 'Interactive map', 'The Federation’s public projects drawn as a night sky. Choose a star to read what it does.'],
   ['living-mathematics.html', 'Reflection', 'A short page on the patterns of growth behind the Tree — and why a mathematical model is never the measure of a life.'],
   ['release-readiness.html', 'Status board', 'Where each project stands before a release: what is checked, what is still open. Nothing on this page approves a release.'],
-  ['evidence-expedition.html', 'Tool', 'A tool for reading a lineage file saved on your own device. It needs that file to show anything; nothing is uploaded.'],
+  ['evidence-expedition.html', 'Tool', 'A tool for tracing how outcomes connect to their sources, using a lineage file saved on your own device or the published Federation map. Nothing is uploaded.'],
   ['evidence-quest-atlas.html', 'Tool', 'Checks what a lineage file saved on your device can actually show. It needs that file; nothing is uploaded.'],
   ['portable-evidence-theatre.html', 'Tool', 'Plays a lineage file from your device as a story, from roots to outcome. It needs that file; nothing is uploaded.'],
   ['living-universe-expedition.html', 'Tool', 'Walks through an evidence file you load from your device, from source to outcome. Nothing is uploaded.'],
