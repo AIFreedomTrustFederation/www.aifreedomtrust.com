@@ -70,7 +70,7 @@ export function apply(html, file, tag, text) {
   // needs to win the cascade, and each page's own last stylesheet stays last.
   const headAt = html.search(/<link\b|<style\b|<\/head>/i);
   if (headAt < 0) throw new Error(`${file}: no <head> content`);
-  html = upsert(html, CSS_START, CSS_END, `${CSS_START}<link rel="stylesheet" href="${depth}site-bar.css">${CSS_END}`, headAt, file);
+  html = upsert(html, CSS_START, CSS_END, `${CSS_START}<link rel="stylesheet" href="${depth}site-bar.css"><link rel="stylesheet" href="${depth}assets/world/world.css"><script type="module" src="${depth}assets/world/world.mjs"></script>${CSS_END}`, headAt, file);
   const m = html.match(/<body[^>]*>/);
   if (!m) throw new Error(`${file}: no <body>`);
   const at = m.index + m[0].length;

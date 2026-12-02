@@ -23,6 +23,7 @@ export function canAnimate(win = window) {
   const nav = win.navigator || {};
   const conn = nav.connection || {};
   if (win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  if (win.document?.documentElement.hasAttribute('data-calm')) return false;
   if (conn.saveData) return false;
   if (/(^|-)2g$/.test(conn.effectiveType || '')) return false;
   if ((nav.deviceMemory ?? 4) < 2 || (nav.hardwareConcurrency ?? 4) < 2) return false;
@@ -38,9 +39,10 @@ async function goLive() {
     mode: 'cinematic', wheelZoom: false, maxZoom: 3.4, primaryFruits: true,
   });
   let paused = storedPause();
+  let calm = document.documentElement.hasAttribute('data-calm');
   let visible = true;
   const apply = () => {
-    if (paused || !visible || document.hidden) renderer.stop(); else renderer.start();
+    if (paused || calm || !visible || document.hidden) renderer.stop(); else renderer.start();
     button.textContent = paused ? 'Play' : 'Pause';
     button.setAttribute('aria-pressed', String(paused));
     button.setAttribute('aria-label', paused ? 'Play the moving Tree' : 'Pause the moving Tree');
@@ -49,6 +51,8 @@ async function goLive() {
   button.addEventListener('click', () => { paused = !paused; storePause(paused); apply(); });
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; apply(); }, { threshold: 0.05 }).observe(figure);
   document.addEventListener('visibilitychange', apply);
+  // Calm mode (world layer) stills the Tree everywhere.
+  window.addEventListener('aift:calm', e => { calm = !!e.detail?.calm; apply(); });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', e => {
     if (e.matches) { renderer.stop(); figure.classList.remove('is-live'); button.hidden = true; }
   });

@@ -67,7 +67,7 @@
         },
         {
           "name": "Older-page site bar, Living Universe guide and Constellations tests",
-          "run": "node --test tests/site-bar.test.mjs tests/living-universe-guide.test.mjs tests/constellations.test.mjs tests/root-lineage.test.mjs tests/semantic-scene-page.test.mjs tests/home-tree.test.mjs"
+          "run": "node --test tests/site-bar.test.mjs tests/living-universe-guide.test.mjs tests/constellations.test.mjs tests/root-lineage.test.mjs tests/semantic-scene-page.test.mjs tests/home-tree.test.mjs tests/world.test.mjs"
         },
         {
           "name": "Verify clean checkout and workflow commit",

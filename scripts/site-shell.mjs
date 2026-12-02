@@ -17,6 +17,10 @@ export const SHARE_META = `  <meta property="og:image" content="${SHARE_IMAGE}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${SHARE_IMAGE}">`;
 
+/** The Living Universe world layer (compass, world map, journey, search, calm mode). */
+export const worldAssets = depth => `  <link rel="stylesheet" href="${depth}assets/world/world.css">
+  <script type="module" src="${depth}assets/world/world.mjs"></script>`;
+
 export function head({ title, description, canonicalPath, depth = '../', styles = [] }) {
   return `<!doctype html>
 <html lang="en">
@@ -34,6 +38,7 @@ export function head({ title, description, canonicalPath, depth = '../', styles 
 ${SHARE_META}
   <link rel="icon" href="${depth}assets/living-spectrum/icon.svg" type="image/svg+xml">
 ${styles.map(s => `  <link rel="stylesheet" href="${s}">`).join('\n')}
+${worldAssets(depth)}
 </head>`;
 }
 

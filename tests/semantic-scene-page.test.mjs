@@ -17,7 +17,8 @@ test('living lineage has one site header, a description and the theme loaded las
 });
 
 test('living lineage keeps its modules in order and every caveat', () => {
-  const mods = [...html.matchAll(/<script type="module" src="([^"]+)">/g)].map(m => m[1]);
+  // The page's own modules, in order (the shared world layer, assets/world/world.mjs, loads separately).
+  const mods = [...html.matchAll(/<script type="module" src="([^"]+)">/g)].map(m => m[1]).filter(src => !src.includes('assets/world/'));
   assert.deepEqual(mods, ['semantic-scene-ui.mjs', 'semantic-journey-studio.mjs', 'semantic-lineage-comparison.mjs',
     'semantic-lineage-paths-ui.mjs', 'semantic-expedition-atlas.mjs', 'semantic-evidence-cockpit.mjs', 'semantic-growth-voyage.mjs',
     'semantic-explorer-navigation.mjs', 'semantic-evidence-quest-board.mjs', 'semantic-living-canopy.mjs',
