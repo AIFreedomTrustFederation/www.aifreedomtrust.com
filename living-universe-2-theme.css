@@ -1,0 +1,65 @@
+/* Living Universe 2.0 · Evidence Observatory (living-universe-2.html) on the newcomer look shared with
+   living-universe-3.html, atlas.html and the other redesigned pages.
+   Linked after the inline style blocks, so it only restyles the page.
+   No id, script or behaviour changes. Stage (root → fruit) colours are kept. */
+:root{--lu2-bg:#05070d;--lu2-panel:#0b111c;--lu2-panel2:#0e1624;--lu2-line:rgba(220,230,255,.14);--lu2-ink:#eef2ff;--lu2-muted:#a9b3cc;--lu2-soft:#c9d1e4;--lu2-accent:#9bf5be;--lu2-focus:#62ED96;
+--lu2-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--lu2-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--lu2-gutter:max(4vw,16px);--lu2-width:1280px;
+color-scheme:dark;background:var(--lu2-bg);--muted:var(--lu2-muted)}
+html{background:var(--lu2-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--lu2-bg) 55%) fixed;color:var(--lu2-ink);font:17px/1.6 var(--lu2-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--lu2-focus)!important;outline-offset:3px}
+.skip:focus{background:var(--lu2-panel2);border:1px solid var(--lu2-line);border-radius:10px;color:var(--lu2-ink);z-index:1000}
+
+/* One column width, one gutter, for main, the skill atlas, the related row and the footer. */
+main{max-width:var(--lu2-width);margin:0 auto;padding:clamp(18px,3vw,40px) var(--lu2-gutter) 8px}
+body>#skill-atlas{box-sizing:border-box;max-width:calc(var(--lu2-width) - 2 * var(--lu2-gutter))!important;width:calc(100% - 2 * var(--lu2-gutter));margin:16px auto!important}
+body>.related,body>footer{box-sizing:border-box;width:calc(100% - 2 * var(--lu2-gutter));max-width:calc(var(--lu2-width) - 2 * var(--lu2-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+.lu2-opening{margin:0 0 28px}
+.lu2-opening .eyebrow,main .eyebrow{font-size:14px;letter-spacing:normal;text-transform:none;color:var(--lu2-muted);margin:0 0 10px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--lu2-display);color:var(--lu2-ink);letter-spacing:-.01em;margin:0 0 12px}
+.lu2-opening .lede{font-size:18px;color:var(--lu2-soft);max-width:70ch;margin:0}
+
+/* Headings: one calm serif, no gold. */
+:is(main,#skill-atlas) h2{font:500 clamp(1.35rem,2.6vw,1.7rem)/1.25 var(--lu2-display);color:var(--lu2-ink);margin:.1rem 0 .7rem}
+:is(main,#skill-atlas) :is(h3,h4,h5){font-family:var(--lu2-display);font-weight:500;color:var(--lu2-ink)}
+.lede,.legend,.status,#nav-position{color:var(--lu2-soft)}
+.legend,.status{color:var(--lu2-muted)}
+
+/* Panels: one calm surface; inline gradients on the launch panel and the atlas give way. */
+:is(.panel,.journey-theatre,.journey-cockpit,.readiness-theatre,.navigation-deck,.canopy-panel){background:var(--lu2-panel)!important;border:1px solid var(--lu2-line)!important;border-radius:18px;box-shadow:none}
+#expedition-launch{border-top:1px solid var(--lu2-line)!important}
+.journey-theatre:before{display:none}
+:is(.theatre-spotlight,.theatre-evidence,.journey-detail,.canopy-inspector,.lineage-cinema .lineage-detail,.notice,.focus-deck,.journey-trail,.receipt-dossier,.fruit-lineage-dossier){background:var(--lu2-panel2)!important;border-color:var(--lu2-line)!important;box-shadow:none}
+:is(.notice,.journey-detail,.theatre-evidence){border-left:3px solid var(--lu2-accent)!important}
+:is(.mission,.quest-card,.readiness-metrics article,.readiness-review article,.canopy-lineage-journey article,.canopy-readiness){background:var(--lu2-panel2)!important;border-color:var(--lu2-line)!important;box-shadow:none}
+:is(.mission h3,.quest-card h3,.readiness-review h3,.theatre-spotlight h3,.canopy-readiness h4,.lineage-cinema h5,.journey-cockpit h2,.fruit-lineage-dossier summary,.receipt-dossier summary){color:var(--lu2-ink)!important}
+.readiness-metrics strong{color:var(--lu2-ink);font-family:var(--lu2-display)}
+.focus-deck output{color:var(--lu2-accent)}
+.lineage-cinema::before{opacity:.6}
+
+/* Maps keep their stage colours on a quieter ground. */
+.universe,.canopy-shell{background:radial-gradient(ellipse at center,#0f1d2a,var(--lu2-panel) 72%)!important;border-color:var(--lu2-line)!important;box-shadow:none}
+.universe:before,.universe:after{opacity:.5}
+
+/* Controls: calm buttons, 44px targets, green for the current/pressed state. */
+button{background:var(--lu2-panel2);color:var(--lu2-ink);border-color:var(--lu2-line);border-radius:10px;min-height:44px;font-family:var(--lu2-text)}
+button:hover:not(:disabled){background:#13202f}
+button[aria-pressed=true],.journey-route-list button[aria-pressed="true"]{background:#13202f!important;border-color:var(--lu2-accent)!important}
+:is(.theatre-rail,.journey-trail) button[aria-current=step],.journey-stage-grid button[aria-current]{outline:2px solid var(--lu2-accent);box-shadow:none}
+:is(input,select){background:var(--lu2-panel2)!important;border:1px solid var(--lu2-line)!important;border-radius:10px;color:var(--lu2-ink)!important;min-height:44px}
+input[type=range]{accent-color:var(--lu2-accent);background:transparent!important;border:0!important}
+:is(.theatre-links,.nav-actions,.readiness-flow,.stages,.theatre-rail) button,.toolbar a,#expedition-launch .toolbar a{min-height:44px}
+#expedition-launch .toolbar a[href="living-universe-expedition.html"]{background:#13202f!important;border-color:var(--lu2-accent)!important}
+#expedition-launch .toolbar a[href="#file"]{display:inline-flex;align-items:center;min-height:44px}
+
+/* Related pages (replaces the old in-page header links). */
+.related{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:28px;margin-bottom:8px;padding-top:20px;border-top:1px solid var(--lu2-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+footer{color:var(--lu2-muted);font-size:15px;padding:16px 0 40px;text-align:left}
+.theatre-evidence strong{color:var(--lu2-ink)}
+@media(max-width:600px){body{font-size:16px}.lu2-opening .lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){:is(.panel,.journey-theatre,.journey-cockpit){border:1px solid CanvasText!important}}
