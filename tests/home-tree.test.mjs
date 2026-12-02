@@ -46,3 +46,20 @@ test('spectrum runs crown to roots on dark glass', () => {
   assert.match(body, /#000 100%/, 'black at the deepest roots');
   assert.match(css, /--glass:rgba\(4,6,11,\.8\d?\)/);
 });
+
+test('toroidal field: a vertical torus in spectrum order around the Tree, still when calm', async () => {
+  const src = read('assets/world/torus-field.mjs');
+  const { spectrumAt, loopPoints } = await import('../assets/world/torus-field.mjs');
+  assert.deepEqual(spectrumAt(0), [0, 200, 83], 'green equilibrium plane at the centre');
+  assert.deepEqual(spectrumAt(-1), [245, 248, 255], 'white crown');
+  assert.ok(spectrumAt(0.7)[0] > 200 && spectrumAt(0.7)[1] < 60, 'red toward the roots');
+  for (const L of [0.3, 1]) {
+    const ys = loopPoints(L).map(p => p[1]);
+    assert.ok(Math.min(...ys) < -0.5 * (0.55 + 0.45 * L) && Math.max(...ys) > 0.5 * (0.55 + 0.45 * L), 'each loop spans crown to roots');
+  }
+  for (const token of ['prefers-reduced-motion: reduce', 'data-calm', 'aift:calm', 'IntersectionObserver', 'visibilitychange', 'Math.max(0, (now - t0)'])
+    assert.ok(src.includes(token), token);
+  assert.match(html, /<canvas class="home-hero__field" data-torus-field aria-hidden="true"><\/canvas>/);
+  assert.match(html, /<script type="module" src="assets\/world\/torus-field\.mjs"><\/script>/);
+  assert.match(js, /querySelector\('canvas\.home-hero__live'\)/, 'live Tree never draws on the field canvas');
+});

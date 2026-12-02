@@ -62,7 +62,7 @@ SECURITY_HEADERS = {
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2")
 KEY_ASSETS = ("styles.css", "home.css", "tree/tree.css", "site-bar.css", "fruit-atlas.js",
               "assets/aift-federation-hero.png", "assets/living-spectrum/icon.svg", "data/search-index.json",
-              "assets/world/world.mjs", "assets/world/world.css", "home-tree.mjs")
+              "assets/world/world.mjs", "assets/world/world.css", "home-tree.mjs", "assets/world/torus-field.mjs")
 BROWSER_PATHS = ("/", "/pages", "/tree/", "/works/", "/works/aift-os", "/library/", "/explore/",
                  "/living-universe", "/living-spectrum")
 

@@ -10,21 +10,26 @@
 /* The Tree of Emergence (assets/living-spectrum, default seed) is the hero. No frame:
    the hero sits directly on the page's atmosphere and the Tree's edges dissolve into it.
    The still image shows first; home-tree.mjs fades the live renderer in over it. */
-.home .home-hero{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding-inline:0}
+.home .home-hero{overflow-x:clip;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding-inline:0}
 .home-hero__tree{position:relative;margin:0;border:0;border-radius:0;overflow:visible;background:none;box-shadow:none}
 .home-hero__tree .home-hero__still{display:block;aspect-ratio:4/5;width:100%}
 /* Screen blending adds the Tree's light to the page and lets its dark backdrop vanish;
    mask and blend sit on the same element so the blend reaches the page behind. */
-.home-hero__tree img,.home-hero__tree canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;mix-blend-mode:screen;
+.home-hero__tree img,.home-hero__tree .home-hero__live{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;mix-blend-mode:screen;
   -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 70%,transparent 100%);
           mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 70%,transparent 100%)}
-.home-hero__tree canvas{position:absolute;inset:0 0 auto 0;height:auto;opacity:0;transition:opacity 1.2s ease;touch-action:pan-y;cursor:grab;outline:none}
-.home-hero__tree.is-live canvas{opacity:1}
+.home-hero__tree .home-hero__live{position:absolute;inset:0 0 auto 0;height:auto;opacity:0;transition:opacity 1.2s ease;touch-action:pan-y;cursor:grab;outline:none}
+.home-hero__tree.is-live .home-hero__live{opacity:1}
+/* Toroidal field (assets/world/torus-field.mjs): a vertical torus around the Tree, its green
+   equilibrium plane at the Tree's heart, wider than the Tree. Every layer is screen-blended
+   (light adds to light), so no z-index is needed — one would isolate a layer's blending. */
+.home-hero__tree canvas.home-hero__field{position:absolute;left:-22%;top:-6%;width:144%;height:112%;aspect-ratio:auto;opacity:1;mix-blend-mode:screen;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 72%,transparent 100%)}
 .home-hero__tree figcaption{display:flex;justify-content:center;align-items:center;gap:14px;padding:6px 0 0;font-size:14px}
 .home-hero__tree figcaption a{color:#bff3d6;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
 .tree-motion{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(4,6,11,.6);color:#eef2ff;font:600 13px var(--text);cursor:pointer}
 .tree-motion:hover{border-color:#bff3d6}
-@media (prefers-reduced-motion: reduce){.home-hero__tree canvas{display:none}}
+@media (prefers-reduced-motion: reduce){.home-hero__tree .home-hero__live{display:none}}
 .home-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0}
 .ghost{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:999px;border:1px solid #bff3d655;background:transparent;color:#bff3d6;font:600 16px var(--text);text-decoration:none;cursor:pointer}
 .ghost:hover{border-color:#bff3d6;color:#fff}

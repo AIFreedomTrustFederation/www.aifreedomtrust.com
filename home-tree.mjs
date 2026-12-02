@@ -31,7 +31,7 @@ export function canAnimate(win = window) {
 }
 
 async function goLive() {
-  const canvas = figure.querySelector('canvas');
+  const canvas = figure.querySelector('canvas.home-hero__live');
   const button = figure.querySelector('.tree-motion');
   const { createTreeRenderer } = await import('./assets/living-spectrum/tree-renderer.mjs');
   canvas.hidden = false;
