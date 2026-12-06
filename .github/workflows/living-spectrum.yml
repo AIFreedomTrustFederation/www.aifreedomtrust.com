@@ -25,6 +25,7 @@ on:
       - 'data/vision/**'
       - 'scripts/build-vision-pages.mjs'
       - 'tests/vision-page.test.mjs'
+      - 'tests/vision-homepage.test.mjs'
       - 'scripts/build-search-index.mjs'
       - 'data/search-index.json'
       - 'tests/search-index.test.mjs'
@@ -64,6 +65,7 @@ on:
       - 'data/vision/**'
       - 'scripts/build-vision-pages.mjs'
       - 'tests/vision-page.test.mjs'
+      - 'tests/vision-homepage.test.mjs'
       - 'scripts/build-search-index.mjs'
       - 'data/search-index.json'
       - 'tests/search-index.test.mjs'
@@ -100,7 +102,7 @@ jobs:
           for f in assets/living-spectrum/*.mjs scripts/generate-living-spectrum-parity.mjs tests/living-spectrum-browser.mjs; do node --check "$f"; done
       - name: Token, geometry, parity and Awakening contracts
         run: |
-          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs tests/connection-pages.test.mjs tests/atlas-pages.test.mjs tests/works-pages.test.mjs tests/explore-pages.test.mjs tests/vision-page.test.mjs tests/search-index.test.mjs
+          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs tests/connection-pages.test.mjs tests/atlas-pages.test.mjs tests/works-pages.test.mjs tests/explore-pages.test.mjs tests/vision-page.test.mjs tests/vision-homepage.test.mjs tests/search-index.test.mjs
           node scripts/build-tree-pages.mjs --check
           node scripts/build-library-pages.mjs --check
           node scripts/build-connection-pages.mjs --check

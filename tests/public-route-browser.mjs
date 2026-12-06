@@ -28,9 +28,9 @@ async function checkBoard(page){
  await page.waitForURL(original);
 }
 try{
- for(const width of [320,360,390,768]){
-  const context=await browser.newContext({viewport:{width,height:850},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-  for(const path of width<390?shared:routes){
+ for(const width of [320,360,375,390,412,768,1024,1440]){
+  const context=await browser.newContext({viewport:{width,height:850},isMobile:width<768,hasTouch:width<768,reducedMotion:'reduce'});
+  for(const path of routes){
    const page=await context.newPage();
    const errors=[];
    page.on('pageerror',error=>errors.push(error.message));
@@ -39,6 +39,27 @@ try{
     assert.equal(response.status(),200);
     await page.evaluate(()=>document.fonts.ready);
     if(shared.includes(path)&&path!=='index.html')await checkBoard(page);
+    if(path==='evidence-expedition.html'){
+     const file=page.getByLabel('Import a lineage packet (JSON)');
+     assert.ok(await file.isVisible(),'native file chooser hidden');
+     assert.ok(await file.isEnabled(),'native file chooser disabled');
+     await file.focus();
+     assert.ok(await file.evaluate(el=>document.activeElement===el),'file chooser not focusable');
+     const sizing=await file.evaluate(el=>{
+      const rect=el.getBoundingClientRect(), label=el.closest('label').getBoundingClientRect(), style=getComputedStyle(el);
+      return {left:rect.left,right:rect.right,labelLeft:label.left,labelRight:label.right,minWidth:style.minWidth,boxSizing:style.boxSizing};
+     });
+     assert.ok(sizing.left>=sizing.labelLeft-1&&sizing.right<=sizing.labelRight+1&&sizing.right<=width,JSON.stringify(sizing));
+     assert.equal(sizing.minWidth,'0px');
+     assert.equal(sizing.boxSizing,'border-box');
+     const initial=await page.locator('#notice').innerText();
+     await file.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('not JSON')});
+     await page.waitForFunction(initial=>document.querySelector('#notice').innerText!==initial,initial);
+     assert.ok(await page.locator('#download-packet').isDisabled(),'invalid import enabled export');
+     await page.locator('#clear').click();
+     assert.equal(await file.inputValue(),'');
+     assert.match(await page.locator('#notice').innerText(),/Packet cleared/);
+    }
     const metrics=await page.evaluate(width=>({
      actual:document.documentElement.scrollWidth,
      offenders:[...document.body.querySelectorAll('*')].filter(el=>el instanceof HTMLElement&&el.getBoundingClientRect().right>width+2)
@@ -54,4 +75,4 @@ try{
  }
 }finally{await browser.close()}
 assert.deepEqual(failures,[]);
-console.log('Public routes, phone widths and both journey boards passed.');
+console.log('Public routes at 320, 360, 375, 390, 412, 768, 1024 and 1440px, native file chooser, and both journey boards passed.');
