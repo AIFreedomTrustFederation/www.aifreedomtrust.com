@@ -69,7 +69,7 @@ jobs:
         with:
           name: public-site
           path: _site/
-          include-hidden-files: false
+          include-hidden-files: true # staged allowlist; public .github project metadata is intentional
           if-no-files-found: error
           retention-days: 7
       - name: Decide whether to deploy
@@ -107,11 +107,21 @@ jobs:
       name: ${{ github.event_name != 'pull_request' && 'cloudflare-pages-production' || 'cloudflare-pages-preview' }}
       url: ${{ steps.deploy.outputs.url }}
     steps:
+      - name: Check out artifact verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - name: Download staged site
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: public-site
           path: _site
+      - name: Verify transported artifact before deployment
+        env:
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 scripts/verify_release_artifact.py --site _site --expected-commit "$COMMIT_SHA"
+          python3 scripts/check_published_site.py --root _site
       - name: Use Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
