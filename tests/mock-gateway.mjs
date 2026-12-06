@@ -50,6 +50,13 @@ http.createServer((req, res) => {
     res.writeHead(204, { ...cors, ...extra, 'content-length': '0' }).end(); return;
   }
   const url = req.url;
+  // Test fixture only; never claims an authenticated App or real worker.
+  if (req.method === 'GET' && url === '/aetherion/v1/os/automation') {
+    if (!authorized(tok, origin)) return send(401, { error: 'unauthorized', code: 'unauthorized' });
+    return send(200, { protocol: 'aift-os-automation/1', automation: {
+      state: 'observed', identity_verified: false, paused: false, jobs: {queued: 3},
+    }});
+  }
   if (req.method === 'GET' && url === '/aetherion/v1/status') {
     if (isIdle()) return send(200, { service: 'aetherion-gateway', protocol: 'aetherion-gateway/1', version: '0.1.0-mock', state: 'idle', health: false, accepted: true, edition, authorized: authorized(tok, origin), pairing: 'code-confirmation', mock_loads: loads });
     const st = SEQ[Math.min(step, 2)]; if (paired) step += 1;

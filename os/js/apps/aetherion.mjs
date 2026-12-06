@@ -158,9 +158,10 @@ export async function mount(body, ctx) {
       await doProbe();
     } catch (err) { say('sys', `Pairing failed: ${err.message}`); }
   });
-  let osCheckEpoch = 0;
+  let osCheckEpoch = 0; let revoking = false;
   $('.ae-os-check').addEventListener('click', async () => {
     const out = $('.ae-os-result');
+    if (revoking) return;
     if (!granted()) { out.textContent = 'Connect and pair Aetherion first. No request sent.'; return; }
     const token = store().get(TOKEN_KEY);
     if (!validToken(token)) { out.textContent = 'Pair this browser first. No request sent.'; return; }
@@ -174,7 +175,7 @@ export async function mount(body, ctx) {
       os.setState({ automationObservation: { snapshot, checkedAt } });
       out.textContent = automationSummary(snapshot) + ' · checked ' + new Date(checkedAt).toLocaleTimeString();
     } finally {
-      $('.ae-os-check').disabled = false;
+      $('.ae-os-check').disabled = revoking;
     }
   });
   $('.ae-eval-run').addEventListener('click', async () => {
@@ -192,13 +193,15 @@ export async function mount(body, ctx) {
   $('.ae-probe').addEventListener('click', doProbe);
   $('.ae-revoke').addEventListener('click', async () => {
     streaming?.abort();
-    osCheckEpoch++;
+    revoking = true; osCheckEpoch++;
+    $('.ae-os-check').disabled = true;
     os.setState({ automationObservation: null });
     $('.ae-os-result').textContent = 'Not checked in this session.';
     const tok = store().get(TOKEN_KEY);
     if (validToken(tok)) await gateway.unpair(tok);
     store().remove(TOKEN_KEY); store().remove(LEGACY_TOKEN_KEY); rt.model = null; rt.via = null;
     os.broker.revoke(app.id, PERM); history.length = 0;
+    revoking = false; $('.ae-os-check').disabled = false;
     say('sys', 'Permission revoked and this browser unpaired. No further requests will be sent to your device.');
     doProbe();
   });
