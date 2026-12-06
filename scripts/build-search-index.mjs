@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Build the shared site search index (data/search-index.json) from the
 // generated newcomer pages: /tree/, /library/, /connections/, /living-atlas/,
-// /works/ and /explore/.
+// /works/, /explore/ and /vision/.
 //
 // It reads the pages the generators have already written, so it never imports
 // or changes another writer's generator. Each entry uses only the page's own
@@ -21,6 +21,7 @@ export const OUT = 'data/search-index.json';
 
 /** Generated folders, in menu order, with the section name shown to readers. */
 export const SECTIONS = [
+  ['vision', 'Our vision'],
   ['tree', 'The Tree'],
   ['works', 'Our works'],
   ['library', 'Library'],
