@@ -241,3 +241,6 @@ footer.site p{margin:6px 0;line-height:1.9}
 .home-hero__tree figcaption{flex-wrap:wrap}
 .tree-motion,.home-hero__tree figcaption a{min-height:44px}
 @media(max-width:760px){.home .section{scroll-margin-top:16px}}
+
+/* Text uses a luminous red distinct from the darker spectral pigment. */
+.home .principles article:nth-child(1) .metric{color:#ff7184}

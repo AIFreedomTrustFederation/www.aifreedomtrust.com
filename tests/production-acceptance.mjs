@@ -55,7 +55,12 @@ for(const path of ['index.html','vision/index.html']){
     try{
       chrome=await launch({chromePath:chromium.executablePath(),chromeFlags:['--headless','--no-sandbox','--disable-dev-shm-usage']});
       const settings={onlyCategories:['performance','accessibility','best-practices','seo'],formFactor:mode};
-      if(mode==='desktop')settings.screenEmulation={mobile:false,width:1440,height:900,deviceScaleFactor:1,disabled:false};
+      if(mode==='desktop'){
+        settings.screenEmulation={mobile:false,width:1440,height:900,deviceScaleFactor:1,disabled:false};
+        // Lighthouse desktop preset: desktop CPU and network assumptions, rather than
+        // the mobile throttling profile combined with desktop scoring.
+        settings.throttling={rttMs:40,throughputKbps:10240,cpuSlowdownMultiplier:1,requestLatencyMs:0,downloadThroughputKbps:0,uploadThroughputKbps:0};
+      }
       const audit=await lighthouse(base+path,{port:chrome.port,output:'json',logLevel:'error'}, {extends:'lighthouse:default',settings});
       const lhr=audit.lhr;
       const scores=Object.fromEntries(Object.entries(lhr.categories).map(([k,v])=>[k,Math.round(v.score*100)]));
@@ -72,5 +77,5 @@ for(const path of ['index.html','vision/index.html']){
 }
 result.status=result.failures.length?'not-accepted':'automated-gates-passed';
 save();
-console.log(JSON.stringify({status:result.status,browserRuns:result.browser.length,lighthouseRuns:result.lighthouse.length,failures:result.failures},null,2));
+console.log(JSON.stringify({status:result.status,browserRuns:result.browser.length,lighthouseRuns:result.lighthouse.length,lighthouse:result.lighthouse,failures:result.failures},null,2));
 if(result.failures.length||result.browser.length!==44||result.lighthouse.length!==4)process.exitCode=1;
