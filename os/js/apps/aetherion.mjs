@@ -9,7 +9,7 @@
 // external AI provider, no keys, nothing on page load. The gateway's own
 // key-protected model server is never called.
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
-import { createGateway, validToken, GATEWAY_BASE } from '../gateway.mjs';
+import { createGateway, validToken, GATEWAY_BASE, automationSummary } from '../gateway.mjs';
 import { evaluateDevice } from '../webgpu-eval.mjs';
 import { escapeHtml } from '../markdown.mjs';
 import { preloadAll, searchLoaded } from './library.mjs';
@@ -39,6 +39,10 @@ export async function mount(body, ctx) {
       <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" size="9"></label>
       <button type="submit" class="primary">Pair</button>
 </form>
+    <details class="ae-os-status"><summary>Federation Automation (local OS)</summary>
+      <p class="small muted">Optional read-only observation of aggregate queue counts. Requires a paired browser and separate device-owner authorization. Does not start the model or execute tasks.</p>
+      <button type="button" class="ae-os-check">Check local automation</button>
+      <p class="ae-os-result small" role="status">Not checked in this session.</p></details>
     <details class="ae-eval"><summary>In-browser inference check (WebGPU / WASM) — evaluation only</summary><p class="small muted">Detects what this device supports. No model is downloaded or run. See the plan in docs/aift-os/in-browser-inference.md.</p><button type="button" class="ae-eval-run">Check this device</button><pre class="ae-eval-out small"></pre></details>
     <ol class="ae-log" aria-label="Conversation" aria-live="polite"></ol>
     <div class="ae-attach small" hidden></div>
@@ -154,6 +158,25 @@ export async function mount(body, ctx) {
       await doProbe();
     } catch (err) { say('sys', `Pairing failed: ${err.message}`); }
   });
+  let osCheckEpoch = 0;
+  $('.ae-os-check').addEventListener('click', async () => {
+    const out = $('.ae-os-result');
+    if (!granted()) { out.textContent = 'Connect and pair Aetherion first. No request sent.'; return; }
+    const token = store().get(TOKEN_KEY);
+    if (!validToken(token)) { out.textContent = 'Pair this browser first. No request sent.'; return; }
+    const epoch = ++osCheckEpoch;
+    $('.ae-os-check').disabled = true;
+    out.textContent = 'Checking local operating system…';
+    try {
+      const snapshot = await gateway.automationStatus(token);
+      if (epoch !== osCheckEpoch || !body.isConnected || !granted() || store().get(TOKEN_KEY) !== token) return;
+      const checkedAt = new Date().toISOString();
+      os.setState({ automationObservation: { snapshot, checkedAt } });
+      out.textContent = automationSummary(snapshot) + ' · checked ' + new Date(checkedAt).toLocaleTimeString();
+    } finally {
+      $('.ae-os-check').disabled = false;
+    }
+  });
   $('.ae-eval-run').addEventListener('click', async () => {
     const out = $('.ae-eval-out'); out.textContent = 'Checking…';
     const r = await evaluateDevice(); out.textContent = JSON.stringify(r, null, 2); body.dataset.evalVerdict = r.verdict;
@@ -169,6 +192,9 @@ export async function mount(body, ctx) {
   $('.ae-probe').addEventListener('click', doProbe);
   $('.ae-revoke').addEventListener('click', async () => {
     streaming?.abort();
+    osCheckEpoch++;
+    os.setState({ automationObservation: null });
+    $('.ae-os-result').textContent = 'Not checked in this session.';
     const tok = store().get(TOKEN_KEY);
     if (validToken(tok)) await gateway.unpair(tok);
     store().remove(TOKEN_KEY); store().remove(LEGACY_TOKEN_KEY); rt.model = null; rt.via = null;

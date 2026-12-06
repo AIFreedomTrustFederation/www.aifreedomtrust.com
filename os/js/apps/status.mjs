@@ -1,6 +1,7 @@
 // System Status: only values the browser can actually measure.
 import { escapeHtml } from '../markdown.mjs';
 import { STATUS_TEXT } from '../registry.mjs';
+import { automationSummary } from '../gateway.mjs';
 
 export function mount(body, ctx) {
   const { os } = ctx;
@@ -8,6 +9,7 @@ export function mount(body, ctx) {
   function render() {
     const s = os.state, r = os.registry;
     const st = s.storage ? `${(s.storage.usage / 1024).toFixed(0)} KB used of ~${(s.storage.quota / 1048576).toFixed(0)} MB quota` : 'not reported by this browser';
+    const observed = os.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') ? s.automationObservation : null;
     const rows = [
       ['Deployment', 'Static files on Cloudflare Pages (no server code, no secrets)'],
       ['Page origin', location.origin],
@@ -15,6 +17,7 @@ export function mount(body, ctx) {
       ['Covenant Library pin', os.library ? `${escapeHtml(os.library.source.repository)}@${os.library.source.commit.slice(0, 12)} · ${os.library.documents.length} documents` : 'not loaded'],
       ['Network', s.online ? 'online (navigator.onLine)' : 'offline'],
       ['Aetherion', `${escapeHtml(s.aetherion)}${s.aetherionDetail ? ` — ${escapeHtml(s.aetherionDetail)}` : ''}`],
+      ['Federation Automation', observed ? escapeHtml(automationSummary(observed.snapshot) + ' · last checked ' + observed.checkedAt) : 'Not checked — open Aetherion and select Check local automation'],
       ['Last health run', escapeHtml(s.health || 'not run in this session')],
       ['Open windows', `${os.wm.list().length} · workspace ${os.wm.workspace()}`],
       ['Content-Security-Policy', 'Enforced for /os/ by the site headers (scripts and styles from this site only)'],
@@ -26,7 +29,7 @@ export function mount(body, ctx) {
       ['Not available yet', 'Sign-in, sync across devices, installs, local runtime selection'],
     ];
     body.innerHTML = `<h3>System status</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-      <p class="muted">Every value above is read live from this browser or from registry.json. Nothing is estimated.</p>`;
+      <p class="muted">Values come from this browser, registry.json, or the explicitly requested local OS observation with its timestamp. Nothing is estimated.</p>`;
   }
   render();
   const off = os.onChange(() => { if (body.isConnected) render(); else off(); });

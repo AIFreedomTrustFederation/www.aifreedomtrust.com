@@ -384,3 +384,38 @@ test('security: no inline scripts or inline style attributes in the desktop', as
     }
   }
 });
+
+
+test('optional desktop OS status: paired GET only, normalized aggregate, no task authority', async () => {
+  const calls = [];
+  const token = 't'.repeat(40);
+  const gateway = createGateway(async (url, init) => {
+    calls.push([url, init]);
+    return new Response(JSON.stringify({ protocol: 'aift-os-automation/1', automation: {
+      state: 'observed', identity_verified: false, paused: false, jobs: {queued: 3}, private: 'discard',
+    }}), {status: 200});
+  });
+  assert.equal((await gateway.automationStatus(null)).state, 'not_paired');
+  assert.equal(calls.length, 0);
+  const s = await gateway.automationStatus(token);
+  assert.equal(s.state, 'observed');
+  assert.equal(s.jobs.queued, 3);
+  assert.equal(s.jobs.running, 0);
+  assert.equal(s.identity_verified, false);
+  assert.equal(s.private, undefined);
+  assert.equal(calls[0][0], GATEWAY_BASE + '/aetherion/v1/os/automation');
+  assert.equal(calls[0][1].method, 'GET');
+  assert.equal(calls[0][1].headers.authorization, 'Bearer ' + token);
+});
+
+test('optional desktop OS status: disabled, unauthorized, malformed and oversized fail closed', async () => {
+  const token = 't'.repeat(40);
+  for (const [status, state] of [[404,'disabled_or_unsupported'],[401,'not_paired'],[403,'origin_not_allowed']]) {
+    const gateway = createGateway(async () => new Response('{}', {status}));
+    assert.equal((await gateway.automationStatus(token)).state, state);
+  }
+  for (const payload of ['{', 'x'.repeat(16385), JSON.stringify({protocol:'aift-os-automation/1',automation:{state:'observed',identity_verified:true,paused:false,jobs:{}}}), JSON.stringify({protocol:'aift-os-automation/1',automation:{state:'observed',identity_verified:false,paused:false,jobs:{queued:-1}}})]) {
+    const gateway = createGateway(async () => new Response(payload));
+    assert.equal((await gateway.automationStatus(token)).state, 'invalid_response');
+  }
+});
