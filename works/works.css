@@ -16,3 +16,7 @@
 .fork-note p{margin:0 0 10px;line-height:1.6}
 .no-manifest{max-width:760px;font-size:14px;color:var(--muted)}
 .hub .cards .desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Project facts can include long source paths; never widen the public viewport. */
+.glance .facts dd,.own-words,.no-manifest{min-width:0;overflow-wrap:anywhere}
+.hub .cards .desc{display:block;overflow:visible}

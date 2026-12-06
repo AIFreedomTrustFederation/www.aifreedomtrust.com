@@ -233,3 +233,11 @@ footer.site p{margin:6px 0;line-height:1.9}
 .founder-ribbon a:focus-visible{outline:2px solid #7be0a8;outline-offset:2px}
 .founder-ribbon__label{color:#8fe3b4;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
 .founder-ribbon__title{font-family:Georgia,"Times New Roman",serif;font-size:19px}
+
+/* Keep the hero and cards legible at narrow widths without changing the Tree. */
+.home .doors{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.home .status-grid,.home .project-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.home .structure-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.home-hero__tree figcaption{flex-wrap:wrap}
+.tree-motion,.home-hero__tree figcaption a{min-height:44px}
+@media(max-width:760px){.home .section{scroll-margin-top:16px}}

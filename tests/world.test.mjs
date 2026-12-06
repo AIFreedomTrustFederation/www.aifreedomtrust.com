@@ -16,7 +16,7 @@ test('every place on the world map is a real page; planned places say so', () =>
 });
 
 test('current location is recognised for pretty and .html URLs', () => {
-  const cases = { '/': 'home', '/index.html': 'home', '/tree/': 'tree', '/tree/seed': 'tree', '/tree/aetherion': 'aetherion',
+  const cases = { '/': 'home', '/index.html': 'home', '/vision/': 'vision', '/vision/index.html': 'vision', '/tree/': 'tree', '/tree/seed': 'tree', '/tree/aetherion': 'aetherion',
     '/tree/aetherion.html': 'aetherion', '/works/aift-os': 'aift-os', '/works/': 'works', '/library/flight-paper': 'library',
     '/living-atlas/': 'atlas', '/connections/x': 'connections', '/explore/': 'explore', '/constellations': 'explore',
     '/living-spectrum.html': 'tree', '/pages': 'explore' };
@@ -64,4 +64,11 @@ test('the HUD moves to the top on pages with bottom-edge controls', () => {
   const re = new RegExp(js.match(/const TOP_HUD = \/(.+)\/;/)[1]);
   for (const p of ['/living-spectrum.html', '/living-spectrum', '/cinematic-world.html', '/cinematic-world']) assert.ok(re.test(p), p);
   for (const p of ['/', '/index.html', '/tree/index.html', '/living-universe.html']) assert.ok(!re.test(p), p);
+});
+
+ test('Vision map destination is the full declaration and the shared menu enhancement is scoped', () => {
+  assert.equal(PLACES.find(p => p.id === 'vision').href, 'vision/index.html');
+  assert.match(js, /header\.site nav\[aria-label="Main"\]/);
+  assert.match(js, /founders-covenant/);
+  assert.match(js, /aria-keyshortcuts.*Alt\+M/);
 });

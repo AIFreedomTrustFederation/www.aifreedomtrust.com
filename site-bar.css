@@ -13,3 +13,9 @@
 .aift-bar .aift-bar__note a{color:#bff3d6;text-decoration:underline;white-space:nowrap}
 .aift-bar a:focus-visible{outline:2px solid #62ED96;outline-offset:2px}
 @media(max-width:600px){.aift-bar nav{gap:0 12px}.aift-bar nav a{font-size:13.5px}}
+
+/* Match the shared editorial navigation touch target and brand proportions. */
+.aift-bar .aift-bar__brand,.aift-bar nav a{min-height:44px}
+.aift-bar .aift-bar__mark{flex:0 0 20px}
+.aift-bar nav{min-width:0;max-width:100%}
+@media(forced-colors:active){.aift-bar .aift-bar__mark{border:1px solid CanvasText}}

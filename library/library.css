@@ -37,3 +37,8 @@
   .toc details:not([open]) ol{display:none}
   .doc-body{font-size:17px}
 }
+
+/* Keep long source identifiers and titles inside their reading column. */
+.doc-body,.doc-facts,.doc-links{min-width:0;overflow-wrap:anywhere}
+.toc summary{min-height:44px}
+@media(max-width:760px){.doc-body h2,.doc-body h3,.doc-body h4{scroll-margin-top:16px}}
