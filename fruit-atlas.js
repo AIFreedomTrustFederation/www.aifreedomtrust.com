@@ -105,6 +105,11 @@
 
   const canvas = document.getElementById('fruit-atlas-tree');
   if (canvas) {
+    let initializing = false;
+    let visible = false;
+    const init = () => {
+    if (initializing) return;
+    initializing = true;
     import('./assets/living-spectrum/tree-renderer.mjs').then(({ createTreeRenderer, prefersReducedMotion }) => {
       renderer = createTreeRenderer(canvas, {
         mode: prefersReducedMotion() ? 'calm' : 'cinematic',
@@ -116,17 +121,27 @@
         onDiscoveryPoints: place,
       });
       root.classList.add('has-tree');
-      // Animate only while the Tree is on screen.
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver(entries => {
-          for (const entry of entries) {
-            if (entry.isIntersecting && renderer.state.mode !== 'calm' && !document.hidden) renderer.start();
-            else renderer.stop();
-          }
-        }, { threshold: 0.05 }).observe(canvas);
-      }
+      const update = () => {
+        if (visible && renderer.state.mode !== 'calm' && !document.hidden && !document.documentElement.hasAttribute('data-calm')) renderer.start();
+        else renderer.stop();
+      };
+      document.addEventListener('visibilitychange', update);
+      window.addEventListener('aift:calm', update);
+      update();
       window.__fruitAtlas = { renderer };
-    }).catch(() => { root.classList.add('no-tree'); });
+    }).catch(() => { root.classList.add('no-tree'); initializing = false; });
+    };
+    // The six ordinary links remain usable until the canvas is actually needed.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) init();
+        if (renderer) {
+          if (visible && renderer.state.mode !== 'calm' && !document.hidden && !document.documentElement.hasAttribute('data-calm')) renderer.start();
+          else renderer.stop();
+        }
+      }, { threshold: 0.05 }).observe(canvas);
+    } else { visible = true; init(); }
   }
 
   choose('umbrella');

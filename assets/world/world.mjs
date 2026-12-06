@@ -21,7 +21,7 @@ const TOP_HUD = /\/(living-spectrum|cinematic-world)(\.html)?$/;
 /** Real places only. `status` marks what is not yet a working experience. */
 export const PLACES = [
   { id: 'home', name: 'Entrance', hint: 'Where every journey begins', href: 'index.html', x: 110, y: 248, c: '#F5F8FF' },
-  { id: 'vision', name: 'Our vision', hint: 'The roots: why the Federation exists', href: 'index.html#umbrella', x: 110, y: 214, c: '#E0213F' },
+  { id: 'vision', name: 'Our vision', hint: 'The roots: why the Federation exists', href: 'vision/index.html', x: 110, y: 214, c: '#E0213F' },
   { id: 'tree', name: 'The Tree', hint: 'The living architecture, stage by stage', href: 'tree/index.html', x: 110, y: 150, c: '#00C853' },
   { id: 'connections', name: 'Connections', hint: 'How the stages relate', href: 'connections/index.html', x: 52, y: 118, c: '#00C9DF' },
   { id: 'atlas', name: 'Living Atlas', hint: 'The map of what exists today', href: 'living-atlas/index.html', x: 168, y: 118, c: '#2F6BFF' },
@@ -41,6 +41,7 @@ const store = {
 /** Which place a URL path belongs to (pretty URLs and .html both work). */
 export function placeFor(pathname) {
   const p = pathname.replace(/\/index(\.html)?$/, '/').replace(/\.html$/, '');
+  if (/\/vision(?:\/|$)/.test(p)) return 'vision';
   if (/\/tree\/aetherion$/.test(p)) return 'aetherion';
   if (/\/works\/aift-os$/.test(p)) return 'aift-os';
   if (/\/tree\//.test(p) || /\/living-spectrum$/.test(p)) return 'tree';
@@ -149,7 +150,7 @@ function list(items, empty) {
 
 function build(here) {
   const place = PLACES.find(p => p.id === here);
-  const compass = el('button', { type: 'button', class: 'world-compass', 'aria-expanded': 'false', 'aria-controls': 'world-panel', 'aria-label': `World map — you are at ${place.name}` },
+  const compass = el('button', { type: 'button', class: 'world-compass', 'aria-expanded': 'false', 'aria-controls': 'world-panel', 'aria-label': `World map — you are at ${place.name}`, 'aria-keyshortcuts': 'Alt+M' },
     el('span', { class: 'world-compass-ring', 'aria-hidden': 'true' }), el('span', { class: 'world-compass-label', text: place.name }));
   const tree = el('a', { class: 'world-to-tree', href: url('tree/index.html'), 'aria-label': 'Return to the Tree', title: 'Return to the Tree' }, treeIcon());
   if (here === 'tree') tree.hidden = true;
@@ -209,7 +210,7 @@ function build(here) {
         el('label', { for: 'world-remember' }, remember, ' Remember my journey on this device'),
         el('p', { class: 'world-note', text: 'Your journey and saved places stay in this browser only. Nothing is sent anywhere.' }),
         clear),
-      el('p', { class: 'world-links' }, el('a', { href: url('tree/index.html'), text: 'Return to the Tree' }), ' · ', el('a', { href: url('works/aift-os.html'), text: 'AIFT-OS (in development)' }), ' · ', el('a', { href: url('pages.html'), text: 'Every page' }))));
+      el('p', { class: 'world-links' }, el('a', { href: url('tree/index.html'), text: 'Return to the Tree' }), ' · ', el('a', { href: url('works/aift-os.html'), text: 'AIFT-OS (in development)' }), ' · ', el('a', { href: url('pages.html'), text: 'Every page' }), ' · ', el('a', { href: url('vision/index.html'), text: 'Our vision' }), ' · ', el('a', { href: url('library/founders-covenant.html'), text: 'Founder’s Covenant' }))));
   panel.append(headerRow, tabs);
 
   const open = () => { panel.hidden = false; compass.setAttribute('aria-expanded', 'true'); renderJourney(); q.focus({ preventScroll: true }); };
@@ -219,7 +220,7 @@ function build(here) {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !panel.hidden) shut();
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
-    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'm') { e.preventDefault(); panel.hidden ? open() : shut(); }
+    if (!typing && !e.ctrlKey && !e.metaKey && e.altKey && e.key.toLowerCase() === 'm') { e.preventDefault(); panel.hidden ? open() : shut(); }
   });
   document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !compass.contains(e.target)) shut(false); });
 
@@ -246,9 +247,21 @@ function resumeChip(here) {
   target.after(chip);
 }
 
+// Upgrade only the shared Main menu; static fallback still leads to the approved
+// homepage excerpt. Preserve the byte-pinned Covenant and historical release.
+export function upgradeVisionMenu(doc, base) {
+  for (const link of doc.querySelectorAll('header.site nav[aria-label="Main"] a, .aift-bar nav[aria-label="Main"] a')) {
+    if (link.textContent.trim() !== 'Our vision') continue;
+    if (new URL(link.getAttribute('href'), base).href === url('index.html#umbrella')) {
+      link.setAttribute('href', url('vision/index.html'));
+    }
+  }
+}
+
 export function start() {
   if (document.querySelector('.world-hud')) return;
   const here = placeFor(location.pathname);
+  if (!/\/library\/founders-covenant(?:\.html)?\/?$/.test(location.pathname)) upgradeVisionMenu(document, location.href);
   applyCalm(store.get(KEYS.calm, false));
   resumeChip(here);   // read the previous journey before this visit is recorded
   recordVisit(here);

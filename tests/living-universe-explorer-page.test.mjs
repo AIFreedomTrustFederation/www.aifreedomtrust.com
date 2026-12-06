@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const html = fs.readFileSync('living-universe-explorer.html', 'utf8');
-const theme = fs.readFileSync('living-universe-explorer-theme.css', 'utf8');
+const html = fs.readFileSync(new URL('../living-universe-explorer.html', import.meta.url), 'utf8');
+const theme = fs.readFileSync(new URL('../living-universe-explorer-theme.css', import.meta.url), 'utf8');
 
 test('explorer has one site header, its title in main, and the theme loaded last', () => {
   assert.doesNotMatch(html, /<header[\s>]/, 'the site bar is the only header');

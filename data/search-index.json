@@ -6,8 +6,14 @@
     "summary",
     "url"
   ],
-  "count": 191,
+  "count": 192,
   "pages": [
+    {
+      "title": "Our Vision",
+      "section": "Our vision",
+      "summary": "The founding vision of the AI Freedom Trust Federation: Unity Without Erasure. Sovereignty Without Domination. Intelligence in Service of Life.",
+      "url": "vision/"
+    },
     {
       "title": "The Tree of Emergence",
       "section": "The Tree",

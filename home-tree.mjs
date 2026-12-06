@@ -4,7 +4,7 @@
 // first, so the page is fast and complete without JavaScript. When motion is
 // welcome and the device can afford it, the real renderer
 // (assets/living-spectrum/tree-renderer.mjs, unchanged) is loaded after the page
-// has finished loading and fades in over the still image. It pauses when the hero
+// has finished loading and only when the visitor chooses Play. It pauses when the hero
 // scrolls out of view, when the tab is hidden, and whenever the visitor presses
 // Pause; the wheel keeps scrolling the page. Reduced motion, Data Saver, 2G and
 // very small devices keep the still image.
@@ -38,7 +38,7 @@ async function goLive() {
   const renderer = createTreeRenderer(canvas, {
     mode: 'cinematic', wheelZoom: false, maxZoom: 3.4, primaryFruits: true,
   });
-  let paused = storedPause();
+  let paused = false; // explicit Play, never a persisted automatic start
   let calm = document.documentElement.hasAttribute('data-calm');
   let visible = true;
   const apply = () => {
@@ -46,6 +46,7 @@ async function goLive() {
     button.textContent = paused ? 'Play' : 'Pause';
     button.setAttribute('aria-pressed', String(paused));
     button.setAttribute('aria-label', paused ? 'Play the moving Tree' : 'Pause the moving Tree');
+    window.dispatchEvent(new CustomEvent('aift:hero-motion', { detail: { enabled: !paused && !calm && visible && !document.hidden } }));
   };
   button.hidden = false;
   button.addEventListener('click', () => { paused = !paused; storePause(paused); apply(); });
@@ -54,7 +55,7 @@ async function goLive() {
   // Calm mode (world layer) stills the Tree everywhere.
   window.addEventListener('aift:calm', e => { calm = !!e.detail?.calm; apply(); });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', e => {
-    if (e.matches) { renderer.stop(); figure.classList.remove('is-live'); button.hidden = true; }
+    if (e.matches) { paused = true; apply(); figure.classList.remove('is-live'); button.hidden = true; }
   });
   if (paused) renderer.renderOnce();
   apply();
@@ -63,9 +64,22 @@ async function goLive() {
 }
 
 if (figure && canAnimate()) {
+  const button = figure.querySelector('.tree-motion');
+  button.hidden = false;
+  button.textContent = 'Play';
+  button.setAttribute('aria-pressed', 'true');
+  button.setAttribute('aria-label', 'Play the moving Tree');
   const begin = () => {
-    const idle = window.requestIdleCallback || (cb => setTimeout(cb, 200));
-    idle(() => goLive().catch(error => { console.warn('[home-tree] still image kept:', error); }));
+    button.disabled = true;
+    button.textContent = 'Loading…';
+    const idle = window.requestIdleCallback || (cb => setTimeout(cb, 0));
+    idle(async () => {
+      try { await goLive(); button.removeEventListener('click', begin); }
+      catch (error) {
+        button.textContent = 'Play';
+        console.warn('[home-tree] still image kept:', error);
+      } finally { button.disabled = false; }
+    }, { timeout: 500 });
   };
-  if (document.readyState === 'complete') begin(); else addEventListener('load', begin, { once: true });
+  button.addEventListener('click', begin);
 }

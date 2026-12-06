@@ -117,3 +117,19 @@ footer.site a{color:#bff3d6}
   .finder{top:96px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* V23 shared reading and interaction refinement; retain the spectral palette. */
+header.site .brand .mark{flex:0 0 22px}
+header.site nav a{min-height:44px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.cards a{overflow-wrap:anywhere}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.begin{background:#9bf5be;color:#020305}
+.filter{min-height:44px}
+@media(max-width:760px){
+  header.site{position:relative;gap:4px 14px}
+  header.site nav{gap:0 14px}
+  html{scroll-padding-top:16px}
+  .finder{top:0}
+}
+@media(forced-colors:active){.cards a,.begin,.filter{border:1px solid ButtonText}.brand .mark{border:1px solid CanvasText}}

@@ -134,7 +134,9 @@ export function createTorusField(canvas, { animate = true, centerY = 0.55 } = {}
     if (!r.width || !r.height) return;
     dpr = Math.min(1.5, devicePixelRatio || 1);
     w = r.width; h = r.height;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const nextW = Math.round(w * dpr), nextH = Math.round(h * dpr);
+    if (canvas.width === nextW && canvas.height === nextH && base.width === nextW && base.height === nextH) return;
+    canvas.width = nextW; canvas.height = nextH;
     cx = w / 2; cy = h * centerY;
     sx = w * 0.46; sy = h * 0.45;
     drawBase();
@@ -158,12 +160,14 @@ const host = typeof document !== 'undefined' ? document.querySelector('[data-tor
 if (host) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => document.documentElement.hasAttribute('data-calm') || reduce.matches;
-  const field = createTorusField(host, { animate: !calm() });
+  const field = createTorusField(host, { animate: false });
+  let optedIn = false;
   let visible = true;
-  const apply = () => { if (!calm() && visible && !document.hidden) { field.setAnimate(true); field.start(); } else field.stop(); };
+  const apply = () => { if (optedIn && !calm() && visible && !document.hidden) { field.setAnimate(true); field.start(); } else field.stop(); };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; apply(); }, { threshold: 0.02 }).observe(host);
   document.addEventListener('visibilitychange', apply);
   addEventListener('aift:calm', apply);
+  addEventListener('aift:hero-motion', e => { optedIn = !!e.detail?.enabled; apply(); });
   reduce.addEventListener?.('change', apply);
   apply();
   window.__torusField = field;

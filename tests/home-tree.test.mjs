@@ -63,3 +63,14 @@ test('toroidal field: a vertical torus in spectrum order around the Tree, still 
   assert.match(html, /<script type="module" src="assets\/world\/torus-field\.mjs"><\/script>/);
   assert.match(js, /querySelector\('canvas\.home-hero__live'\)/, 'live Tree never draws on the field canvas');
 });
+
+ test('hero rendering waits for explicit Play and the atlas waits until visible', () => {
+  assert.match(js, /button\.addEventListener\('click', begin\)/);
+  assert.doesNotMatch(js, /addEventListener\('load', begin/);
+  const field = read('assets/world/torus-field.mjs');
+  assert.match(field, /animate: false/);
+  assert.match(field, /aift:hero-motion/);
+  const atlas = read('fruit-atlas.js');
+  assert.match(atlas, /if \(visible\) init\(\)/);
+  assert.match(read('living-spectrum.html'), /<main id="main"/);
+});

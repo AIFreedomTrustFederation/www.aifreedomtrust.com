@@ -45,3 +45,6 @@ header .modes button[aria-pressed="true"]{background:#14232e;color:#e4f5ee;box-s
   header .motto{display:none}
 }
 @media(prefers-reduced-motion:reduce){header .modes button{transition:none}}
+
+/* Semantic main landmark wraps the existing fixed-position experience. */
+main#main{flex:1;min-height:0;min-width:0}
