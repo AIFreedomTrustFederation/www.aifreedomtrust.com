@@ -303,9 +303,77 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  security-gate:
+    # Production promotion waits for CodeQL and a dependency review of this
+    # exact commit (AIFT-SECURITY-01). Runs in parallel with the preview
+    # stages, needs no human approval, and fails closed on timeout.
+    name: Security gate (CodeQL + dependency review)
+    needs: [gate]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.gate.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMMIT_SHA: ${{ github.sha }}
+      CODEQL_REQUIRED: "Analyze (actions),Analyze (javascript-typescript),Analyze (python)"
+    steps:
+      - name: Check out the commit and its parent
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Choose dependency review base
+        id: base
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            base="$BEFORE"
+          else
+            base="$(git rev-parse HEAD^)"
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "Dependency review: $base..$COMMIT_SHA"
+      - name: Dependency review (fail on new high/critical advisories)
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+        with:
+          base-ref: ${{ steps.base.outputs.base }}
+          head-ref: ${{ github.sha }}
+          fail-on-severity: high
+          license-check: false
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 300
+      - name: Wait for CodeQL analyses of this exact commit
+        run: |
+          IFS=',' read -r -a required <<< "$CODEQL_REQUIRED"
+          deadline=$(( $(date +%s) + 2700 ))
+          while :; do
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions" and (.name | startswith("Analyze (")))]')"
+            pending=0; failed=0
+            for name in "${required[@]}"; do
+              state="$(jq -r --arg n "$name" '[.[] | select(.name == $n)] | sort_by(.started_at) | last | if . == null then "missing" elif .status != "completed" then "pending" else .conclusion end' <<< "$runs")"
+              echo "$name: $state"
+              case "$state" in
+                success) ;;
+                missing|pending) pending=1 ;;
+                *) failed=1 ;;
+              esac
+            done
+            if [ "$failed" = 1 ]; then echo "::error::CodeQL analysis did not succeed for $COMMIT_SHA"; exit 1; fi
+            if [ "$pending" = 0 ]; then echo "CodeQL passed for $COMMIT_SHA"; exit 0; fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then echo "::error::Timed out waiting for CodeQL on $COMMIT_SHA"; exit 1; fi
+            sleep 30
+          done
+
   deploy-production:
     name: Promote to Cloudflare production
-    needs: [gate, deploy, preview-verify, receipt]
+    needs: [gate, deploy, preview-verify, receipt, security-gate]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
