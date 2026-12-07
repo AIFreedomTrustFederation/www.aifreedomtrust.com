@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { authorized, readBoundedJSON, normalize, digest, validId } from './policy.mjs';
+import { LeaseStore, pageArgs, listPage, provenance } from './coordination.mjs';
 const SERVICE='aift-federation-verifier';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class VerifierReceipt extends DurableObject {
@@ -8,6 +9,8 @@ export class VerifierReceipt extends DurableObject {
     // Preserve the exact existing table and namespace. Add a separate local fingerprint table.
     sql.exec(`CREATE TABLE IF NOT EXISTS receipts (id TEXT PRIMARY KEY, execution_id TEXT NOT NULL UNIQUE, repository TEXT NOT NULL, commit_sha TEXT NOT NULL, workflow_run_id TEXT, job_id TEXT, environment TEXT, started_at TEXT, completed_at TEXT, outcome TEXT NOT NULL, artifact_checksum TEXT, attestation_ref TEXT, verification_outcome TEXT, publication_status TEXT, deployment_status TEXT, acceptance_status TEXT, checkpoint TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`);
     sql.exec('CREATE TABLE IF NOT EXISTS receipt_fingerprints (execution_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)');
+    sql.exec('CREATE INDEX IF NOT EXISTS receipts_page_v1 ON receipts(created_at,id)');
+    this.leases=new LeaseStore(ctx.storage);
   }
   record(data,fingerprint){
     const sql=this.ctx.storage.sql;
@@ -21,7 +24,12 @@ export class VerifierReceipt extends DurableObject {
     });
   }
   get(id){return this.ctx.storage.sql.exec('SELECT id,execution_id,repository,commit_sha,workflow_run_id,job_id,environment,outcome,artifact_checksum,created_at FROM receipts WHERE execution_id=?',id).toArray()[0]??null;}
-  list(){return this.ctx.storage.sql.exec('SELECT id,execution_id,repository,commit_sha,environment,outcome,created_at FROM receipts ORDER BY created_at DESC LIMIT 50').toArray();}
+  list(limit,cursor){return listPage(this.ctx.storage.sql,limit,cursor);}
+  async armLeaseAlarm(){const next=this.leases.nextExpiry();if(next===null)return;const current=await this.ctx.storage.getAlarm();if(current===null||current>next)await this.ctx.storage.setAlarm(Math.max(Date.now()+1,next));}
+  async acquireLease(id,ttl){const result=this.leases.acquire(id,ttl);await this.armLeaseAlarm();return result;}
+  async changeLease(id,token,fence,operation,value){const result=this.leases.change(id,token,fence,operation,value);await this.armLeaseAlarm();return result;}
+  async alarm(){this.leases.expire();await this.armLeaseAlarm();}
+  async recoverLeases(){const expired=this.leases.expire();await this.armLeaseAlarm();return {expired};}
 }
 function stub(env){return env.VERIFIER.get(env.VERIFIER.idFromName('federation-receipts'));}
 export default {
@@ -30,7 +38,7 @@ export default {
     const route=path==='/evidence'?'evidence':path==='/receipts'||path.startsWith('/receipts/')?'receipts':path==='/health'||path==='/'||path==='/status'?'health':'other';
     const executionId=crypto.randomUUID();
     console.log(JSON.stringify({executionId,component:SERVICE,operation:route,sourceCommit:env.SOURCE_COMMIT||'unknown'}));
-    if(route==='health'&&method==='GET')return json({status:'ok',service:SERVICE,executionId,sourceCommit:env.SOURCE_COMMIT||'unknown',verification:'not-established'});
+    if(route==='health'&&method==='GET'){const source=provenance(env);return json({status:source?'ok':'unbound',service:SERVICE,executionId,sourceCommit:source?.commit_sha??null,verification:'not-established'},source?200:503);}
     if(route==='evidence'&&method==='POST'){
       if(!await authorized(request,env.EVIDENCE_WRITE_TOKEN))return json({error:'unauthorized'},401);
       let data;
@@ -39,12 +47,14 @@ export default {
     }
     if(route==='receipts'&&method==='GET'){
       if(!await authorized(request,env.EVIDENCE_READ_TOKEN))return json({error:'unauthorized'},401);
-      try{if(path==='/receipts')return json({receipts:await stub(env).list(),verification:'not-established'}); const id=path.slice('/receipts/'.length);if(!validId(id))return json({error:'invalid_id'},400);const row=await stub(env).get(id);return row?json({receipt:row,verification:'not-established'}):json({error:'not_found'},404);}catch{return json({error:'storage_unavailable'},503);}
+      try{if(path==='/receipts'){const params=new URL(request.url).searchParams,limit=params.get('limit')??'20',cursor=params.get('cursor');try{pageArgs(limit,cursor);if(params.getAll('limit').length>1||params.getAll('cursor').length>1||params.has('offset'))throw new Error('invalid_page');}catch{return json({error:'invalid_page'},400);}return json({...await stub(env).list(limit,cursor),verification:'not-established'});} const id=path.slice('/receipts/'.length);if(!validId(id))return json({error:'invalid_id'},400);const row=await stub(env).get(id);return row?json({receipt:row,verification:'not-established'}):json({error:'not_found'},404);}catch{return json({error:'storage_unavailable'},503);}
     }
     return json({error:'not_found'},404);
   },
   async scheduled(event,env){
-    const data={execution_id:`cron-${event.scheduledTime}`,repository:env.SOURCE_REPOSITORY||'unbound',commit_sha:env.SOURCE_COMMIT||'unbound',environment:'cloudflare-cron',outcome:'scheduled',verification_outcome:'self-recorded'};
+    const source=provenance(env);if(!source||!Number.isSafeInteger(event.scheduledTime)||event.scheduledTime<=0)throw new Error('unbound_scheduled_execution');
+    await stub(env).recoverLeases();
+    const data={execution_id:`cron-${event.scheduledTime}`,...source,environment:'cloudflare-cron',outcome:'scheduled',verification_outcome:'self-recorded'};
     const result=await stub(env).record(data,await digest(data));if(result.conflict)throw new Error('scheduled_identity_conflict');console.log(JSON.stringify({component:SERVICE,operation:'scheduled',executionId:data.execution_id,created:result.created}));
   }
 };
