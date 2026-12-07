@@ -291,7 +291,7 @@ jobs:
             --expected-run-id "${{ github.run_id }}" \
             --require-deployment-id
       - name: Upload preview receipt
-        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: preview-receipt-${{ github.sha }}
           path: preview-receipt.json
@@ -411,7 +411,7 @@ jobs:
           PY
       - name: Upload production IDs
         if: always()
-        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: production-ids-${{ github.sha }}
           path: production-ids.json
@@ -509,7 +509,7 @@ jobs:
       - name: Upload production evidence
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: production-evidence-${{ github.sha }}
           path: evidence/
@@ -518,7 +518,7 @@ jobs:
       - name: Upload final receipt
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: final-receipt-${{ github.sha }}
           path: final-receipt.json
