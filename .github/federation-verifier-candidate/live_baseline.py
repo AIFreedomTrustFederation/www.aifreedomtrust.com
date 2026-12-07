@@ -54,7 +54,8 @@ def verify(read, recovery):
     need(re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", recovery), "invalid recovery UUID")
     need(active(read(SCRIPT + "/deployments")) == recovery, "active recovery version changed")
     version = read(SCRIPT + "/versions/" + recovery)
-    runtime = version.get("runtime", {})
+    need(version.get("id") == recovery, "version ID mismatch")
+    runtime = version.get("resources", {}).get("script_runtime", {})
     need(export_ok(runtime), "live declarative SQLite export not confirmed")
     need(not runtime.get("migration_tag") and not version.get("migration_tag"), "legacy migration tag reported")
     settings = read(SCRIPT + "/settings")
@@ -63,7 +64,14 @@ def verify(read, recovery):
     need(len(do) == 1 and do[0].get("type") == "durable_object_namespace" and do[0].get("namespace_id") == NAMESPACE
          and do[0].get("script_name") in (None, "", WORKER), "existing namespace binding differs")
     namespaces = read(BASE + "/workers/durable_objects/namespaces?page=1&per_page=100")
-    need(isinstance(namespaces, list) and sum(n.get("id") == NAMESPACE and n.get("use_sqlite") is True for n in namespaces) == 1, "SQLite namespace not confirmed")
+    need(isinstance(namespaces, list) and sum(n.get("id") == NAMESPACE and n.get("use_sqlite") is True and n.get("class") == "VerifierReceipt" and n.get("script") == WORKER for n in namespaces) == 1, "SQLite namespace not confirmed")
+    scripts = read(BASE + "/workers/scripts")
+    matches = [s for s in scripts if s.get("id") == WORKER]
+    need(len(matches) == 1 and export_ok(matches[0]) and not matches[0].get("migration_tag"), "script export metadata differs")
+    need(not settings.get("migration_tag"), "settings reports a legacy migration tag")
+    need(not any(b.get("name") not in ("DB", "VERIFIER") and b.get("type") not in ("secret_text", "plain_text", "json") for b in bindings), "additional resource binding requires review")
+    schedules = read(SCRIPT + "/schedules")
+    need([s.get("cron") for s in schedules.get("schedules", [])] == ["0 * * * *"], "scheduled trigger differs")
     db = read(BASE + "/d1/database/" + DATABASE)
     need(db.get("uuid") == DATABASE and db.get("name") == "aift-verification-receipts", "existing D1 database differs")
     dbb = [b for b in bindings if b.get("name") == "DB"]

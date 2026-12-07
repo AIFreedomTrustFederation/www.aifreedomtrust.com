@@ -1,16 +1,18 @@
 """Offline baseline regression cases."""
 import copy
 import unittest
-from live_baseline import BASE, SCRIPT, NAMESPACE, DATABASE, verify
+from live_baseline import BASE, SCRIPT, NAMESPACE, DATABASE, WORKER, verify
 
 VERSION = "72042284-214e-47c3-9cba-384f33aae8c5"
 
 def fixture():
     return {
         SCRIPT + "/deployments": {"deployments":[{"versions":[{"version_id":VERSION,"percentage":100}]}]},
-        SCRIPT + "/versions/" + VERSION: {"runtime":{"exports":{"VerifierReceipt":{"type":"durable-object","storage":"sqlite"}}}},
+        SCRIPT + "/versions/" + VERSION: {"id":VERSION,"resources":{"script_runtime":{"exports":{"VerifierReceipt":{"type":"durable-object","storage":"sqlite"}}}}},
         SCRIPT + "/settings": {"bindings":[{"name":"VERIFIER","type":"durable_object_namespace","namespace_id":NAMESPACE}]},
-        BASE + "/workers/durable_objects/namespaces?page=1&per_page=100": [{"id":NAMESPACE,"use_sqlite":True}],
+        BASE + "/workers/durable_objects/namespaces?page=1&per_page=100": [{"id":NAMESPACE,"use_sqlite":True,"class":"VerifierReceipt","script":WORKER}],
+        BASE + "/workers/scripts": [{"id":WORKER,"exports":{"VerifierReceipt":{"type":"durable-object","storage":"sqlite"}}}],
+        SCRIPT + "/schedules": {"schedules":[{"cron":"0 * * * *"}]},
         BASE + "/d1/database/" + DATABASE: {"uuid":DATABASE,"name":"aift-verification-receipts"},
     }
 
