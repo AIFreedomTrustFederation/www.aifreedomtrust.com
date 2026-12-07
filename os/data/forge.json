@@ -4,7 +4,7 @@
   "title": "AIFT-Forge product manifests and packages",
   "source": {
     "repository": "AIFreedomTrustFederation/AIFT-Forge",
-    "commit": "518fb500e923f086379ac0cc2d0695f3e61985e7"
+    "commit": "5d854d1c3e1308e71c7c5ebf87a30024ee744825"
   },
   "contentRoot": "os/content/forge/",
   "documents": [
@@ -14,8 +14,8 @@
       "title": "AIFT Forge",
       "bytes": 990,
       "sha256": "4c2f16320fc1575bdc2d37241be11dc2f58e00f30b8e314ad00da16e7dbd7054",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/aift-forge-manifest.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/aift-forge-manifest.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/aift-forge-manifest.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/aift-forge-manifest.json"
     },
     {
       "id": "aift-ai-manifest-json",
@@ -23,8 +23,8 @@
       "title": "AIFT Forge AI Layer",
       "bytes": 922,
       "sha256": "ddff7ab4e9785da39abe69ac8fa25b92adda9c75a94f62beeff91e49974e4068",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/aift-ai-manifest.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/aift-ai-manifest.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/aift-ai-manifest.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/aift-ai-manifest.json"
     },
     {
       "id": "aift-root-manifest-json",
@@ -32,17 +32,17 @@
       "title": "AI Freedom Trust Federation",
       "bytes": 626,
       "sha256": "9f4e3f2783fac06fdb11a0ac78dfedc548a4659df67f3d7790e3c23b7ddec357",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/aift-root-manifest.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/aift-root-manifest.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/aift-root-manifest.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/aift-root-manifest.json"
     },
     {
       "id": "package-json",
       "path": "package.json",
       "title": "aift-root-apps",
       "bytes": 1421,
-      "sha256": "5ef4164fe859412ef911d1e16dc97c8eea9a3ac14f1a871ccda2d1e97122caaa",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/package.json"
+      "sha256": "dfd8ee7a8d695bcbb12dd953fdb8f3df74d1539ddcbdaa15dcfd868a7b5d1122",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/package.json"
     },
     {
       "id": "apps-android-package-json",
@@ -50,8 +50,8 @@
       "title": "aift-android-shell",
       "bytes": 894,
       "sha256": "7ec953b84a1a7b34b5ba9f983e5405045bc8256125b03c4b533d81cf5fba7a18",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/android/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/android/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/android/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/android/package.json"
     },
     {
       "id": "apps-desktop-package-json",
@@ -59,8 +59,8 @@
       "title": "aift-desktop",
       "bytes": 875,
       "sha256": "7df9b1ce7182b90688bf3ad5bc1def73b0402b92b4512eb5d13fa94e180e9f40",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/desktop/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/desktop/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/desktop/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/desktop/package.json"
     },
     {
       "id": "apps-forge-api-package-json",
@@ -68,8 +68,8 @@
       "title": "aift-forge-api",
       "bytes": 522,
       "sha256": "b374850d0e8e4cc8a3b1615168e73b9fef7fa8b777f76afbabf4f9eb3b3fceb2",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/forge-api/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/forge-api/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/forge-api/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/forge-api/package.json"
     },
     {
       "id": "apps-product-web-package-json",
@@ -77,8 +77,8 @@
       "title": "aift-product-web",
       "bytes": 500,
       "sha256": "9b09dcbdd35167efa5293e743ea652e0fcb792d8ca03621804f8e8d40c2e5d1c",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/product-web/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/apps/product-web/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/product-web/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/apps/product-web/package.json"
     },
     {
       "id": "packages-forge-agent-runtime-package-json",
@@ -86,8 +86,8 @@
       "title": "@aift/forge-agent-runtime",
       "bytes": 163,
       "sha256": "6bafbfc3a8f959c6c6f6b5a94af2fef5d47b11846533059a77a12d28d145be1b",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/forge-agent-runtime/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/forge-agent-runtime/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/forge-agent-runtime/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/forge-agent-runtime/package.json"
     },
     {
       "id": "packages-forge-core-package-json",
@@ -95,8 +95,8 @@
       "title": "aift-forge-core",
       "bytes": 727,
       "sha256": "0f6d4541a8c2af7eadc28fab8d694fb51872df1cca6a44b62e8b70b01a4695f8",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/forge-core/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/forge-core/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/forge-core/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/forge-core/package.json"
     },
     {
       "id": "packages-tree-explorer-package-json",
@@ -104,8 +104,8 @@
       "title": "@aift/tree-explorer",
       "bytes": 187,
       "sha256": "988f295b1d367d8a684b93fbd269e5e1c8d04d19a7d79b318c833809def9bb21",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/tree-explorer/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/tree-explorer/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/tree-explorer/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/tree-explorer/package.json"
     },
     {
       "id": "packages-wallet-core-package-json",
@@ -113,8 +113,8 @@
       "title": "@aift/wallet-core",
       "bytes": 201,
       "sha256": "f2e8bc199bb60a1a88a5fef17d3f65ddb10d7a6e27b34524f5ab57e2887270f6",
-      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/wallet-core/package.json",
-      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/518fb500e923f086379ac0cc2d0695f3e61985e7/packages/wallet-core/package.json"
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AIFT-Forge/blob/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/wallet-core/package.json",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Forge/5d854d1c3e1308e71c7c5ebf87a30024ee744825/packages/wallet-core/package.json"
     }
   ]
 }
