@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {authorized,normalize,digest,readBoundedJSON,MAX_BODY} from '../src/policy.mjs';
+const body={execution_id:'test-1',repository:'AIFreedomTrustFederation/www.aifreedomtrust.com',commit_sha:'a'.repeat(40),workflow_run_id:'123'};
+const token='s'.repeat(40);
+const req=(secret)=>new Request('https://example.invalid/',{headers:secret?{authorization:`Bearer ${secret}`}:{}});
+test('missing or incorrect secrets fail closed',async()=>{assert.equal(await authorized(req(token),undefined),false);assert.equal(await authorized(req(token),'short'),false);assert.equal(await authorized(req('bad'),token),false);assert.equal(await authorized(req(),token),false);assert.equal(await authorized(req(token),token),true);});
+test('reject forged status, wrong scope, invalid commit, reserved cron id',()=>{for(const change of [{verification_outcome:'verified'},{outcome:'success'},{repository:'other/repo'},{commit_sha:'initial-commission'},{execution_id:'cron-123'},{workflow_run_id:123}])assert.throws(()=>normalize({...body,...change}));});
+test('normalized digest independent of property order, detects conflict',async()=>{const a=await digest(normalize(body));assert.equal(a,await digest(normalize(Object.fromEntries(Object.entries(body).reverse()))));assert.notEqual(a,await digest(normalize({...body,workflow_run_id:'124'})));});
+test('bounded JSON accepts valid input',async()=>{const r=new Request('https://example.invalid/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.deepEqual(await readBoundedJSON(r),body);});
+test('oversize, invalid JSON and wrong media rejected',async()=>{for(const [type,payload] of [['application/json','x'.repeat(MAX_BODY+1)],['application/json','{'],['text/plain','{}']])await assert.rejects(readBoundedJSON(new Request('https://example.invalid/',{method:'POST',headers:{'content-type':type},body:payload})));});
