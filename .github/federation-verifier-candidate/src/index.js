@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { authorized, readBoundedJSON, normalize, digest, validId } from './policy.mjs';
+import { authorized, readBoundedJSON, normalize, digest, validId, emptyBody } from './policy.mjs';
 import { LeaseStore, pageArgs, listPage, provenance } from './coordination.mjs';
 import { GitHubAdmission, readAdmissionPolicy, oidcBearer } from './admission.mjs';
 import { RunDispatcher } from './dispatch.mjs';
@@ -57,7 +57,7 @@ export default {
     if(route==='health'&&method==='GET'){const source=provenance(env);return json({status:source?'ok':'unbound',service:SERVICE,executionId,sourceCommit:source?.commit_sha??null,verification:'not-established'},source?200:503);}
     if(path==='/evidence/oidc'&&method==='POST'){
       const token=oidcBearer(request);if(!token)return json({error:'unauthorized'},401);
-      if(request.body!==null)return json({error:'body_not_allowed'},400);
+      let empty=false;try{empty=await emptyBody(request);}catch{}if(!empty)return json({error:'body_not_allowed'},400);
       try{const result=await stub(env).admitGitHubRun(token);if(result.state==='conflict'||result.state==='replayed')return json({error:result.state},409);return json({...result,verification:'pending'},result.state==='admitted'?201:200);}
       catch(e){const code=e?.message;if(code==='oidc_policy_invalid'||code==='oidc_keys_unavailable'||code==='admission_disabled')return json({error:'admission_unavailable'},503);if(typeof code==='string'&&code.startsWith('oidc_'))return json({error:'unauthorized'},401);return json({error:'storage_unavailable'},503);}
     }

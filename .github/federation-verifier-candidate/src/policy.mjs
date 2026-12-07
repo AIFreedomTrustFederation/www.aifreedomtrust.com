@@ -27,6 +27,21 @@ export async function readBoundedJSON(request) {
   const bytes=new Uint8Array(n); let offset=0; for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
   try {return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));} catch {throw new Error('invalid_body');}
 }
+// True only when the request carries no body bytes. The Workers runtime gives every POST a
+// non-null body stream, even with Content-Length: 0, so `request.body !== null` is not a usable test.
+export async function emptyBody(request) {
+  if (request.body === null) return true;
+  const size = request.headers.get('content-length');
+  if (size !== null && size.trim() !== '0') return false;
+  const reader = request.body.getReader();
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) return true;
+      if (value && value.byteLength > 0) {await reader.cancel().catch(()=>{}); return false;}
+    }
+  } finally {reader.releaseLock();}
+}
 export function normalize(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('invalid_body');
   const allowed=new Set(['execution_id','repository','commit_sha','workflow_run_id','job_id','artifact_checksum']);

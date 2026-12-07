@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyBody} from '../src/policy.mjs';
+const url='https://example.invalid/evidence/oidc';
+const stream=(...chunks)=>new ReadableStream({start(c){for(const x of chunks)c.enqueue(x);c.close();}});
+const post=(body,headers={})=>new Request(url,{method:'POST',headers,body,duplex:'half'});
+test('no body (null) is empty',async()=>{const r=new Request(url,{method:'POST'});assert.equal(r.body,null);assert.equal(await emptyBody(r),true);});
+test('empty ReadableStream body (Workers shape for an empty POST) is empty',async()=>{const r=post(stream());assert.notEqual(r.body,null);assert.equal(await emptyBody(r),true);});
+test('empty stream with Content-Length: 0 is empty',async()=>{assert.equal(await emptyBody(post(stream(),{'content-length':'0'})),true);});
+test('zero-length chunks only are empty',async()=>{assert.equal(await emptyBody(post(stream(new Uint8Array(0),new Uint8Array(0)))),true);});
+test('non-empty ReadableStream body is rejected',async()=>{assert.equal(await emptyBody(post(stream(new Uint8Array(0),new TextEncoder().encode('{}')))),false);});
+test('non-empty string body is rejected',async()=>{assert.equal(await emptyBody(post('x')),false);});
+test('declared non-zero Content-Length is rejected without reading',async()=>{assert.equal(await emptyBody(post(stream(),{'content-length':'5'})),false);});
