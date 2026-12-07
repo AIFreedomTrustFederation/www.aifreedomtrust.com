@@ -65,12 +65,14 @@ jobs:
           COMMISSIONED_SHA: ${{ vars.VERIFIER_APPROVED_SHA }}
           LIFECYCLE: ${{ vars.VERIFIER_CONFIRMED_LIFECYCLE }}
           RECOVERY_VERSION: ${{ vars.VERIFIER_RECOVERY_VERSION }}
+          RECEIPT_SCHEMA: ${{ vars.VERIFIER_CONFIRMED_D1_SCOPE_SCHEMA }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$APPROVED_SHA" = "$GITHUB_SHA"
           test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
           test "$LIFECYCLE" = "declarative-sqlite"
+          test "$RECEIPT_SCHEMA" = "scoped-receipts-v1"
           [[ "$RECOVERY_VERSION" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
       - name: Verify live declarative lifecycle and recovery checkpoint
         env:
