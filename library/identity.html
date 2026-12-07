@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#020305">
+  <title>Sovereign Identity — Library — AI Freedom Trust Federation</title>
+  <meta name="description" content="Identity in the AI Freedom Trust Federation is not merely a username.">
+  <link rel="canonical" href="https://aifreedomtrust.com/library/identity">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aifreedomtrust.com/library/identity">
+  <meta property="og:title" content="Sovereign Identity — Library — AI Freedom Trust Federation">
+  <meta property="og:description" content="Identity in the AI Freedom Trust Federation is not merely a username.">
+  <meta property="og:image" content="https://aifreedomtrust.com/assets/aift-share-tree.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Tree of Emergence glowing in violet, green and red beside the words AI Freedom Trust Federation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://aifreedomtrust.com/assets/aift-share-tree.jpg">
+  <link rel="icon" href="../assets/living-spectrum/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../tree/tree.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="../assets/world/world.css">
+  <script type="module" src="../assets/world/world.mjs"></script>
+</head>
+<body class="library-doc" data-group="teachings">
+
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <a class="brand" href="../index.html"><span class="mark" aria-hidden="true"></span>AI Freedom Trust Federation</a>
+    <nav aria-label="Main">
+      <a href="../index.html#umbrella">Our vision</a>
+      <a href="../tree/index.html">The Tree</a>
+      <a href="../works/index.html">Our works</a>
+      <a href="../library/index.html" aria-current="page">Library</a>
+      <a href="../explore/index.html">Explore</a>
+    </nav>
+  </header>
+  <main id="main">
+    <nav class="crumbs" aria-label="You are here"><a href="index.html">Library</a> <span aria-hidden="true">›</span> <a href="index.html#teachings">Federation teachings</a></nav>
+    <header class="doc-head">
+      <p class="part-label">Federation teachings · 2 min read</p>
+      <h1>Sovereign Identity</h1>
+      <p class="lede">Identity in the AI Freedom Trust Federation is not merely a username.</p>
+      <div class="doc-facts">
+        <div class="sure"><h2>Where this stands</h2><p class="status-line">canonical doctrine draft</p><p>A working draft of the Federation’s teaching. It may still change.</p></div>
+        
+        <p class="doc-links"><a href="https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/dc2acf6/IDENTITY.md">View the original</a></p>
+      </div>
+    </header>
+    <div class="doc-layout">
+      <nav class="toc" aria-label="In this document"><details open><summary>In this document</summary><ol><li><a href="#purpose">Purpose</a></li><li><a href="#core-principle">Core Principle</a></li><li><a href="#identity-layers">Identity Layers</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#keys-and-credentials">Keys and Credentials</a></li><li><a href="#reputation">Reputation</a></li><li><a href="#identity-safety">Identity Safety</a></li><li><a href="#design-goal">Design Goal</a></li></ol></details></nav>
+      <article class="doc-body">
+<p>Status: canonical doctrine draft Scope: identity model for Federation trusts, users, agents, repositories, and local-first applications</p>
+<h3 id="purpose">Purpose</h3>
+<p>Identity in the AI Freedom Trust Federation is not merely a username.</p>
+<p>Identity is the relationship between a steward, a trust, a local context, permissions, records, contributions, and voluntary Federation links.</p>
+<h3 id="core-principle">Core Principle</h3>
+<p>A person or trust should be able to exist locally before it exists publicly.</p>
+<p>The system should not require unnecessary disclosure in order to create value, learn, build, document, or steward a project.</p>
+<h3 id="identity-layers">Identity Layers</h3>
+<h4 id="local-identity">Local Identity</h4>
+<p>Private identity stored locally by the trust.</p>
+<p>Examples:</p>
+<ul><li>legal name where needed;</li><li>private records;</li><li>local keys;</li><li>documents;</li><li>family or business records;</li><li>private AI steward memory.</li></ul>
+<h4 id="trust-identity">Trust Identity</h4>
+<p>The operational identity of the trust.</p>
+<p>Examples:</p>
+<ul><li>trust name;</li><li>mission;</li><li>values;</li><li>governance rules;</li><li>stewardship roles;</li><li>contribution history;</li><li>public maturity labels.</li></ul>
+<h4 id="public-federation-identity">Public Federation Identity</h4>
+<p>The optional identity visible to the wider Federation.</p>
+<p>Examples:</p>
+<ul><li>public profile;</li><li>public projects;</li><li>public repositories;</li><li>public contributions;</li><li>public missions;</li><li>public marketplace listings where permitted.</li></ul>
+<h4 id="agent-identity">Agent Identity</h4>
+<p>The declared role, permissions, and boundaries of an AI agent.</p>
+<p>An agent identity must state what the agent may read, write, suggest, publish, or never do without human approval.</p>
+<h3 id="permissions">Permissions</h3>
+<p>Identity requires permission boundaries.</p>
+<p>Each trust should define:</p>
+<ul><li>private files;</li><li>shared files;</li><li>public files;</li><li>AI-readable files;</li><li>AI-writable files;</li><li>publishable files;</li><li>sensitive files requiring human review.</li></ul>
+<h3 id="keys-and-credentials">Keys and Credentials</h3>
+<p>The Federation should eventually support user-controlled keys, credentials, attestations, and recovery paths.</p>
+<p>Until formal identity infrastructure is implemented, Markdown documents and manifests should clearly distinguish local identity claims from verified credentials.</p>
+<p>The current local trust-seed milestone is intentionally narrow:</p>
+<ul><li>a trust seed may generate a local-only Ed25519 signing identity;</li><li>the private key remains local in <code>.trust-seed-local/identity/private_key.pem</code>;</li><li>public verification material may be shared deliberately through <code>.trust-seed-local/identity/public_identity.json</code>;</li><li>the trust seed may sign a canonical local state summary and store non-secret provenance in <code>.trust-seed-local/provenance/trust-seed-provenance.json</code>;</li><li>verification works offline and does not require the private key.</li></ul>
+<p>This milestone is not yet federation identity, recovery, multi-device synchronization, public credentials, or remote trust establishment.</p>
+<h3 id="reputation">Reputation</h3>
+<p>Reputation should come from transparent contribution, not status games.</p>
+<p>Examples:</p>
+<ul><li>merged code;</li><li>reviewed documentation;</li><li>completed missions;</li><li>verified services;</li><li>published research;</li><li>maintained projects;</li><li>mentorship;</li><li>stewardship;</li><li>public goods.</li></ul>
+<p>Reputation must not become a substitute for consent, due process, privacy, or professional licensing.</p>
+<h3 id="identity-safety">Identity Safety</h3>
+<p>The system must be careful with:</p>
+<ul><li>legal names;</li><li>addresses;</li><li>precise location;</li><li>medical information;</li><li>financial information;</li><li>family and custody information;</li><li>private communications;</li><li>biometric or government identity data.</li></ul>
+<h3 id="design-goal">Design Goal</h3>
+<p>A trust should be able to say:</p>
+<blockquote><p>This is who we are, this is what we steward, this is what we choose to share, and this is what remains local.</p></blockquote>
+      </article>
+    </div>
+    <nav class="walk" aria-label="More from the Library">
+      <a class="walk-prev" href="governance.html"><span>Previous</span>Federation Governance</a>
+      <a class="walk-all" href="index.html">The whole Library</a>
+      <a class="walk-next" href="economy.html"><span>Next</span>Federation Economy</a>
+    </nav>
+  </main>
+
+  <footer class="site">
+    <p>Every Library page shows the complete original writing from the Federation’s public research and doctrine record. Drafts, plans and hopes are labelled as such.</p>
+    <p><a href="../index.html">Home</a> · <a href="../tree/index.html">The Tree</a> · <a href="../works/index.html">Our works</a> · <a href="../library/index.html">Library</a> · <a href="../explore/index.html">Explore</a> · <a href="https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust">The research and doctrine record</a></p>
+  </footer>
+  <script type="module" src="library.js"></script>
+</body>
+</html>

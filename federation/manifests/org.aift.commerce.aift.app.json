@@ -1,0 +1,94 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.commerce",
+  "name": "Federation Commerce",
+  "description": "Customer-facing business capabilities from Capital City Provisions, kept as a separate business identity and data boundary.",
+  "type": "hosted-application",
+  "categories": [
+    "business-and-commerce"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/capital-city-provisions",
+    "ref": "main",
+    "commit": "db7fcd0acb3d9ab4caabe76a3c97732993982b49",
+    "releaseVersion": null,
+    "paths": [
+      "app/"
+    ]
+  },
+  "icon": {
+    "glyph": "⛁",
+    "color": "#f8961e",
+    "asset": null
+  },
+  "entry": {
+    "kind": "none",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "vps"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "node",
+    "requirements": [
+      "Next.js server"
+    ]
+  },
+  "permissions": [],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Proprietary",
+    "file": "LICENSE.md",
+    "obligations": "All rights reserved."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "planned",
+  "statusReason": "Separate business; no customer data may enter AIFT-OS."
+}

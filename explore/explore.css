@@ -1,0 +1,10 @@
+/* Explore hub (/explore/). Builds on ../tree/tree.css. */
+.explore-hero{max-width:760px;margin:8px 0 26px}
+.doors{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.doors a{padding:18px 20px}
+.doors strong{font-size:22px}
+.doors .quote{font-size:13.5px;color:var(--muted);font-style:italic;line-height:1.45}
+.doors .go{color:var(--focus,#62ED96);font-size:14px;font-weight:600}
+.also{margin-top:30px;max-width:760px}
+.also h2{font-size:20px;margin:0 0 8px}
+.also p{color:#c3cbe0;line-height:1.6}

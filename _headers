@@ -2,10 +2,67 @@
 # HSTS is set at the Cloudflare zone (includeSubDomains), so it is not repeated here.
 # A Content-Security-Policy is intentionally deferred until remote modules and
 # runtime fetches (AIFT-Forge Tree Explorer, raw.githubusercontent.com manifests)
-# are inventoried. X-Frame-Options must stay SAMEORIGIN: the homepage embeds
-# same-origin interactive pages in iframes.
+# are inventoried. X-Frame-Options must stay SAMEORIGIN: same-origin pages are
+# still framed (the Atlas reader frames index.html sections).
+#
+# Cache policy (docs/cache-policy.md; checked by tests/test_cache_policy.py and,
+# after every deploy, by scripts/verify_production.py):
+# - Default, for HTML, sitemap, manifests, registries and every non-versioned
+#   script or stylesheet: browsers and Cloudflare may keep a copy but must
+#   revalidate (ETag -> 304) before reusing it, so a deploy is visible at once.
+# - Non-versioned images: one hour, then revalidate (served stale up to a day
+#   while revalidating in the background).
+# - Fingerprinted files under /assets/immutable/ (content hash in the file name):
+#   one year, immutable.
+# Rules apply in file order; narrower rules detach (! ) the default first.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cache-Control: public, max-age=0, must-revalidate
+
+# AIFT-OS desktop (/os/): ENFORCED Content-Security-Policy, scoped to /os/ only.
+# Inventory (docs/aift-os/security.md): no inline scripts, no inline style
+# attributes (colours applied via CSSOM), module scripts from /os/js only,
+# frames are same-origin Living Universe pages, connections are same-origin,
+# the ONLY loopback origin is the authenticated Aetherion gateway http://127.0.0.1:8796
+# (after user grant; no legacy 8794/8080 and never 18080), raw.githubusercontent.com
+# (Verify buttons) and *.github.io health probes. Production note: the zone's
+# bot-detection inline script is blocked here (one reported violation per load).
+/os/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://127.0.0.1:8796 https://raw.githubusercontent.com https://aifreedomtrustfederation.github.io; frame-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Gateway preview (/gateway/): static page, no scripts at all.
+/gateway/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+
+/*.png
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/*.jpg
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/*.webp
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/*.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/*.woff2
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/assets/immutable/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/release.json
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate

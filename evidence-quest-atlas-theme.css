@@ -1,0 +1,59 @@
+/* Evidence Quest Atlas (evidence-quest-atlas.html) on the newcomer look shared with
+   evidence-expedition.html, living-universe.html, semantic-scene.html and root-lineage.html.
+   Linked in <body> after the inline style block and living-universe-spectrum.css, so it
+   only restyles the page. No id, script, layout contract or behaviour changes.
+   Stage colours (roots → fruits, via --accent on .stage) are kept: they carry meaning. */
+:root{--eq-bg:#05070d;--eq-panel:#0b111c;--eq-panel2:#0e1624;--eq-line:rgba(220,230,255,.12);--eq-ink:#eef2ff;--eq-muted:#a9b3cc;--eq-soft:#c9d1e4;--eq-accent:#9bf5be;--eq-focus:#62ED96;--eq-gold:#f8ce78;
+--eq-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--eq-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--eq-gutter:max(5vw,16px);color-scheme:dark}
+html{background:var(--eq-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--eq-bg) 55%) fixed;color:var(--eq-ink);font:17px/1.6 var(--eq-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--eq-focus)!important;outline-offset:3px}
+
+/* The spectrum band stays, thinner. */
+body>.ribbon{height:3px;opacity:.85}
+
+/* One column, one gutter. */
+main{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) var(--eq-gutter) 8px}
+body>.related{box-sizing:border-box;width:calc(100% - 2 * var(--eq-gutter));max-width:calc(1180px - 2 * var(--eq-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+main>.eyebrow{font-size:14px;letter-spacing:0;text-transform:none;color:var(--eq-muted);margin:0 0 14px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--eq-display);background:none;color:var(--eq-ink);-webkit-text-fill-color:currentColor;filter:none;letter-spacing:-.01em;margin:0 0 12px}
+main>.lede{font-size:18px;color:var(--eq-soft);max-width:75ch;margin:0 0 24px}
+.notice{border:1px solid #f8ce7855;border-radius:14px;color:var(--eq-gold);padding:10px 14px;font-size:15px;max-width:75ch}
+
+/* Headings: one calm serif, no gradient text. */
+main h2{font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--eq-display);background:none;color:var(--eq-ink);-webkit-text-fill-color:currentColor;margin:1.4rem 0 8px}
+main :is(h3,h4){font-family:var(--eq-text);color:var(--eq-ink)}
+main :is(p,li),.muted,.evidence{color:var(--eq-soft)}
+.panel h2:first-child{margin-top:0}
+
+/* Panels: one calm surface instead of gradients and heavy shadows. */
+.panel{background:var(--eq-panel);border:1px solid var(--eq-line);border-radius:20px;box-shadow:none;margin:0 0 16px}
+.quest{background:var(--eq-panel2);border:1px solid var(--eq-line);border-left:4px solid var(--eq-gold);border-radius:16px;box-shadow:none}
+.quest[data-ready=true]{border-left-color:var(--eq-accent)}
+.quest strong{color:var(--eq-gold)}
+.quest[data-ready=true] strong{color:var(--eq-accent)}
+.stage{background:var(--eq-panel2);border:1px solid var(--eq-line);border-top:4px solid var(--accent);border-radius:12px}
+.status{background:var(--eq-panel2);border:1px solid var(--eq-line);color:var(--eq-soft)}
+.progress{background:var(--eq-panel2);border:1px solid var(--eq-line)}
+.progress span{background:var(--eq-accent)}
+
+/* Controls: 44px targets, green focus. */
+button,input,select{background:var(--eq-panel2);color:var(--eq-ink);border:1px solid var(--eq-line);border-radius:10px;font-family:var(--eq-text);min-height:44px;max-width:100%}
+input[type=file]{padding:8px 0;border:0;background:none}
+input[type=search],select{padding:0 12px}
+button:hover{background:#13202f}
+label{display:block;margin:12px 0 6px;color:var(--eq-soft)}
+#record-list{padding-left:0;list-style:none;display:grid;gap:6px}
+#record-list button{text-align:left;width:100%;padding:8px 12px}
+#record-list button[aria-pressed=true]{background:#0d2a1c;box-shadow:inset 0 0 0 1px var(--eq-accent)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#bff3d6}
+
+/* Related pages (replaces the old page header). */
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:40px;padding-top:20px;border-top:1px solid var(--eq-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}main>.lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){:is(.panel,.quest,.stage){border:1px solid CanvasText}}

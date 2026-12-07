@@ -1,0 +1,102 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.control-plane",
+  "name": "AIFT-OS Control Plane",
+  "description": "Go daemon aiftd and CLI from AIFT-OS: discovery, scheduling and orchestration on a local host (127.0.0.1:8794).",
+  "type": "system-service",
+  "categories": [
+    "system",
+    "infrastructure"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/AIFT-OS",
+    "ref": "main",
+    "commit": "4c423dc03d191d7b2743406d59667593f89ed65a",
+    "releaseVersion": null,
+    "paths": [
+      "cmd/aiftd/",
+      "cmd/aift/"
+    ]
+  },
+  "icon": {
+    "glyph": "⌘",
+    "color": "#577590",
+    "asset": null
+  },
+  "entry": {
+    "kind": "none",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "local-host"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "go",
+    "requirements": [
+      "Go"
+    ]
+  },
+  "permissions": [
+    {
+      "id": "admin",
+      "reason": "Operator-level control; never exposed from the public site.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "operator",
+    "notes": "Requires an identity tier that does not exist yet."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "package.json declares MIT but there is no LICENSE file."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "experimental",
+  "statusReason": "CI green upstream; local-only and privileged; needs a governed API gateway."
+}

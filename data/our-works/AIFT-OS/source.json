@@ -1,0 +1,24 @@
+{
+  "repository": "AIFT-OS",
+  "url": "https://github.com/AIFreedomTrustFederation/AIFT-OS",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "419c2e439eb04e26caefa85f354f9dde44bd526f",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "ed1fdb48995c60a2db0468cda6955979e79187fe"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "ab39564ad140f157c3f85ecdf35a206d3050eed3"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

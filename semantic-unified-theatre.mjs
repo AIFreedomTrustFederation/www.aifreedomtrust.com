@@ -28,9 +28,13 @@ export function mountTheatre(doc){
  const show=(entry,focus=true)=>{
    for(const card of cards.querySelectorAll('button[data-workspace]'))card.setAttribute('aria-current',String(card.dataset.workspace===entry.id));
    const target=locate(entry);target.classList.add('theatre-visited');active.add(entry.id);
+   const win=doc.defaultView;
+   if(win?.history?.replaceState)win.history.replaceState(null,'','#'+entry.id);
+   // replaceState fires no hashchange: announce it so the workspace navigator
+   // reveals a section it hides by progressive disclosure before we scroll there.
+   if(typeof win?.HashChangeEvent==='function')win.dispatchEvent(new win.HashChangeEvent('hashchange'));
    if(focus){entry.heading.setAttribute('tabindex','-1');entry.heading.focus({preventScroll:true});}
    target.scrollIntoView?.({block:'start',behavior:'auto'});
-   if(doc.defaultView?.history?.replaceState)doc.defaultView.history.replaceState(null,'','#'+entry.id);
    live.textContent='Exploring '+entry.label+'. Original content and links remain available.';
  };
  const render=()=>{

@@ -1,0 +1,27 @@
+{
+  "repository": "AIFT-Runtime",
+  "url": "https://github.com/AIFreedomTrustFederation/AIFT-Runtime",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "bc42fa220db4a4dfce798dccea6b09f6ac2a1177",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "8e7797156d2b37025d8ce9cb398421cb5aeaec49"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "76cd655f776e7a9ab15721aa1dbe631055922c4c"
+    },
+    {
+      "path": "LICENSE",
+      "role": "license",
+      "blob": "639a8647b408cb7479330cec8774095efdbac61e"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

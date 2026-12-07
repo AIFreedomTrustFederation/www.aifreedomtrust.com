@@ -5,7 +5,9 @@ Only an explicit allowlist is published (see docs/published-files.md):
 
 * root web files: *.html, *.css, *.js, *.mjs, robots.txt, sitemap.xml, _headers
   (excluding *.test.* and *-acceptance.mjs harnesses);
-* the public directories assets/, data/ and docs/.
+* the public directories assets/, data/, docs/, tree/, library/, connections/, living-atlas/, works/ and explore/
+  (generated Tree of Emergence, Library, Tree connection and Living Atlas pages, see
+  scripts/build-*-pages.mjs).
 
 Everything else -- .git, .github, .aift, scripts/, tests/, source/, release/,
 validation/, root Markdown and repository metadata -- stays out of the upload.
@@ -21,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROOT_SUFFIXES = {".html", ".css", ".js", ".mjs"}
 ROOT_FILES = {"robots.txt", "sitemap.xml", "_headers"}
-PUBLIC_DIRS = ("assets", "data", "docs")
+PUBLIC_DIRS = ("assets", "data", "docs", "tree", "library", "connections", "living-atlas", "works", "explore", "vision", "gateway", "os")
 EXCLUDED_ROOT_MARKERS = (".test.", "-acceptance.")
 
 

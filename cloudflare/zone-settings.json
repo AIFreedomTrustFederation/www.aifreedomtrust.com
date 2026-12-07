@@ -1,0 +1,14 @@
+{
+  "_comment": "Desired Cloudflare zone settings for aifreedomtrust.com (docs/cache-policy.md). Applied by `cloudflare-admin.yml` (apply-zone-settings) after the operator approves. Captured from production 2026-12-01.",
+  "browser_cache_ttl": 0,
+  "always_use_https": "on",
+  "automatic_https_rewrites": "on",
+  "ssl": "strict",
+  "min_tls_version": "1.2",
+  "tls_1_3": "on",
+  "opportunistic_encryption": "on",
+  "brotli": "on",
+  "http3": "on",
+  "cache_level": "aggressive",
+  "email_obfuscation": "on"
+}

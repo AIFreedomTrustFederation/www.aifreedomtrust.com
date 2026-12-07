@@ -29,8 +29,10 @@ try {
       assert.match(body, /root/i, name + ' root vocabulary');
       assert.match(body, /evidence|provenance/i, name + ' evidence vocabulary');
       assert.deepEqual(await page.locator('a[href]').evaluateAll(nodes =>
-        nodes.filter(a => a.href.startsWith('https:') && a.target === '_blank' &&
-          (!a.rel.includes('noopener') || !a.rel.includes('noreferrer'))).map(a => a.href)
+        // Attributes, not properties: an SVG <a> exposes href/target as SVGAnimatedString.
+        nodes.map(a => ({ href: a.getAttribute('href') || '', target: a.getAttribute('target') || '', rel: a.getAttribute('rel') || '' }))
+          .filter(a => a.href.startsWith('https:') && a.target === '_blank' &&
+            (!a.rel.includes('noopener') || !a.rel.includes('noreferrer'))).map(a => a.href)
       ), [], name + ' safe external links');
       const buttons = page.locator('button:visible:not([disabled])');
       if (await buttons.count()) {

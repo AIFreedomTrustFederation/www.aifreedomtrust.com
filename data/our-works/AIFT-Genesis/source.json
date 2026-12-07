@@ -1,0 +1,27 @@
+{
+  "repository": "AIFT-Genesis",
+  "url": "https://github.com/AIFreedomTrustFederation/AIFT-Genesis",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "78f36a238a454138821a847b80c14011d6cd110a",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "18096cf2ac5b585f215ea97f55b684282f7f30f8"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "a8599e0bbb7ec0b8b16eacba3a82be551f6ea163"
+    },
+    {
+      "path": "LICENSE",
+      "role": "license",
+      "blob": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

@@ -1,0 +1,24 @@
+{
+  "repository": "mobox",
+  "url": "https://github.com/AIFreedomTrustFederation/mobox",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "e7efaa053d2e5ee0353fcb6b4a6c71909511eaae",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "b6a48be1b4cd28dfcf53ec1d3213ae4d00a3d77f"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "10c2f063b95e15822dfe7865cbe95c46cf6248b5"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

@@ -1,0 +1,43 @@
+{
+  "schema": "https://aifreedomtrust.org/schemas/aift.repo.schema.json",
+  "name": "mobox",
+  "layer": "compatibility-runtime",
+  "role": "upstream-derived Android Windows compatibility runtime",
+  "workspacePath": "/data/data/com.termux/files/home/AIFT/mobox",
+  "federation": {
+    "workspace": "AIFT",
+    "controlPlane": "/data/data/com.termux/files/home/AIFT/aift-os.sh",
+    "manifest": "/data/data/com.termux/files/home/AIFT/manifests/workspace.json"
+  },
+  "commands": {
+    "status": "git status --short",
+    "pull": "git pull --ff-only",
+    "verify": "bash -n install && sh -n .aift/commands/status.sh && python3 -B federation/scripts/validate-index.py"
+  },
+  "standards": {
+    "localFirst": true,
+    "inspectable": true,
+    "sovereignByDefault": true,
+    "aiBehindProviderInterfaces": true,
+    "humanInitiatedMutation": true
+  },
+  "authority": "upstream-derived",
+  "upstream": "olegos2/mobox",
+  "owns": [
+    "Termux host integration",
+    "Wine and Box64 compatibility execution",
+    "Windows application and game runtime"
+  ],
+  "doesNotOwn": [
+    "federation governance",
+    "world state",
+    "immersive federation rendering",
+    "model inference",
+    "repository orchestration"
+  ],
+  "adapters": {
+    "controlPlane": "AIFT-OS:mobox.runtime.inspect",
+    "worldClient": "c-848263:Mysterion Cortex",
+    "protocol": "AIFT-Genesis:aift.world.v1"
+  }
+}

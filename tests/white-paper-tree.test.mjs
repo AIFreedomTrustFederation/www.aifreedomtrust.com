@@ -10,7 +10,8 @@ const css=read('white-paper-tree.css');
 
 test('White Paper is a source-linked six-chapter reading document, not a claim of 14 verified worlds',()=>{
  assert.match(html,/id="white-paper-atlas"/);
- assert.match(html,/Explore the Federation\. Follow the sources\./);
+ // Heading reworded for newcomers in f3d90b3; the titled section must remain.
+ assert.match(html,/<h2 id="wp-title">[^<]+<\/h2>/);
  const positions=stages.map(s=>html.indexOf('id="wp-chapter-'+s+'"'));
  assert.ok(positions.every(p=>p>=0),'All six chapters must be present');
  assert.deepEqual([...positions].sort((a,b)=>a-b),positions,'Chapters must follow source lineage order');

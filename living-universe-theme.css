@@ -1,0 +1,54 @@
+/* Living Universe (living-universe.html) on the newcomer look shared with
+   semantic-scene.html, root-lineage.html and constellations.html.
+   Linked at the end of <body> so it follows every module stylesheet and inline
+   style block: it only restyles the page and its modules. No id, layout contract
+   or behaviour changes. Layer colours (roots → fruits) are kept: they carry meaning. */
+:root{--lu-bg:#05070d;--lu-panel:#0b111c;--lu-panel2:#0e1624;--lu-line:rgba(220,230,255,.12);--lu-ink:#eef2ff;--lu-muted:#a9b3cc;--lu-soft:#c9d1e4;--lu-accent:#9bf5be;--lu-focus:#62ED96;--lu-gold:#f8ce78;
+--lu-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--lu-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--lu-gutter:max(5vw,16px);color-scheme:dark}
+html{background:var(--lu-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--lu-bg) 55%) fixed;color:var(--lu-ink);font:17px/1.6 var(--lu-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--lu-focus)!important;outline-offset:3px}
+
+/* One column, one gutter, for the page and the views that follow <main>. */
+main{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) var(--lu-gutter) 8px}
+body>:is(#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio,.notice,.related){
+ box-sizing:border-box;width:calc(100% - 2 * var(--lu-gutter));max-width:calc(1180px - 2 * var(--lu-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+main>.eyebrow:first-child{font-size:14px;letter-spacing:0;text-transform:none;color:var(--lu-muted);margin:0 0 14px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--lu-display);background:none;color:var(--lu-ink);-webkit-text-fill-color:currentColor;letter-spacing:-.01em;margin:0 0 12px}
+main>.intro{font-size:18px;color:var(--lu-soft);max-width:75ch}
+.stat{background:var(--lu-panel2);border-color:var(--lu-line)}
+.stat strong{color:var(--lu-accent)}
+.notice{background:transparent;border:1px solid #f8ce7855;border-left-width:1px;border-radius:14px;color:var(--lu-gold);padding:10px 14px;font-size:15px;max-width:75ch}
+body>.notice{max-width:calc(1180px - 2 * var(--lu-gutter));margin-top:28px;margin-bottom:28px}
+
+/* Headings: one calm serif, no gradient text. */
+:is(main,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio) h2{
+ font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--lu-display)!important;background:none!important;color:var(--lu-ink)!important;-webkit-text-fill-color:currentColor!important;letter-spacing:0!important;margin:0 0 8px}
+main h2#lu-guide-title{font:600 15px/1.4 var(--lu-text)!important;color:var(--lu-muted)!important}
+:is(main,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio) :is(h3,h4){
+ font-family:var(--lu-text)!important;background:none!important;color:var(--lu-ink)!important;-webkit-text-fill-color:currentColor!important}
+:is(main,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio) :is(.eyebrow,.flight-kind){color:var(--lu-muted);letter-spacing:.06em}
+:is(main,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio) p{color:var(--lu-soft)}
+
+/* Panels: one calm surface instead of a different gradient and gold border per view. */
+:is(.world-journey,.provenance-lab,.stage,.panel,.evidence-path,.world-quests,#evidence-odyssey,.wlt,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,.cos-shell,.wea-shell,.wes){
+ background:var(--lu-panel)!important;border:1px solid var(--lu-line)!important;border-radius:20px!important;box-shadow:none!important}
+#federation-flightdeck:before{opacity:.55}
+:is(.wlt-details,.garden-detail,.lo-inspect,.flight-inspector,.evo-panel,.cos-detail,.cos-expedition,.wea-inspector,.wea-expedition,.wea-trail-panel,.wea-topology-panel,.wea-readiness,.wea-quest-atlas,.wea-mission-map,.wea-comparison,.wes-inspector,.wes-missions,.genesis-card,.garden-item,.flight-route,.flight-metric,.flight-path,.stat){
+ background:var(--lu-panel2)!important;border-color:var(--lu-line)!important;box-shadow:none!important}
+.stage{background:radial-gradient(ellipse at 50% 55%,#10263a,#070b14 70%)!important}
+
+/* Controls */
+:is(main,body>section:not(#world-panel)) :is(input,select){background:var(--lu-panel2)!important;color:var(--lu-ink)!important;border:1px solid var(--lu-line)!important;border-radius:12px;font:500 15px/1.3 var(--lu-text);min-height:44px}
+:is(main,body>section:not(#world-panel)) button{font-family:var(--lu-text);min-height:44px}
+:is(.garden-item,.flight-route,.flight-metric)[aria-pressed=true]{background:#0d2a1c!important;border-color:var(--lu-accent)!important;box-shadow:inset 0 0 0 1px var(--lu-accent)!important}
+
+/* Related pages (replaces the old second header). */
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:40px;padding-top:20px;border-top:1px solid var(--lu-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+.status,#status{color:var(--lu-muted)}
+@media(max-width:600px){body{font-size:16px}main>.intro{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

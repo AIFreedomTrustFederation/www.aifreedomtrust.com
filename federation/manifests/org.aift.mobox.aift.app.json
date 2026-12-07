@@ -1,0 +1,96 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.mobox",
+  "name": "MoBox Compatibility",
+  "description": "Windows application compatibility on supported Android devices (upstream-derived). Cannot run inside a browser.",
+  "type": "native-application",
+  "categories": [
+    "infrastructure"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/mobox",
+    "ref": "main",
+    "commit": "e7efaa053d2e5ee0353fcb6b4a6c71909511eaae",
+    "releaseVersion": null,
+    "paths": [
+      "install/",
+      "components/"
+    ]
+  },
+  "icon": {
+    "glyph": "▣",
+    "color": "#43aa8b",
+    "asset": null
+  },
+  "entry": {
+    "kind": "native",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "android"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "android",
+    "requirements": [
+      "Termux",
+      "supported ARM64 device"
+    ]
+  },
+  "permissions": [],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "Bundled upstream components carry their own licenses; confirm before redistribution."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "unavailable",
+  "statusReason": "Native Android only; the hosted desktop cannot execute Windows applications."
+}

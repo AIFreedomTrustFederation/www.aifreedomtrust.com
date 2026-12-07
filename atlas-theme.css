@@ -1,0 +1,71 @@
+/* Living Federation Atlas (atlas.html) on the newcomer look shared with release-readiness.html,
+   portable-evidence-theatre.html, living-mathematics.html, evidence-quest-atlas.html,
+   evidence-expedition.html, living-universe.html and semantic-scene.html.
+   Linked in <body> after the footer, so it only restyles this page. Selectors use
+   :is(.atlas-v3,body) to win over atlas-v3.css / atlas-vivid.css whether or not atlas-v3.js has run.
+   No id, SVG, script or behaviour changes. The six fruit colours and the prismatic tree keep their meaning. */
+:root{--at-bg:#05070d;--at-panel:#0b111c;--at-panel2:#0e1624;--at-line:rgba(220,230,255,.12);--at-ink:#eef2ff;--at-muted:#a9b3cc;--at-soft:#c9d1e4;--at-accent:#9bf5be;--at-focus:#62ED96;--at-gold:#f8ce78;
+--at-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--at-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--at-gutter:max(5vw,16px);--at-max:1180px;color-scheme:dark}
+html{background:var(--at-bg)}
+:is(.atlas-v3,body){background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--at-bg) 55%) fixed;color:var(--at-ink);font:17px/1.6 var(--at-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--at-focus)!important;outline-offset:3px}
+
+/* One gutter for the opening, the map, the sections below and the footer. */
+:is(.atlas-v3,body) .hero{box-sizing:border-box;text-align:left;max-width:var(--at-max);margin:0 auto;padding:clamp(18px,3vw,40px) var(--at-gutter) 8px}
+:is(.atlas-v3,body) .hero .eyebrow{font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--at-muted);margin:0 0 14px}
+:is(.atlas-v3,body) .hero h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--at-display);letter-spacing:-.01em;margin:0 0 12px;background:none;color:var(--at-ink)}
+:is(.atlas-v3,body) .hero p{font-size:18px;color:var(--at-soft);max-width:70ch;margin:0 0 8px}
+:is(.atlas-v3,body) .layout{box-sizing:border-box;max-width:var(--at-max);margin:16px auto 24px;padding:0 var(--at-gutter);gap:16px}
+:is(.atlas-v3,body) main>:not(.hero,.layout){box-sizing:border-box;max-width:calc(var(--at-max) - 2 * var(--at-gutter));margin-left:auto;margin-right:auto}
+@media(max-width:1250px){:is(.atlas-v3,body) main>:not(.hero,.layout){margin-left:var(--at-gutter);margin-right:var(--at-gutter)}}
+:is(.atlas-v3,body) .lineage-gateway,:is(.atlas-v3,body) .lineage-atlas,body>.related,body>.notes,body>.footer{box-sizing:border-box;width:calc(100% - 2 * var(--at-gutter));max-width:calc(var(--at-max) - 2 * var(--at-gutter));margin-left:auto;margin-right:auto}
+
+/* The map: keep the prismatic tree, calm the frame. */
+:is(.atlas-v3,body) .world{border:1px solid var(--at-line);border-radius:20px}
+:is(.atlas-v3,body) .worldbar .pill{font-size:14px;border-color:var(--at-line);background:#0b111ce6;box-shadow:none}
+:is(.atlas-v3,body) .worldbar .controls button{width:44px;height:44px;border-color:var(--at-line);background:#0e1624e6;pointer-events:auto}
+:is(.atlas-v3,body) .worldbar .controls button:hover{background:#13202f;box-shadow:none}
+
+/* Panels: one calm surface, one serif for headings. */
+:is(.atlas-v3,body) .panel{background:var(--at-panel);border:1px solid var(--at-line);border-radius:20px;padding:clamp(16px,3vw,24px);box-shadow:none}
+:is(.atlas-v3,body) .panel .eyebrow,.gateway-eyebrow,.lineage-atlas>.eyebrow{font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--at-muted)}
+:is(.atlas-v3,body) .panel h2{font:500 clamp(1.4rem,3vw,1.6rem)/1.25 var(--at-display);color:var(--at-ink)}
+:is(.atlas-v3,body) .panel p{font-size:16px;color:var(--at-soft)}
+:is(.atlas-v3,body) .cta{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px 16px;border-radius:12px;background:var(--at-accent);color:#05140c;font-weight:650}
+:is(.atlas-v3,body) .outline{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--at-line);border-radius:12px;color:var(--at-ink);font-weight:500;font-size:15px}
+:is(.atlas-v3,body) .v3-read{min-height:44px;border:1px solid var(--at-line);border-radius:12px;background:var(--at-panel2);color:var(--at-ink);font-weight:600}
+:is(.atlas-v3,body) .legend button{min-height:44px;background:var(--at-panel2);border:1px solid var(--at-line);color:var(--at-ink)}
+:is(.atlas-v3,body) .legend button[aria-pressed=true]{border-color:var(--at-accent);background:#9bf5be14}
+:is(.atlas-v3,body) .sphere-paths a{min-height:44px;border-color:var(--at-line);background:var(--at-panel2);color:var(--at-ink)}
+:is(.atlas-v3,body) .sphere-paths a span{color:var(--at-muted);letter-spacing:0;text-transform:none;font-size:13px}
+
+/* Roots gateway (was inline styles). */
+.lineage-gateway{margin-top:8px;margin-bottom:16px;padding:clamp(16px,3vw,24px);background:var(--at-panel);border:1px solid var(--at-line);border-radius:20px;color:var(--at-ink)}
+.lineage-gateway h2,.lineage-atlas h2,body>.notes h2{font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--at-display);color:var(--at-ink);margin:.25rem 0 8px}
+.lineage-gateway p{max-width:70ch;color:var(--at-soft)}
+.gateway-actions{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.gateway-actions a{display:inline-flex;align-items:center;min-height:44px;color:#bff3d6}
+.gateway-actions .gateway-cta{padding:0 16px;border-radius:12px;background:var(--at-accent);color:#05140c;font-weight:650;text-decoration:none}
+.gateway-note{font-size:15px;color:var(--at-muted)!important}
+
+/* Provenance catalog. */
+:is(.atlas-v3,body) .lineage-atlas{margin-top:16px;margin-bottom:16px;padding:clamp(16px,3vw,24px);background:var(--at-panel);border:1px solid var(--at-line);border-radius:20px;color:var(--at-ink)}
+:is(.atlas-v3,body) .lineage-atlas p{color:var(--at-soft)}
+:is(.atlas-v3,body) .lineage-atlas :is(input,button){min-height:44px;border:1px solid var(--at-line);background:var(--at-panel2);color:var(--at-ink);border-radius:10px;font-size:16px}
+:is(.atlas-v3,body) .lineage-atlas button[aria-pressed=true]{border-color:var(--at-accent);background:#9bf5be14}
+:is(.atlas-v3,body) .lineage-atlas .lineage-detail{background:var(--at-panel2);border:1px solid var(--at-line);border-radius:14px}
+:is(.atlas-v3,body) .lineage-atlas .lineage-detail a{color:#bff3d6}
+:is(.atlas-v3,body) .lineage-atlas .lineage-meta{color:var(--at-muted)}
+:is(.atlas-v3,body) .lineage-atlas>p>a,:is(.atlas-v3,body) .lineage-atlas .lineage-detail>a{display:inline-flex;align-items:center;min-height:44px;color:#bff3d6}
+
+/* Closing note, related pages (replaces the old duplicate header) and footer. */
+body>.notes{text-align:left;padding:8px 0 0}
+body>.notes p{margin:0 0 8px;max-width:70ch;color:var(--at-soft)}
+body>.notes .outline{display:inline-flex;padding:0 16px}
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:8px;padding-top:20px;border-top:1px solid var(--at-line);font-size:15px}
+.related a,.footer a{display:inline-flex;align-items:center;min-height:44px;color:#bff3d6}
+body>.footer{text-align:left;padding:8px 0 40px;border-top:0;font-size:15px;color:var(--at-muted)}
+@media(max-width:950px){:is(.atlas-v3,body) .aside{grid-template-columns:1fr}}
+@media(max-width:600px){:is(.atlas-v3,body){font-size:16px}:is(.atlas-v3,body) .hero p{font-size:17px}:is(.atlas-v3,body) .layout{padding:0 var(--at-gutter)}:is(.atlas-v3,body) .worldbar .pill{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){.panel,.lineage-gateway,.lineage-atlas{border:1px solid CanvasText}}

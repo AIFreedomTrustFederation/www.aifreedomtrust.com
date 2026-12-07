@@ -21,7 +21,7 @@
   "jobs": {
     "test": {
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 5,
+      "timeout-minutes": 10,
       "steps": [
         {
           "name": "Check out exact candidate",
@@ -50,6 +50,14 @@
           "name": "Run offline regression suite",
           "working-directory": ".github/federation-verifier-candidate",
           "run": "npm test"
+        },
+        {
+          "name": "Build Worker with Wrangler (no deployment)",
+          "working-directory": ".github/federation-verifier-candidate",
+          "env": {
+            "WRANGLER_SEND_METRICS": "false"
+          },
+          "run": "set -euo pipefail\nnpx --yes wrangler@4.171.0 deploy --dry-run --outdir \"$RUNNER_TEMP/verifier-build\" --var \"SOURCE_COMMIT:$GITHUB_SHA\""
         },
         {
           "name": "Verify clean checkout",

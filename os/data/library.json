@@ -1,0 +1,137 @@
+{
+  "schema": "aift-library-index/0.1",
+  "source": {
+    "repository": "AIFreedomTrustFederation/AI-Freedom-Trust",
+    "ref": "main",
+    "commit": "0a1d7738ebd0989222bed4121099d0f3ee112968"
+  },
+  "contentRoot": "os/content/ai-freedom-trust/",
+  "documents": [
+    {
+      "id": "readme",
+      "path": "README.md",
+      "title": "AI Freedom Trust Federation \u2014 Doctrine and Covenant",
+      "bytes": 16101,
+      "sha256": "465c5f8e1f41ee7c62584df21f71c88b6f67218310b12a21dfeb93ca47a83bdd",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/README.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/README.md"
+    },
+    {
+      "id": "governance",
+      "path": "GOVERNANCE.md",
+      "title": "Federation Governance",
+      "bytes": 2468,
+      "sha256": "81c0ea7cafa6eb5285f355231e2138f96122f9ec477649cff51d88c8d3ae075e",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/GOVERNANCE.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/GOVERNANCE.md"
+    },
+    {
+      "id": "identity",
+      "path": "IDENTITY.md",
+      "title": "Sovereign Identity",
+      "bytes": 3507,
+      "sha256": "5f463f2881c22d45dfdfbafdd5fbfcdb604109b8bc1ef54a8e9bb21c5d2bd362",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/IDENTITY.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/IDENTITY.md"
+    },
+    {
+      "id": "economy",
+      "path": "ECONOMY.md",
+      "title": "Federation Economy",
+      "bytes": 3557,
+      "sha256": "44b66894d48c9c8a9e0f85ba7dd08d144f19e119afdda87d7db6c99407396de1",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/ECONOMY.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/ECONOMY.md"
+    },
+    {
+      "id": "ontology",
+      "path": "ONTOLOGY.md",
+      "title": "Federation Ontology",
+      "bytes": 4441,
+      "sha256": "d819b3a5dda9ce47ed6d0598722bca75de28c50b0a7165beed9c0f4416a2ada4",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/ONTOLOGY.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/ONTOLOGY.md"
+    },
+    {
+      "id": "topology",
+      "path": "TOPOLOGY.md",
+      "title": "Federation Topology",
+      "bytes": 3498,
+      "sha256": "460833322272aa1062fd287b372a73ee0fb500a02c7db4597652f3e66e15e5e0",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/TOPOLOGY.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/TOPOLOGY.md"
+    },
+    {
+      "id": "tree-of-life",
+      "path": "TREE_OF_LIFE.md",
+      "title": "Tree of Life",
+      "bytes": 1776,
+      "sha256": "5d67c1cb6f2898530fe093ad00346ba89f69efdb640215e527e512f1891b3a5e",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/TREE_OF_LIFE.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/TREE_OF_LIFE.md"
+    },
+    {
+      "id": "holographic-principle",
+      "path": "HOLOGRAPHIC_PRINCIPLE.md",
+      "title": "Holographic Principle",
+      "bytes": 1819,
+      "sha256": "8526b7a9fca9e5a6275bc336d23c8bf97576ebf49272038039c5063b2afe275c",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/HOLOGRAPHIC_PRINCIPLE.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/HOLOGRAPHIC_PRINCIPLE.md"
+    },
+    {
+      "id": "living-atlas",
+      "path": "LIVING_ATLAS.md",
+      "title": "Living Atlas",
+      "bytes": 3392,
+      "sha256": "f51ccf01cb47d67d49a46f2ccea1483ddca4bc77f3a62e854bfa3b1748f6bf66",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/LIVING_ATLAS.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/LIVING_ATLAS.md"
+    },
+    {
+      "id": "mission-system",
+      "path": "MISSION_SYSTEM.md",
+      "title": "Mission System",
+      "bytes": 2907,
+      "sha256": "8566cdc614e190d8302dadf587fa710ea88ef06c035ae16f402ddf7552e95b66",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/MISSION_SYSTEM.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/MISSION_SYSTEM.md"
+    },
+    {
+      "id": "sop-aloha-001",
+      "path": "SOP-ALOHA-001.md",
+      "title": "SOP-ALOHA-001 \u2014 The Covenant Loop",
+      "bytes": 8498,
+      "sha256": "827b6fb4852b74ccaa909ca20e2f23024858817d9ad170e16ea6875ffc09fa2d",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/SOP-ALOHA-001.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/SOP-ALOHA-001.md"
+    },
+    {
+      "id": "docs-holographic-trust-architecture",
+      "path": "docs/holographic-trust-architecture.md",
+      "title": "Holographic Trust Architecture",
+      "bytes": 5798,
+      "sha256": "7a4a192bd58ce557b6051747688f37e801c3f15db1286b4ffd7ab1e1346e5480",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/docs/holographic-trust-architecture.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/docs/holographic-trust-architecture.md"
+    },
+    {
+      "id": "docs-constitutional-chapter-holographic-trusts",
+      "path": "docs/constitutional-chapter-holographic-trusts.md",
+      "title": "Draft Constitutional Chapter: Holographic Trusts and Local Sovereignty",
+      "bytes": 5333,
+      "sha256": "30a200ee90b7cb8cb2631c421084cc415a9f3222bacd6bd3e66bdea83e98db28",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/docs/constitutional-chapter-holographic-trusts.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/docs/constitutional-chapter-holographic-trusts.md"
+    },
+    {
+      "id": "docs-aetherion-genesis-whitepaper-alpha",
+      "path": "docs/aetherion-genesis-whitepaper-alpha.md",
+      "title": "AETHERION",
+      "bytes": 18519,
+      "sha256": "028704eca7f1b35ba21a0c5a6551efa60db3f8e3ef599b8395b8b81b327fc460",
+      "sourceUrl": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/0a1d7738ebd0989222bed4121099d0f3ee112968/docs/aetherion-genesis-whitepaper-alpha.md",
+      "rawUrl": "https://raw.githubusercontent.com/AIFreedomTrustFederation/AI-Freedom-Trust/0a1d7738ebd0989222bed4121099d0f3ee112968/docs/aetherion-genesis-whitepaper-alpha.md"
+    }
+  ]
+}

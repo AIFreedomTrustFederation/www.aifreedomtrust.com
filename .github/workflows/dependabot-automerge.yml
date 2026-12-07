@@ -1,0 +1,63 @@
+name: Dependabot auto-merge
+
+# Merges Dependabot's GitHub Actions updates once every check on the pull request
+# has passed: minor and patch updates automatically; major updates are left for
+# review with a comment, because they can change workflow behaviour.
+# Runs as pull_request_target so it can merge; it never checks out or runs the
+# pull request's code. The repository has no required status checks, so this job
+# waits for the PR's own check runs itself before merging.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - name: Classify the update
+        id: kind
+        run: |
+          set -euo pipefail
+          # Single bumps: "bump X from A to B"; grouped minor/patch PRs come from the
+          # github-actions-minor-and-patch group in .github/dependabot.yml.
+          kind=minor
+          if [[ "$TITLE" =~ from\ v?([0-9]+)[^\ ]*\ to\ v?([0-9]+) ]] && [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then kind=major; fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "Update kind: $kind ($TITLE)"
+      - name: Leave major updates for review
+        if: steps.kind.outputs.kind == 'major'
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --jq .id >/dev/null \
+            -f body="Major version update: not merged automatically. Check the action's release notes, then merge if the checks pass." || true
+      - name: Wait for every check on the pull request
+        if: steps.kind.outputs.kind != 'major'
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 80); do
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name != "automerge") | {status, conclusion}]')"
+            total="$(echo "$runs" | jq length)"
+            pending="$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')"
+            bad="$(echo "$runs" | jq '[.[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not))] | length')"
+            echo "checks: total=$total pending=$pending failed=$bad"
+            if [ "$bad" != "0" ]; then echo "::error::A check failed; not merging."; exit 1; fi
+            if [ "$total" != "0" ] && [ "$pending" = "0" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::Checks did not finish in time."; exit 1
+      - name: Merge
+        if: steps.kind.outputs.kind != 'major'
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"

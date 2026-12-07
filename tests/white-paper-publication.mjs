@@ -18,7 +18,7 @@ const browser=await chromium.launch({channel:'chromium'});
 try{
  const page=await browser.newPage({viewport:{width:390,height:850},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
  await page.goto(root);
- await page.locator('.cinematic-entry__bar a[href="cinematic-world.html"]').tap();
+ await page.locator('.home-experiences a[href="cinematic-world.html"]').tap();
  const scene=page.locator('.world svg.tree');
  await page.locator('.wp-tree-marker[data-wp-stage="root"]').tap();
  await page.locator('#wp-read-current').tap();

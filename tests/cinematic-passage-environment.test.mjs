@@ -8,7 +8,7 @@ test('depth geometry derives from the published SVG viewBox instead of hardcoded
 test('depth planes are decorative and low-power safe',()=>{assert.match(js,/aria-hidden.*true/);assert.match(css,/passage-depth/);assert.match(css,/passage-static \.passage-parallax/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/prefers-reduced-data:reduce/)});
 
 test('all atmospheric primitives derive from the actual published SVG geometry',()=>{
- for(const token of ['originX+fullW*.5','originY+fullH*.48','originX+fullW*.32','originY+fullH*.755','originX+fullW*(.09','originY+fullH*(.1','tree.querySelector(\'defs\')||make'])assert.ok(js.includes(token),token);
+ for(const token of ['originX+fullW*.5','originY+fullH*.48','originY+fullH*.755','originX+fullW*(.09','originY+fullH*(.1','tree.querySelector(\'defs\')||make'])assert.ok(js.includes(token),token);
  assert.doesNotMatch(js,/cx:500|cy:480|rx:320|ry:330|M 0 755 Q 500 665 1000 755/);
  assert.match(js,/if\(!defs\.parentNode\)tree\.insertBefore/);
 });

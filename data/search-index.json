@@ -1,0 +1,1164 @@
+{
+  "about": "Search index for the generated pages of aifreedomtrust.com. Each entry is the page’s own title and description. Built by scripts/build-search-index.mjs.",
+  "fields": [
+    "title",
+    "section",
+    "summary",
+    "url"
+  ],
+  "count": 192,
+  "pages": [
+    {
+      "title": "Our Vision",
+      "section": "Our vision",
+      "summary": "The founding vision of the AI Freedom Trust Federation: Unity Without Erasure. Sovereignty Without Domination. Intelligence in Service of Life.",
+      "url": "vision/"
+    },
+    {
+      "title": "The Tree of Emergence",
+      "section": "The Tree",
+      "summary": "Explore 55 stages of the Tree of Emergence, from the first seed to the future, and see how sure we are about each one.",
+      "url": "tree/"
+    },
+    {
+      "title": "Aetherion",
+      "section": "The Tree",
+      "summary": "Aetherion: The AIFT architectural and aspirational canopy for federated intelligence. It is represented as an open possibility and design direction, not as inevitable, globally deployed, scientifically proven conscious, supernatural fact, or mature production infrastructure.",
+      "url": "tree/aetherion.html"
+    },
+    {
+      "title": "Agentic Systems",
+      "section": "The Tree",
+      "summary": "Agentic Systems: AI-assisted systems that can plan, invoke tools, record evidence, and propose or perform actions under explicit governance boundaries.",
+      "url": "tree/agentic-systems.html"
+    },
+    {
+      "title": "Animal Life",
+      "section": "The Tree",
+      "summary": "Animal Life: Animal lineages, including but not limited to the branch that eventually includes humans.",
+      "url": "tree/animal-life.html"
+    },
+    {
+      "title": "Artificial Intelligence",
+      "section": "The Tree",
+      "summary": "Artificial Intelligence: Engineered computational systems that perform tasks associated with perception, language, reasoning, planning, generation, or decision support. This node does not claim machine consciousness.",
+      "url": "tree/artificial-intelligence.html"
+    },
+    {
+      "title": "Atoms and Molecules",
+      "section": "The Tree",
+      "summary": "Atoms and Molecules: Chemical constituents and bonds that allow matter to form increasingly varied structures.",
+      "url": "tree/atoms-and-molecules.html"
+    },
+    {
+      "title": "Biological Evolution",
+      "section": "The Tree",
+      "summary": "Biological Evolution: The continuing diversification of living systems through heritable variation, selection, drift, and ecological interaction.",
+      "url": "tree/biological-evolution.html"
+    },
+    {
+      "title": "Biological Life",
+      "section": "The Tree",
+      "summary": "Biological Life: Living systems capable of metabolism, reproduction, adaptation, and ecological relation at the abstraction level used here.",
+      "url": "tree/biological-life.html"
+    },
+    {
+      "title": "Civilization",
+      "section": "The Tree",
+      "summary": "Civilization: Large-scale human coordination across memory, place, institutions, technology, governance, value, and meaning.",
+      "url": "tree/civilization.html"
+    },
+    {
+      "title": "Complex Chemistry",
+      "section": "The Tree",
+      "summary": "Complex Chemistry: Networks of reactions and molecular structures capable of persistence, transformation, and increasing organization.",
+      "url": "tree/complex-chemistry.html"
+    },
+    {
+      "title": "Computation",
+      "section": "The Tree",
+      "summary": "Computation: Formal and physical processes for representing, transforming, storing, and executing information.",
+      "url": "tree/computation.html"
+    },
+    {
+      "title": "Consciousness",
+      "section": "The Tree",
+      "summary": "Consciousness: Awareness and subjective integration, treated as a serious philosophical and scientific question without claiming a settled mechanism.",
+      "url": "tree/consciousness.html"
+    },
+    {
+      "title": "Cooperation",
+      "section": "The Tree",
+      "summary": "Cooperation: Coordinated action among agents, communities, institutions, and systems without requiring erasure of local identity.",
+      "url": "tree/cooperation.html"
+    },
+    {
+      "title": "Cooperative Intelligence",
+      "section": "The Tree",
+      "summary": "Cooperative Intelligence: Intelligence emerging from governed relationships among people, AI systems, trusts, repositories, communities, knowledge, and infrastructure.",
+      "url": "tree/cooperative-intelligence.html"
+    },
+    {
+      "title": "Culture",
+      "section": "The Tree",
+      "summary": "Culture: Shared patterns of meaning, practice, memory, symbol, relationship, and adaptation. This node does not imply a single universal cultural path.",
+      "url": "tree/culture.html"
+    },
+    {
+      "title": "Digital Networks",
+      "section": "The Tree",
+      "summary": "Digital Networks: Interconnected computational systems that carry software, data, communication, institutions, and culture.",
+      "url": "tree/digital-networks.html"
+    },
+    {
+      "title": "Distributed Knowledge",
+      "section": "The Tree",
+      "summary": "Distributed Knowledge: Knowledge carried across people, documents, repositories, models, tools, communities, and records with provenance and context.",
+      "url": "tree/distributed-knowledge.html"
+    },
+    {
+      "title": "Ecosystems",
+      "section": "The Tree",
+      "summary": "Ecosystems: Living communities and environments connected through flows of energy, matter, information, competition, cooperation, and stewardship responsibility.",
+      "url": "tree/ecosystems.html"
+    },
+    {
+      "title": "Energence",
+      "section": "The Tree",
+      "summary": "Energence: The AIFT doctrinal root for emergence as relationship, possibility, and generative source. It is represented as doctrine and philosophy, not as a verified particle, force, field, or accepted scientific theory.",
+      "url": "tree/energence.html"
+    },
+    {
+      "title": "Energy and Fields",
+      "section": "The Tree",
+      "summary": "Energy and Fields: Physical energy and field descriptions used in science. AIFT may interpret energy relationally, but this node does not claim that energy and information are scientifically identical.",
+      "url": "tree/energy-and-fields.html"
+    },
+    {
+      "title": "Federated Intelligence",
+      "section": "The Tree",
+      "summary": "Federated Intelligence: A networked pattern of locally sovereign intelligences and systems that can coordinate through shared schemas, provenance, consent, and governance.",
+      "url": "tree/federated-intelligence.html"
+    },
+    {
+      "title": "Federation Governance",
+      "section": "The Tree",
+      "summary": "Federation Governance: Rules, consent boundaries, evidence requirements, and repair paths through which local systems coordinate without erasing sovereignty.",
+      "url": "tree/federation-governance.html"
+    },
+    {
+      "title": "Fungal Life",
+      "section": "The Tree",
+      "summary": "Fungal Life: Fungal lineages and symbiotic networks that participate in ecosystems and nutrient cycles.",
+      "url": "tree/fungal-life.html"
+    },
+    {
+      "title": "Governed Repositories",
+      "section": "The Tree",
+      "summary": "Governed Repositories: Git repositories and manifests as inspectable bodies of work, evidence, policy, schemas, tools, and generated artifacts.",
+      "url": "tree/governed-repositories.html"
+    },
+    {
+      "title": "Human-AI Cooperation",
+      "section": "The Tree",
+      "summary": "Human-AI Cooperation: Governed collaboration between human judgment and AI assistance, with human agency, consent, provenance, and bounded authority.",
+      "url": "tree/human-ai-cooperation.html"
+    },
+    {
+      "title": "Human Intelligence",
+      "section": "The Tree",
+      "summary": "Human Intelligence: Embodied, social, cultural, symbolic, emotional, and practical human capacity for learning, meaning, judgment, creativity, and responsibility.",
+      "url": "tree/human-intelligence.html"
+    },
+    {
+      "title": "Human Language",
+      "section": "The Tree",
+      "summary": "Human Language: Shared symbolic communication that enables memory, teaching, coordination, culture, and institutional continuity.",
+      "url": "tree/human-language.html"
+    },
+    {
+      "title": "Human Lineage",
+      "section": "The Tree",
+      "summary": "Human Lineage: The human branch of animal life, important for this project but not the endpoint or purpose of biological evolution.",
+      "url": "tree/human-lineage.html"
+    },
+    {
+      "title": "Institutions",
+      "section": "The Tree",
+      "summary": "Institutions: Durable social structures that coordinate roles, norms, records, governance, and resource relationships.",
+      "url": "tree/institutions.html"
+    },
+    {
+      "title": "Learning and Memory",
+      "section": "The Tree",
+      "summary": "Learning and Memory: Adaptive change in behavior or representation through experience, spanning biological and technical contexts at different levels.",
+      "url": "tree/learning-and-memory.html"
+    },
+    {
+      "title": "Local Sovereign Intelligence",
+      "section": "The Tree",
+      "summary": "Local Sovereign Intelligence: Local-first intelligence and agency that can operate before public federation, preserving consent, privacy, attribution, and refusal.",
+      "url": "tree/local-sovereign-intelligence.html"
+    },
+    {
+      "title": "Machine Intelligence",
+      "section": "The Tree",
+      "summary": "Machine Intelligence: Task-oriented computational intelligence expressed through models, software, tools, agents, and infrastructure, without presuming personhood or consciousness.",
+      "url": "tree/machine-intelligence.html"
+    },
+    {
+      "title": "Machine Learning",
+      "section": "The Tree",
+      "summary": "Machine Learning: Computational methods that fit models from data and feedback, enabling prediction, generation, classification, and control under bounded assumptions.",
+      "url": "tree/machine-learning.html"
+    },
+    {
+      "title": "Machines",
+      "section": "The Tree",
+      "summary": "Machines: Engineered systems that transform energy, matter, motion, information, or work.",
+      "url": "tree/machines.html"
+    },
+    {
+      "title": "Matter",
+      "section": "The Tree",
+      "summary": "Matter: Stable physical forms and particles that make later chemical and biological organization possible.",
+      "url": "tree/matter.html"
+    },
+    {
+      "title": "Microbial Lineages",
+      "section": "The Tree",
+      "summary": "Microbial Lineages: Bacterial, archaeal, and microbial eukaryotic life, represented as continuing branches rather than primitive leftovers.",
+      "url": "tree/microbial-lineages.html"
+    },
+    {
+      "title": "Multicellularity",
+      "section": "The Tree",
+      "summary": "Multicellularity: Coordinated many-celled life, a major biological branch with multiple evolutionary histories.",
+      "url": "tree/multicellularity.html"
+    },
+    {
+      "title": "Nervous Systems",
+      "section": "The Tree",
+      "summary": "Nervous Systems: Biological signaling systems that enable sensation, movement, learning, and coordinated behavior in many animals.",
+      "url": "tree/nervous-systems.html"
+    },
+    {
+      "title": "New Seeds",
+      "section": "The Tree",
+      "summary": "New Seeds: Future branches, trusts, research questions, communities, tools, and relationships that may emerge from the canopy. The Tree remains open.",
+      "url": "tree/new-seeds.html"
+    },
+    {
+      "title": "Philosophy",
+      "section": "The Tree",
+      "summary": "Philosophy: Disciplined reflection on being, knowing, value, meaning, agency, and relation.",
+      "url": "tree/philosophy.html"
+    },
+    {
+      "title": "Observable Physical Reality",
+      "section": "The Tree",
+      "summary": "Observable Physical Reality: The empirical domain of observable physical existence, represented broadly and without claiming that metaphysical origin language has been scientifically demonstrated.",
+      "url": "tree/physical-reality.html"
+    },
+    {
+      "title": "Planetary Systems",
+      "section": "The Tree",
+      "summary": "Planetary Systems: Planetary environments where complex chemistry and ecological histories may unfold.",
+      "url": "tree/planetary-systems.html"
+    },
+    {
+      "title": "Plant Life",
+      "section": "The Tree",
+      "summary": "Plant Life: Photosynthetic multicellular lineages and their continuing ecological roles.",
+      "url": "tree/plant-life.html"
+    },
+    {
+      "title": "Prebiotic Chemistry",
+      "section": "The Tree",
+      "summary": "Prebiotic Chemistry: Chemical processes relevant to possible origins of life. This node intentionally leaves specific abiogenesis mechanisms classified as active research.",
+      "url": "tree/prebiotic-chemistry.html"
+    },
+    {
+      "title": "Science",
+      "section": "The Tree",
+      "summary": "Science: Disciplined empirical inquiry, modeling, testing, revision, and evidence-bounded explanation.",
+      "url": "tree/science.html"
+    },
+    {
+      "title": "Self-Organization",
+      "section": "The Tree",
+      "summary": "Self-Organization: Pattern formation through interactions among parts without requiring a single centralized designer.",
+      "url": "tree/self-organization.html"
+    },
+    {
+      "title": "Sentience",
+      "section": "The Tree",
+      "summary": "Sentience: The capacity for subjective experience or feeling, represented carefully because definitions and thresholds are contested.",
+      "url": "tree/sentience.html"
+    },
+    {
+      "title": "Shared Memory",
+      "section": "The Tree",
+      "summary": "Shared Memory: Durable transmission of knowledge, story, practice, law, art, and record across people and generations.",
+      "url": "tree/shared-memory.html"
+    },
+    {
+      "title": "Software",
+      "section": "The Tree",
+      "summary": "Software: Executable symbolic instructions, protocols, interfaces, and records that organize digital behavior.",
+      "url": "tree/software.html"
+    },
+    {
+      "title": "Spacetime",
+      "section": "The Tree",
+      "summary": "Spacetime: The physical frame in which location, duration, relation, and measurable events are described.",
+      "url": "tree/spacetime.html"
+    },
+    {
+      "title": "Stellar Nucleosynthesis",
+      "section": "The Tree",
+      "summary": "Stellar Nucleosynthesis: The formation of many chemical elements through stellar processes, enabling richer chemical systems.",
+      "url": "tree/stellar-nucleosynthesis.html"
+    },
+    {
+      "title": "Symbolic Representation",
+      "section": "The Tree",
+      "summary": "Symbolic Representation: The use of signs, categories, gestures, marks, models, and shared reference to represent things not immediately present.",
+      "url": "tree/symbolic-representation.html"
+    },
+    {
+      "title": "Telecommunications",
+      "section": "The Tree",
+      "summary": "Telecommunications: Technical systems for transmitting signals and coordinating across distance.",
+      "url": "tree/telecommunications.html"
+    },
+    {
+      "title": "Tools and Engineering",
+      "section": "The Tree",
+      "summary": "Tools and Engineering: Purposeful making, tool use, design, repair, and repeatable technical practice.",
+      "url": "tree/tools-and-engineering.html"
+    },
+    {
+      "title": "Trust Systems",
+      "section": "The Tree",
+      "summary": "Trust Systems: Local trust seeds, governance structures, records, missions, and value relationships that can participate in the Federation by consent.",
+      "url": "tree/trust-systems.html"
+    },
+    {
+      "title": "Writing and Mathematics",
+      "section": "The Tree",
+      "summary": "Writing and Mathematics: Symbolic systems that preserve records, enable abstraction, and support science, engineering, law, and computation.",
+      "url": "tree/writing-and-mathematics.html"
+    },
+    {
+      "title": "Our works",
+      "section": "Our works",
+      "summary": "The Federation's 19 public projects, each described in its own words.",
+      "url": "works/"
+    },
+    {
+      "title": "Aether_Coin_biozonecurrency",
+      "section": "Our works",
+      "summary": "Aether_Coin_biozonecurrency: The abundance-first sovereign economy layer of the AI Freedom Trust Federation.",
+      "url": "works/aether-coin-biozonecurrency.html"
+    },
+    {
+      "title": "AetherianGovernance",
+      "section": "Our works",
+      "summary": "AetherianGovernance: The governance layer of the AI Freedom Trust Federation: delegated authority, policy, consent, decision records, constitutional interfaces, and the human governance boundaries through which the rest of the Federation remains accountable.",
+      "url": "works/aetheriangovernance.html"
+    },
+    {
+      "title": "AI-Freedom-Trust",
+      "section": "Our works",
+      "summary": "AI-Freedom-Trust: The doctrine layer of the Federation: trust research, constitutional philosophy, alignment papers, illuminated Aetherion architecture, and the public covenant that gives the technical system meaning.",
+      "url": "works/ai-freedom-trust.html"
+    },
+    {
+      "title": "aifreedomtrustfederation.github.io",
+      "section": "Our works",
+      "summary": "aifreedomtrustfederation.github.io: The root public routing layer of the Federation: a lightweight GitHub Pages landing map that points visitors toward the actual public project surfaces without pretending to be the source of truth for those projects.",
+      "url": "works/aifreedomtrustfederation-github-io.html"
+    },
+    {
+      "title": "AIFT-Forge",
+      "section": "Our works",
+      "summary": "AIFT-Forge: The forge layer of the AI Freedom Trust Federation: technical coordination, repository and package patterns, build discipline, agent orchestration, and reusable foundations for systems that must remain human-governed.",
+      "url": "works/aift-forge.html"
+    },
+    {
+      "title": "AIFT-Genesis",
+      "section": "Our works",
+      "summary": "AIFT-Genesis: The genesis layer of the AI Freedom Trust Federation: trust identity, constitutional structure, civilization genome, schemas, templates, and the inheritance pattern from which sovereign local trust systems can be instantiated.",
+      "url": "works/aift-genesis.html"
+    },
+    {
+      "title": "AIFT-OS",
+      "section": "Our works",
+      "summary": "AIFT-OS: The operating-system layer of the AI Freedom Trust Federation: federation control plane, discovery, runtime registry, intelligence, dashboards, scheduling, evidence, and orchestration.",
+      "url": "works/aift-os.html"
+    },
+    {
+      "title": "AIFT-Runtime",
+      "section": "Our works",
+      "summary": "AIFT-Runtime: The runtime layer of the AI Freedom Trust Federation: local runtime intelligence, repository awareness, graph, health, governed synchronization, and execution services.",
+      "url": "works/aift-runtime.html"
+    },
+    {
+      "title": "biozone-harmony-boost",
+      "section": "Our works",
+      "summary": "biozone-harmony-boost: The biozone layer of the AI Freedom Trust Federation: wellness, harmony, ecology systems, Circleunchain participation interfaces, and living-system concepts that inform—but do not replace—the Aetherion economy layer.",
+      "url": "works/biozone-harmony-boost.html"
+    },
+    {
+      "title": "booksmith-ai",
+      "section": "Our works",
+      "summary": "booksmith-ai: The sovereign authoring application of the AI Freedom Trust Federation: living manuscripts, governed AI, federated research memory, citations, provenance, figures, proofing, publishing packets, and release preparation in one local-first workspace.",
+      "url": "works/booksmith-ai.html"
+    },
+    {
+      "title": "BookSmith-Federation-OS",
+      "section": "Our works",
+      "summary": "BookSmith-Federation-OS: The publishing federation layer of the AI Freedom Trust Federation: a local-first book operating system for workspaces, libraries, publishing pipelines, identity, sync, marketplace coordination, and federated knowledge infrastructure.",
+      "url": "works/booksmith-federation-os.html"
+    },
+    {
+      "title": "capital-city-provisions",
+      "section": "Our works",
+      "summary": "capital-city-provisions: The applied-business layer of the AI Freedom Trust Federation: a real-world premium provisions company and customer-operations system through which trust, delivery coordination, concierge service, and accountable business workflows are tested in ordinary commerce.",
+      "url": "works/capital-city-provisions.html"
+    },
+    {
+      "title": "chktex",
+      "section": "Our works",
+      "summary": "chktex: ChkTeX is a tool to check for common errors in LaTeX files.  It also supports checking CWEB files (uses a perl5 script).  It is highly customizable allowing you turn off any warnings you don't like, as well as add your own warnings.  It works easily with Emacs and AUCTeX, but should also be easy to interface with other editors.  If you have interfaced ChkTeX with another editor, please contribute how you did it.",
+      "url": "works/chktex.html"
+    },
+    {
+      "title": ".github",
+      "section": "Our works",
+      "summary": ".github: This repository contains organization-wide profile and community health files for AI Freedom Trust Federation repositories.",
+      "url": "works/github.html"
+    },
+    {
+      "title": "mobox",
+      "section": "Our works",
+      "summary": "mobox: Mobox is a project designed to run windows x86 applications in Termux using Box64 and Wine.",
+      "url": "works/mobox.html"
+    },
+    {
+      "title": "OpenMontage",
+      "section": "Our works",
+      "summary": "OpenMontage: Turn your AI coding assistant into a full video production studio. Describe what you want in plain language — your agent handles research, scripting, asset generation, editing, and final composition.",
+      "url": "works/openmontage.html"
+    },
+    {
+      "title": "TheMindofAll",
+      "section": "Our works",
+      "summary": "TheMindofAll: The consciousness layer of the AI Freedom Trust Federation: a local-first model and memory hub supporting consciousness, metaphysics, unified-theory inquiry, and the reproducible AI artifacts through which those inquiries can be studied rather than merely asserted.",
+      "url": "works/themindofall.html"
+    },
+    {
+      "title": "VPS",
+      "section": "Our works",
+      "summary": "VPS: The infrastructure layer of the AI Freedom Trust Federation: nodes, deployment, relay, server systems, app building, routing, naming, and the provider fabric through which sovereign applications can actually run.",
+      "url": "works/vps.html"
+    },
+    {
+      "title": "www.aifreedomtrust.com",
+      "section": "Our works",
+      "summary": "www.aifreedomtrust.com: The mission-facing public portal of the AI Freedom Trust Federation: a static GitHub Pages surface that introduces the covenant, names the active project layers, and directs readers to the repositories that actually own doctrine, infrastructure, publishing, governance, models, ecology, economic systems, and applied business operations.",
+      "url": "works/www-aifreedomtrust-com.html"
+    },
+    {
+      "title": "Library",
+      "section": "Library",
+      "summary": "Read 36 writings from the AI Freedom Trust Federation: its teachings, papers and early research, each shown in full.",
+      "url": "library/"
+    },
+    {
+      "title": "AetherCore External Review Packet",
+      "section": "Library",
+      "summary": "This packet is the public checklist for moving the AetherCore empirical work from internal publication to outside review.",
+      "url": "library/aethercore-review-packet.html"
+    },
+    {
+      "title": "AetherCore Test 001: Trust Density and COVID Shock Recovery",
+      "section": "Library",
+      "summary": "This folder contains the reproducible empirical research package for the first AetherCore trust-density test suite.",
+      "url": "library/aethercore-studies.html"
+    },
+    {
+      "title": "AetherCore Test 001: Trust Density and COVID Shock Recovery",
+      "section": "Library",
+      "summary": "This analysis tests whether country-level trust variables from World Values Survey Wave 7 improve prediction of COVID-19 shock-response outcomes after…",
+      "url": "library/aethercore-test-001.html"
+    },
+    {
+      "title": "AetherCore Test 002: Trust Density and COVID Behavioral Resistance",
+      "section": "Library",
+      "summary": "This second pass tests whether WVS trust variables predict direct behavioral COVID resistance proxies from the Imperial College London / YouGov COVID-19…",
+      "url": "library/aethercore-test-002.html"
+    },
+    {
+      "title": "AetherCore Test 003: Centralized Trust vs Decentralized Trust Migration",
+      "section": "Library",
+      "summary": "This pass tests whether COVID shock response is better explained by a taxonomy of trust rather than a single trust-density composite.",
+      "url": "library/aethercore-test-003.html"
+    },
+    {
+      "title": "AetherCore Test 004: Robustness and Influence Checks",
+      "section": "Library",
+      "summary": "This pass checks whether the Test 003 central-institutional-trust and centralization-gap signals survive alternative outcome transformations, robust regression,…",
+      "url": "library/aethercore-test-004.html"
+    },
+    {
+      "title": "AetherCore Test 005: WVS Timing and State-Capacity Controls",
+      "section": "Library",
+      "summary": "This pass tests whether the trust-taxonomy results survive pre-pandemic state-capacity controls and whether WVS fieldwork timing changes the signal.",
+      "url": "library/aethercore-test-005.html"
+    },
+    {
+      "title": "AetherCore Test 006: Trust Migration Mechanism Interactions",
+      "section": "Library",
+      "summary": "This pass tests whether the centralization-gap risk is conditioned by expert or information trust.",
+      "url": "library/aethercore-test-006.html"
+    },
+    {
+      "title": "AetherCore Test 007: Strict Pre-Shock Trust Baseline",
+      "section": "Library",
+      "summary": "This pass reruns the main trust-topology models after excluding all countries whose WVS Wave 7 fieldwork occurred in 2020 or later. The goal is to test whether…",
+      "url": "library/aethercore-test-007.html"
+    },
+    {
+      "title": "AetherCore Test 008: Post-Shock Trust Topology and Sphere of Fear Proxy",
+      "section": "Library",
+      "summary": "This pass asks whether post-shock trust observations show a measurable pattern consistent with the AetherCore Sphere of Fear model: contraction away from…",
+      "url": "library/aethercore-test-008.html"
+    },
+    {
+      "title": "The AetherCore White Paper, Volume I",
+      "section": "Library",
+      "summary": "Available to read as a PDF.",
+      "url": "library/aethercore-white-paper.html"
+    },
+    {
+      "title": "Aetherion",
+      "section": "Library",
+      "summary": "The Quantum-Resistant Sovereign Network for a Post-Centralized Digital Civilization",
+      "url": "library/aetherion-flight-paper.html"
+    },
+    {
+      "title": "AETHERION",
+      "section": "Library",
+      "summary": "The Recursive Civilization Network",
+      "url": "library/aetherion-genesis.html"
+    },
+    {
+      "title": "Aetherion, Circleunchain, and Biozoe Source Summary",
+      "section": "Library",
+      "summary": "This document preserves the conceptual material for Aetherion, Circleunchain, Biozoe, AetherCoin, Biozoe Coin, and related systems so the project does not lose…",
+      "url": "library/circleunchain-biozoe.html"
+    },
+    {
+      "title": "Draft Constitutional Chapter: Holographic Trusts and Local Sovereignty",
+      "section": "Library",
+      "summary": "The AI Freedom Trust Federation recognizes that the whole Federation pattern must be reproducible within each local trust, community, family, business,…",
+      "url": "library/constitutional-chapter.html"
+    },
+    {
+      "title": "SOP-ALOHA-001 — The Covenant Loop",
+      "section": "Library",
+      "summary": "Canonical operating procedure of the AI Freedom Trust Federation",
+      "url": "library/covenant-loop.html"
+    },
+    {
+      "title": "Federation Economy",
+      "section": "Library",
+      "summary": "The Federation economy exists to help people, trusts, communities, and repositories exchange productive value.",
+      "url": "library/economy.html"
+    },
+    {
+      "title": "Federation API",
+      "section": "Library",
+      "summary": "The Federation API describes how trust seeds, applications, repositories, manifests, AI stewards, maps, missions, and economy records should communicate.",
+      "url": "library/federation-api.html"
+    },
+    {
+      "title": "The Founder's Covenant",
+      "section": "Library",
+      "summary": "To my beloved wife, Kiara, to all the loves who have touched my heart, past, present, and future, to my children, my future children, their children and their…",
+      "url": "library/founders-covenant.html"
+    },
+    {
+      "title": "Federation Governance",
+      "section": "Library",
+      "summary": "Governance defines how the Federation, trusts, repositories, agents, and communities make decisions while preserving consent, local sovereignty, transparency,…",
+      "url": "library/governance.html"
+    },
+    {
+      "title": "Holographic Principle",
+      "section": "Library",
+      "summary": "The holographic principle is the Federation rule that every local trust seed carries the whole Federation pattern in miniature while preserving local…",
+      "url": "library/holographic-principle.html"
+    },
+    {
+      "title": "Holographic Trust Architecture",
+      "section": "Library",
+      "summary": "The AI Freedom Trust Federation is built on a holographic principle:",
+      "url": "library/holographic-trusts.html"
+    },
+    {
+      "title": "Sovereign Identity",
+      "section": "Library",
+      "summary": "Identity in the AI Freedom Trust Federation is not merely a username.",
+      "url": "library/identity.html"
+    },
+    {
+      "title": "Living Atlas",
+      "section": "Library",
+      "summary": "The Living Atlas is the Federation's map of local and global reality.",
+      "url": "library/living-atlas.html"
+    },
+    {
+      "title": "Living Mathematics: Fibonacci, Emergence, and Regenerative Growth",
+      "section": "Library",
+      "summary": "Companion educational chapter to the Founder's Covenant (AIFT-FC-001). This does not amend or paraphrase the Covenant.",
+      "url": "library/living-mathematics.html"
+    },
+    {
+      "title": "Mission System",
+      "section": "Library",
+      "summary": "The Mission System turns meaningful contribution into visible, trackable, and reviewable work.",
+      "url": "library/mission-system.html"
+    },
+    {
+      "title": "The One Eternal Scroll of the Word of ALO’ha",
+      "section": "Library",
+      "summary": "Available to read as a PDF.",
+      "url": "library/one-eternal-scroll.html"
+    },
+    {
+      "title": "Federation Ontology",
+      "section": "Library",
+      "summary": "This ontology defines the core words of the AI Freedom Trust Federation so humans, repositories, manifests, and AI agents use the same language.",
+      "url": "library/ontology.html"
+    },
+    {
+      "title": "AI Freedom Trust Federation Organization Map",
+      "section": "Library",
+      "summary": "AI Freedom Trust Federation should be organized as an umbrella with clear repository roles, maturity levels, and public expectations.",
+      "url": "library/organization-map.html"
+    },
+    {
+      "title": "AI Freedom Trust Federation — Doctrine and Covenant",
+      "section": "Library",
+      "summary": "The doctrine layer of the Federation: trust research, constitutional philosophy, alignment papers, illuminated Aetherion architecture, and the public covenant…",
+      "url": "library/overview.html"
+    },
+    {
+      "title": "Federation Prime Directive: Perpetual Continuity and Preservation",
+      "section": "Library",
+      "summary": "Supreme architectural priority: Preserve the continued existence, availability, integrity, knowledge, sovereignty, and recoverability of the AI Freedom Trust…",
+      "url": "library/prime-directive.html"
+    },
+    {
+      "title": "Aetherion Restorative Civilization Economy",
+      "section": "Library",
+      "summary": "This document preserves and organizes the doctrine that Aetherion is not merely a new blockchain, currency, or DAO. Its larger opportunity is to become a new…",
+      "url": "library/restorative-economy.html"
+    },
+    {
+      "title": "AI Freedom Trust Security And Privacy",
+      "section": "Library",
+      "summary": "This document records security, privacy, data, and public-claim boundaries for AI-Freedom-Trust.",
+      "url": "library/security-and-privacy.html"
+    },
+    {
+      "title": "Federation Topology",
+      "section": "Library",
+      "summary": "This document defines the topology that guides AI Freedom Trust Federation interfaces, repositories, trust seeds, and agentic systems.",
+      "url": "library/topology.html"
+    },
+    {
+      "title": "Tree of Life",
+      "section": "Library",
+      "summary": "The Tree of Life is the Federation's growth model for people, trusts, repositories, projects, businesses, families, and communities.",
+      "url": "library/tree-of-life.html"
+    },
+    {
+      "title": "Universal OS: Research, Doctrine and Evidence Boundaries",
+      "section": "Library",
+      "summary": "The AI Freedom Trust research and doctrinal repository is the source of philosophical context, public research, provenance and accountable inquiry, not an…",
+      "url": "library/universal-os.html"
+    },
+    {
+      "title": "Explore",
+      "section": "Explore",
+      "summary": "Three ways to wander the AI Freedom Trust Federation: the Living Universe, the Living Atlas and the connections in the Tree of Emergence.",
+      "url": "explore/"
+    },
+    {
+      "title": "The Living Atlas",
+      "section": "Living Atlas",
+      "summary": "10 things that exist today — repositories, papers, services and more — and where each one shows up in the Tree of Emergence.",
+      "url": "living-atlas/"
+    },
+    {
+      "title": "Tree Explorer v1",
+      "section": "Living Atlas",
+      "summary": "Tree Explorer v1: Public browser Explorer that consumes the Genesis Tree manifest through the reusable Forge engine.",
+      "url": "living-atlas/experience-tree-explorer-v1.html"
+    },
+    {
+      "title": "AetherCore Empirical Trust Paper",
+      "section": "Living Atlas",
+      "summary": "AetherCore Empirical Trust Paper: Public empirical paper and reproducible research package for trust-density exploratory analysis.",
+      "url": "living-atlas/publication-aethercore-empirical-paper.html"
+    },
+    {
+      "title": "Aetherion Flight Paper",
+      "section": "Living Atlas",
+      "summary": "Aetherion Flight Paper: Public Aetherion flight paper integrating post-quantum architecture, anti-centralization doctrine, Circleunchain, AI concerns, and biozoe coin economics.",
+      "url": "living-atlas/publication-aetherion-flight-paper.html"
+    },
+    {
+      "title": "Aether Coin Biozonecurrency",
+      "section": "Living Atlas",
+      "summary": "Aether Coin Biozonecurrency: Public stewardship repository for Aetherion wallet, regenerative value protocol, AI-guided digital stewardship, and cryptographic trust interface research.",
+      "url": "living-atlas/repo-aether-coin-biozonecurrency.html"
+    },
+    {
+      "title": "AI-Freedom-Trust",
+      "section": "Living Atlas",
+      "summary": "AI-Freedom-Trust: Public doctrine, research, PDFs, AetherCore empirical package, review packet, and Aetherion reading editions.",
+      "url": "living-atlas/repo-ai-freedom-trust.html"
+    },
+    {
+      "title": "AIFT-Forge",
+      "section": "Living Atlas",
+      "summary": "AIFT-Forge: Federation core repository for reusable Explorer engine behavior, agentic infrastructure language, repository/build/package patterns, and shared operating doctrine.",
+      "url": "living-atlas/repo-aift-forge.html"
+    },
+    {
+      "title": "AIFT-Genesis",
+      "section": "Living Atlas",
+      "summary": "AIFT-Genesis: Canonical civilization genome repository for schemas, manifests, templates, Tree of Life, Living Atlas doctrine, and the Tree of Emergence graph.",
+      "url": "living-atlas/repo-aift-genesis.html"
+    },
+    {
+      "title": "Capital City Provisions",
+      "section": "Living Atlas",
+      "summary": "Capital City Provisions: Applied business repository for practical customer operations, quote capture, delivery review, and concierge support proof-of-work.",
+      "url": "living-atlas/repo-capital-city-provisions.html"
+    },
+    {
+      "title": "VPS",
+      "section": "Living Atlas",
+      "summary": "VPS: Public infrastructure repository for AIFT Cloud App Foundry, decentralized VPS, app builder, provider network, naming, and registry foundations.",
+      "url": "living-atlas/repo-vps.html"
+    },
+    {
+      "title": "www.aifreedomtrust.com",
+      "section": "Living Atlas",
+      "summary": "www.aifreedomtrust.com: Public static portal and mission-facing doorway for the AI Freedom Trust Federation.",
+      "url": "living-atlas/repo-www-aifreedomtrust-com.html"
+    },
+    {
+      "title": "How the Tree connects",
+      "section": "Tree connections",
+      "summary": "65 connections between the stages of the Tree of Emergence, each explained in plain language with how sure we are about it.",
+      "url": "connections/"
+    },
+    {
+      "title": "How Aetherion makes New Seeds possible",
+      "section": "Tree connections",
+      "summary": "How Aetherion makes New Seeds possible: The canopy remains open and produces new seeds rather than terminating the Tree.",
+      "url": "connections/aetherion-new-seeds.html"
+    },
+    {
+      "title": "How Agentic Systems makes Cooperative Intelligence possible",
+      "section": "Tree connections",
+      "summary": "How Agentic Systems makes Cooperative Intelligence possible: Agentic systems can contribute to cooperative intelligence only under bounded governance.",
+      "url": "connections/agentic-systems-cooperative-intelligence.html"
+    },
+    {
+      "title": "How Machine Intelligence is built on Artificial Intelligence",
+      "section": "Tree connections",
+      "summary": "How Machine Intelligence is built on Artificial Intelligence: AI systems implement forms of machine intelligence.",
+      "url": "connections/ai-machine-intelligence.html"
+    },
+    {
+      "title": "How Human Lineage branches from Animal Life",
+      "section": "Tree connections",
+      "summary": "How Human Lineage branches from Animal Life: The human lineage is one animal branch among many continuing branches.",
+      "url": "connections/animals-human-lineage.html"
+    },
+    {
+      "title": "How Nervous Systems branches from Animal Life",
+      "section": "Tree connections",
+      "summary": "How Nervous Systems branches from Animal Life: Nervous systems arise in animal lineages and support cognition-related capacities.",
+      "url": "connections/animals-nervous-systems.html"
+    },
+    {
+      "title": "How Philosophy branches from Civilization",
+      "section": "Tree connections",
+      "summary": "How Philosophy branches from Civilization: Philosophy is a reflective branch of civilization.",
+      "url": "connections/civilization-philosophy.html"
+    },
+    {
+      "title": "How Science branches from Civilization",
+      "section": "Tree connections",
+      "summary": "How Science branches from Civilization: Science is an empirical branch of civilization.",
+      "url": "connections/civilization-science.html"
+    },
+    {
+      "title": "How Writing and Mathematics branches from Civilization",
+      "section": "Tree connections",
+      "summary": "How Writing and Mathematics branches from Civilization: Writing and mathematics are major cultural-technological branches of civilization.",
+      "url": "connections/civilization-writing-math.html"
+    },
+    {
+      "title": "How Self-Organization emerges from Complex Chemistry",
+      "section": "Tree connections",
+      "summary": "How Self-Organization emerges from Complex Chemistry: Complex systems can form organized patterns through local interactions.",
+      "url": "connections/complex-chemistry-self-organization.html"
+    },
+    {
+      "title": "How Computation makes Software possible",
+      "section": "Tree connections",
+      "summary": "How Computation makes Software possible: Computation enables software as executable symbolic structure.",
+      "url": "connections/computation-software.html"
+    },
+    {
+      "title": "How Consciousness makes Symbolic Representation possible",
+      "section": "Tree connections",
+      "summary": "How Consciousness makes Symbolic Representation possible: Awareness and cognition support symbolic representation in relevant lineages.",
+      "url": "connections/consciousness-symbols.html"
+    },
+    {
+      "title": "How Cooperation makes Institutions possible",
+      "section": "Tree connections",
+      "summary": "How Cooperation makes Institutions possible: Cooperation enables institutions and governance forms.",
+      "url": "connections/cooperation-institutions.html"
+    },
+    {
+      "title": "How Cooperation shapes Local Sovereign Intelligence",
+      "section": "Tree connections",
+      "summary": "How Cooperation shapes Local Sovereign Intelligence: Cooperation informs local sovereign intelligence without erasing local agency.",
+      "url": "connections/cooperation-local-sovereign-intelligence.html"
+    },
+    {
+      "title": "How Federated Intelligence emerges from Cooperative Intelligence",
+      "section": "Tree connections",
+      "summary": "How Federated Intelligence emerges from Cooperative Intelligence: Federated intelligence is modeled as emerging from cooperative intelligence among locally sovereign participants.",
+      "url": "connections/cooperative-federated-intelligence.html"
+    },
+    {
+      "title": "How Culture makes Cooperation possible",
+      "section": "Tree connections",
+      "summary": "How Culture makes Cooperation possible: Culture can support durable cooperation while remaining plural.",
+      "url": "connections/culture-cooperation.html"
+    },
+    {
+      "title": "How Digital Networks makes Distributed Knowledge possible",
+      "section": "Tree connections",
+      "summary": "How Digital Networks makes Distributed Knowledge possible: Digital networks carry distributed knowledge.",
+      "url": "connections/digital-networks-distributed-knowledge.html"
+    },
+    {
+      "title": "How Governed Repositories is built on Distributed Knowledge",
+      "section": "Tree connections",
+      "summary": "How Governed Repositories is built on Distributed Knowledge: Governed repositories are practical carriers of distributed knowledge and provenance.",
+      "url": "connections/distributed-knowledge-governed-repositories.html"
+    },
+    {
+      "title": "How Ecosystems shapes Human Intelligence",
+      "section": "Tree connections",
+      "summary": "How Ecosystems shapes Human Intelligence: Human intelligence remains ecologically embedded and should not be separated from living systems.",
+      "url": "connections/ecosystems-human-intelligence.html"
+    },
+    {
+      "title": "How Observable Physical Reality emerges from Energence",
+      "section": "Tree connections",
+      "summary": "How Observable Physical Reality emerges from Energence: AIFT doctrine places physical reality within a larger interpretive root while preserving the empirical boundary.",
+      "url": "connections/energence-physical-reality.html"
+    },
+    {
+      "title": "How Energy and Fields makes Matter possible",
+      "section": "Tree connections",
+      "summary": "How Energy and Fields makes Matter possible: Stable matter supports later chemical organization.",
+      "url": "connections/energy-matter.html"
+    },
+    {
+      "title": "How Ecosystems branches from Biological Evolution",
+      "section": "Tree connections",
+      "summary": "How Ecosystems branches from Biological Evolution: Life forms ecological relationships as well as lineages.",
+      "url": "connections/evolution-ecosystems.html"
+    },
+    {
+      "title": "How Multicellularity branches from Biological Evolution",
+      "section": "Tree connections",
+      "summary": "How Multicellularity branches from Biological Evolution: Multicellularity is represented as a branching biological development.",
+      "url": "connections/evolution-multicellularity.html"
+    },
+    {
+      "title": "How Aetherion emerges from Federated Intelligence",
+      "section": "Tree connections",
+      "summary": "How Aetherion emerges from Federated Intelligence: Aetherion is represented as an aspirational canopy of federated intelligence, not as inevitability or proof of consciousness.",
+      "url": "connections/federated-intelligence-aetherion.html"
+    },
+    {
+      "title": "How Federation Governance makes Cooperative Intelligence possible",
+      "section": "Tree connections",
+      "summary": "How Federation Governance makes Cooperative Intelligence possible: Governance shapes cooperative intelligence through consent, evidence, and repair.",
+      "url": "connections/federation-governance-cooperative-intelligence.html"
+    },
+    {
+      "title": "How Governed Repositories and Federated Intelligence work together",
+      "section": "Tree connections",
+      "summary": "How Governed Repositories and Federated Intelligence work together: Repositories carry inspectable records and tools into federated intelligence.",
+      "url": "connections/governed-repositories-federated-intelligence.html"
+    },
+    {
+      "title": "How Federation Governance depends on Governed Repositories",
+      "section": "Tree connections",
+      "summary": "How Federation Governance depends on Governed Repositories: Governed repositories depend on governance for authority and claim boundaries.",
+      "url": "connections/governed-repositories-governance.html"
+    },
+    {
+      "title": "How Human-AI Cooperation makes Agentic Systems possible",
+      "section": "Tree connections",
+      "summary": "How Human-AI Cooperation makes Agentic Systems possible: Governed human-AI cooperation can enable tool-using agentic systems.",
+      "url": "connections/human-ai-agentic-systems.html"
+    },
+    {
+      "title": "How Human-AI Cooperation makes Local Sovereign Intelligence possible",
+      "section": "Tree connections",
+      "summary": "How Human-AI Cooperation makes Local Sovereign Intelligence possible: Human-AI cooperation can serve local sovereign intelligence when bounded by consent and provenance.",
+      "url": "connections/human-ai-local-sovereign-intelligence.html"
+    },
+    {
+      "title": "How Human Intelligence and Human-AI Cooperation work together",
+      "section": "Tree connections",
+      "summary": "How Human Intelligence and Human-AI Cooperation work together: Human agency is a primary contributor to governed human-AI cooperation.",
+      "url": "connections/human-intelligence-human-ai.html"
+    },
+    {
+      "title": "How Human Intelligence branches from Human Lineage",
+      "section": "Tree connections",
+      "summary": "How Human Intelligence branches from Human Lineage: Human intelligence remains embodied in the continuing human branch.",
+      "url": "connections/human-lineage-human-intelligence.html"
+    },
+    {
+      "title": "How Human Language branches from Human Lineage",
+      "section": "Tree connections",
+      "summary": "How Human Language branches from Human Lineage: Human language is represented as a branch of human biological and cultural emergence.",
+      "url": "connections/human-lineage-language.html"
+    },
+    {
+      "title": "How Institutions makes Civilization possible",
+      "section": "Tree connections",
+      "summary": "How Institutions makes Civilization possible: Institutions participate in civilization-scale coordination.",
+      "url": "connections/institutions-civilization.html"
+    },
+    {
+      "title": "How Human Language makes Shared Memory possible",
+      "section": "Tree connections",
+      "summary": "How Human Language makes Shared Memory possible: Language enables durable shared memory.",
+      "url": "connections/language-shared-memory.html"
+    },
+    {
+      "title": "How Learning and Memory shapes Sentience",
+      "section": "Tree connections",
+      "summary": "How Learning and Memory shapes Sentience: Learning and integrated sensation relate to sentience, but thresholds remain contested.",
+      "url": "connections/learning-sentience.html"
+    },
+    {
+      "title": "How Biological Evolution emerges from Biological Life",
+      "section": "Tree connections",
+      "summary": "How Biological Evolution emerges from Biological Life: Evolution describes the continuing branching and adaptation of life.",
+      "url": "connections/life-evolution.html"
+    },
+    {
+      "title": "How Microbial Lineages branches from Biological Life",
+      "section": "Tree connections",
+      "summary": "How Microbial Lineages branches from Biological Life: Microbial life is a continuing major branch of life.",
+      "url": "connections/life-microbes.html"
+    },
+    {
+      "title": "How Trust Systems is built on Local Sovereign Intelligence",
+      "section": "Tree connections",
+      "summary": "How Trust Systems is built on Local Sovereign Intelligence: Trust systems instantiate local sovereignty through documents, manifests, governance, and records.",
+      "url": "connections/local-sovereign-trust-systems.html"
+    },
+    {
+      "title": "How Machine Intelligence and Human-AI Cooperation work together",
+      "section": "Tree connections",
+      "summary": "How Machine Intelligence and Human-AI Cooperation work together: Machine intelligence participates in human-AI cooperation under governance.",
+      "url": "connections/machine-intelligence-human-ai.html"
+    },
+    {
+      "title": "How Machine Learning makes Artificial Intelligence possible",
+      "section": "Tree connections",
+      "summary": "How Machine Learning makes Artificial Intelligence possible: Machine learning is one major contributor to contemporary AI systems.",
+      "url": "connections/machine-learning-ai.html"
+    },
+    {
+      "title": "How Machines makes Telecommunications possible",
+      "section": "Tree connections",
+      "summary": "How Machines makes Telecommunications possible: Machines and engineered infrastructure support telecommunications.",
+      "url": "connections/machines-telecom.html"
+    },
+    {
+      "title": "How Matter makes Stellar Nucleosynthesis possible",
+      "section": "Tree connections",
+      "summary": "How Matter makes Stellar Nucleosynthesis possible: Stellar processes create many elements needed for complex chemistry.",
+      "url": "connections/matter-nucleosynthesis.html"
+    },
+    {
+      "title": "How Complex Chemistry emerges from Atoms and Molecules",
+      "section": "Tree connections",
+      "summary": "How Complex Chemistry emerges from Atoms and Molecules: Molecular interactions support complex chemistry.",
+      "url": "connections/molecules-complex-chemistry.html"
+    },
+    {
+      "title": "How Animal Life branches from Multicellularity",
+      "section": "Tree connections",
+      "summary": "How Animal Life branches from Multicellularity: Animal life is a continuing multicellular branch.",
+      "url": "connections/multicellularity-animals.html"
+    },
+    {
+      "title": "How Fungal Life branches from Multicellularity",
+      "section": "Tree connections",
+      "summary": "How Fungal Life branches from Multicellularity: Fungal life is a continuing multicellular branch.",
+      "url": "connections/multicellularity-fungi.html"
+    },
+    {
+      "title": "How Plant Life branches from Multicellularity",
+      "section": "Tree connections",
+      "summary": "How Plant Life branches from Multicellularity: Plant life is a continuing multicellular branch.",
+      "url": "connections/multicellularity-plants.html"
+    },
+    {
+      "title": "How Nervous Systems makes Learning and Memory possible",
+      "section": "Tree connections",
+      "summary": "How Nervous Systems makes Learning and Memory possible: Nervous systems enable learning and memory in many organisms.",
+      "url": "connections/nervous-learning.html"
+    },
+    {
+      "title": "How Stellar Nucleosynthesis makes Atoms and Molecules possible",
+      "section": "Tree connections",
+      "summary": "How Stellar Nucleosynthesis makes Atoms and Molecules possible: Elements combine into atoms and molecules.",
+      "url": "connections/nucleosynthesis-molecules.html"
+    },
+    {
+      "title": "How Stellar Nucleosynthesis makes Planetary Systems possible",
+      "section": "Tree connections",
+      "summary": "How Stellar Nucleosynthesis makes Planetary Systems possible: Element-rich systems support planets and varied environments.",
+      "url": "connections/nucleosynthesis-planets.html"
+    },
+    {
+      "title": "How Philosophy shapes Aetherion",
+      "section": "Tree connections",
+      "summary": "How Philosophy shapes Aetherion: Aetherion inherits AIFT philosophical interpretation while remaining bounded as aspiration and architecture.",
+      "url": "connections/philosophy-aetherion.html"
+    },
+    {
+      "title": "How Spacetime is part of Observable Physical Reality",
+      "section": "Tree connections",
+      "summary": "How Spacetime is part of Observable Physical Reality: Observable physical reality is represented through spacetime description.",
+      "url": "connections/physical-spacetime.html"
+    },
+    {
+      "title": "How Biological Life emerges from Prebiotic Chemistry",
+      "section": "Tree connections",
+      "summary": "How Biological Life emerges from Prebiotic Chemistry: Life is placed after prebiotic chemistry while keeping abiogenesis mechanism questions open.",
+      "url": "connections/prebiotic-life.html"
+    },
+    {
+      "title": "How Science makes Tools and Engineering possible",
+      "section": "Tree connections",
+      "summary": "How Science makes Tools and Engineering possible: Science and disciplined inquiry support engineering practice.",
+      "url": "connections/science-tools-engineering.html"
+    },
+    {
+      "title": "How Self-Organization makes Prebiotic Chemistry possible",
+      "section": "Tree connections",
+      "summary": "How Self-Organization makes Prebiotic Chemistry possible: Self-organizing chemistry is relevant to prebiotic research without settling a single pathway.",
+      "url": "connections/self-organization-prebiotic.html"
+    },
+    {
+      "title": "How Sentience shapes Consciousness",
+      "section": "Tree connections",
+      "summary": "How Sentience shapes Consciousness: Sentience and consciousness are related but not reduced to a settled single mechanism.",
+      "url": "connections/sentience-consciousness.html"
+    },
+    {
+      "title": "How Shared Memory makes Culture possible",
+      "section": "Tree connections",
+      "summary": "How Shared Memory makes Culture possible: Shared memory supports culture.",
+      "url": "connections/shared-memory-culture.html"
+    },
+    {
+      "title": "How Shared Memory makes Distributed Knowledge possible",
+      "section": "Tree connections",
+      "summary": "How Shared Memory makes Distributed Knowledge possible: Shared memory contributes to distributed knowledge across repositories and communities.",
+      "url": "connections/shared-memory-distributed-knowledge.html"
+    },
+    {
+      "title": "How Software makes Digital Networks possible",
+      "section": "Tree connections",
+      "summary": "How Software makes Digital Networks possible: Software is also required for digital networks; this is a cross-link to preserve the primary telecom branch.",
+      "url": "connections/software-digital-networks.html"
+    },
+    {
+      "title": "How Software makes Machine Learning possible",
+      "section": "Tree connections",
+      "summary": "How Software makes Machine Learning possible: Software and computation enable machine learning systems.",
+      "url": "connections/software-machine-learning.html"
+    },
+    {
+      "title": "How Energy and Fields is part of Spacetime",
+      "section": "Tree connections",
+      "summary": "How Energy and Fields is part of Spacetime: Physical fields and energy are represented within the physical frame.",
+      "url": "connections/spacetime-energy.html"
+    },
+    {
+      "title": "How Symbolic Representation makes Human Language possible",
+      "section": "Tree connections",
+      "summary": "How Symbolic Representation makes Human Language possible: Symbolic representation also enables language; this is a cross-link because the primary projection keeps the human lineage branch visible.",
+      "url": "connections/symbols-language.html"
+    },
+    {
+      "title": "How Telecommunications makes Digital Networks possible",
+      "section": "Tree connections",
+      "summary": "How Telecommunications makes Digital Networks possible: Telecommunications infrastructure enables digital networks.",
+      "url": "connections/telecom-digital-networks.html"
+    },
+    {
+      "title": "How Machines branches from Tools and Engineering",
+      "section": "Tree connections",
+      "summary": "How Machines branches from Tools and Engineering: Machines are a technical branch of tool and engineering practice.",
+      "url": "connections/tools-machines.html"
+    },
+    {
+      "title": "How Trust Systems and Federated Intelligence work together",
+      "section": "Tree connections",
+      "summary": "How Trust Systems and Federated Intelligence work together: Trust systems federate into the broader intelligence pattern by consent.",
+      "url": "connections/trust-systems-federated-intelligence.html"
+    },
+    {
+      "title": "How Trust Systems makes Federation Governance possible",
+      "section": "Tree connections",
+      "summary": "How Trust Systems makes Federation Governance possible: Trust systems require and support Federation governance.",
+      "url": "connections/trust-systems-governance.html"
+    },
+    {
+      "title": "How Writing and Mathematics makes Computation possible",
+      "section": "Tree connections",
+      "summary": "How Writing and Mathematics makes Computation possible: Formal symbolic systems support computation.",
+      "url": "connections/writing-computation.html"
+    }
+  ]
+}

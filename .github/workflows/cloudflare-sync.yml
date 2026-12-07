@@ -1,0 +1,106 @@
+name: Cloudflare sync
+
+# Self-healing configuration (operator decision 2026-12-01: no per-run approval).
+# Daily, and whenever cloudflare/ or the admin script changes on main:
+#   1. token-status: both tokens active; warn on #82 30 days before expiry.
+#   2. audit: compare the live zone with cloudflare/*.json.
+#   3. on drift: plan, then apply, each of zone settings, redirects, cache rules;
+#      re-audit; trigger the Production watch.
+# Change Cloudflare by editing cloudflare/*.json, not the dashboard: dashboard edits
+# to these settings are reverted here. Evidence is uploaded; results go to #82 when
+# something changed, drifted, failed or is about to expire.
+
+on:
+  schedule:
+    - cron: "41 23 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/**"
+      - "scripts/cloudflare_admin.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: cloudflare-admin
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: cloudflare-admin
+    env:
+      CLOUDFLARE_ADMIN_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_TOKEN }}
+      CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '04ad412885cc161452cc1110e0c7d400' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '3f55422f6f8c7dd8b74c8d938597dade' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Token status
+        id: tokens
+        continue-on-error: true
+        run: python scripts/cloudflare_admin.py token-status --evidence evidence/tokens.json
+      - name: Audit
+        id: audit
+        continue-on-error: true
+        run: python scripts/cloudflare_admin.py audit --evidence evidence/audit-before.json
+      - name: Plan and apply corrections
+        id: fix
+        if: steps.audit.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          for op in apply-zone-settings apply-redirects apply-cache-rules; do
+            python scripts/cloudflare_admin.py "$op" --mode plan --evidence "evidence/${op}-plan.json"
+            python scripts/cloudflare_admin.py "$op" --mode apply --evidence "evidence/${op}-apply.json"
+          done
+          python scripts/cloudflare_admin.py audit --evidence evidence/audit-after.json
+          gh workflow run production-watch.yml --ref main
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cloudflare-sync-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Report on #82 when something needs attention
+        if: always()
+        env:
+          TOKENS: ${{ steps.tokens.outcome }}
+          AUDIT: ${{ steps.audit.outcome }}
+          FIX: ${{ steps.fix.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$TOKENS" = "success" ] && [ "$AUDIT" = "success" ]; then echo "In sync; tokens healthy."; exit 0; fi
+          detail="$(python - <<'PY'
+          import json, pathlib
+          out = []
+          for name in ("tokens", "audit-before", "audit-after"):
+              p = pathlib.Path(f"evidence/{name}.json")
+              if p.exists():
+                  r = json.loads(p.read_text()).get("result", {})
+                  items = r.get("warnings") or r.get("drift") or []
+                  out.append(f"- {name}: " + ("; ".join(items) if items else "ok"))
+          for p in sorted(pathlib.Path("evidence").glob("*-apply.json")):
+              r = json.loads(p.read_text()).get("result", {})
+              out.append(f"- {p.stem}: changed={r.get('changes') or r.get('changed')} ok={r.get('ok')}")
+          print("\n".join(out) or "- no evidence")
+          PY
+          )"
+          body="$(printf '**Cloudflare sync** (automated, %s)\ntokens: %s · audit: %s · correction: %s\n\n%s' "$RUN_URL" "$TOKENS" "$AUDIT" "${FIX:-not needed}" "$detail")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null
+          [ "$FIX" != "failure" ]

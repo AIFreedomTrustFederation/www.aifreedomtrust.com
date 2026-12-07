@@ -1,0 +1,83 @@
+name: Public release acceptance
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-release-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify exact candidate and approved preservation
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git hash-object library/founders-covenant.html)" = 8691d74133e3050f395e55c7c3b212df4089da47
+          test "$(git hash-object data/library/sources/docs/founders-covenant/AIFT-FC-001.md)" = 4b914c729383cb7f1a290c16855b78a6ae2161fa
+          test "$(git hash-object data/vision/vision.md)" = 93a25fc7026811668f2d50b1c042a3c7612acaef
+          node scripts/check-atlas-integrity.cjs
+          node --test tests/vision-page.test.mjs tests/vision-homepage.test.mjs tests/world.test.mjs
+      - name: Stage and verify public artifact
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python scripts/stage_public_site.py --out "$RUNNER_TEMP/public-site"
+          python scripts/check_published_site.py --root "$RUNNER_TEMP/public-site"
+          python scripts/stamp_release.py --site "$RUNNER_TEMP/public-site" --commit "$CANDIDATE_SHA" --ref acceptance
+      - name: Offline rollback artifact rehearsal
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/rollback-source" artifacts/production-acceptance
+          git archive e0c207d1f1e680166a1ebe95bf87c13f8dc1b2ad | tar -x -C "$RUNNER_TEMP/rollback-source"
+          python "$RUNNER_TEMP/rollback-source/scripts/stage_public_site.py" --out "$RUNNER_TEMP/rollback-site"
+          python "$RUNNER_TEMP/rollback-source/scripts/stamp_release.py" --site "$RUNNER_TEMP/rollback-site" --commit e0c207d1f1e680166a1ebe95bf87c13f8dc1b2ad --ref rollback-rehearsal
+          python - "$RUNNER_TEMP/rollback-site" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          release=json.loads((root/'release.json').read_text())
+          assert release['commit']=='e0c207d1f1e680166a1ebe95bf87c13f8dc1b2ad'
+          assert release['files']
+          for name,digest in release['files'].items():
+              assert hashlib.sha256((root/name).read_bytes()).hexdigest()==digest,name
+          Path('artifacts/production-acceptance/rollback.json').write_text(json.dumps({'status':'offline-artifact-rebuilt','commit':release['commit'],'verifiedFiles':len(release['files']),'productionMutation':False},indent=2))
+          PY
+      - name: Install isolated audit tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.10.3 lighthouse@12.6.0 chrome-launcher@1.2.0
+          npx playwright install chromium
+      - name: Serve staged site
+        run: |
+          python -m http.server 4178 --bind 127.0.0.1 --directory "$RUNNER_TEMP/public-site" >/tmp/aift-acceptance.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4178/release.json >/dev/null && exit 0; sleep 1; done
+          cat /tmp/aift-acceptance.log
+          exit 1
+      - name: Audit browser, accessibility and performance
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node tests/production-acceptance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-release-acceptance
+          path: artifacts/production-acceptance/
+          if-no-files-found: warn
+          retention-days: 14

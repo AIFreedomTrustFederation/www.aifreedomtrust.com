@@ -14,5 +14,7 @@ test('evidence dossier explicitly preserves epistemic limits',()=>{
 test('responsive and reduced motion alternatives remain available',()=>{
  assert.match(html,/@media\(max-width:600px\)/);
  assert.match(html,/@media\(prefers-reduced-motion:reduce\)/);
- assert.match(html,/Accessible entity directory/);
+ // Keyboard-accessible directory (heading reworded to plain language: "Choose a discovery").
+ assert.match(html,/id="directory"/);
+ assert.match(html,/Use the directory below for keyboard navigation/);
 });

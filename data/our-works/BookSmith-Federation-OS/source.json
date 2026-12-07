@@ -1,0 +1,27 @@
+{
+  "repository": "BookSmith-Federation-OS",
+  "url": "https://github.com/AIFreedomTrustFederation/BookSmith-Federation-OS",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "5f9297bb782a629f98b13f20996ee5cd9be7b0a4",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "c378ef97c85fa44a2ab6c0bb37701969d6138517"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "a2741ba36587ecf0792fd08e07adeab34ecbea90"
+    },
+    {
+      "path": "LICENSE",
+      "role": "license",
+      "blob": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

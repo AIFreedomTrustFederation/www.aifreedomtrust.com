@@ -1,0 +1,109 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.app-forge",
+  "name": "App Forge",
+  "description": "Development studio, package generators and provider registry from AIFT-Forge.",
+  "type": "development-tool",
+  "categories": [
+    "development"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/AIFT-Forge",
+    "ref": "main",
+    "commit": "518fb500e923f086379ac0cc2d0695f3e61985e7",
+    "releaseVersion": null,
+    "paths": [
+      "apps/",
+      "packages/",
+      "scripts/"
+    ]
+  },
+  "icon": {
+    "glyph": "⚒",
+    "color": "#f2a541",
+    "asset": null
+  },
+  "entry": {
+    "kind": "none",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "local-host"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "node",
+    "requirements": [
+      "Node 20+"
+    ]
+  },
+  "permissions": [
+    {
+      "id": "filesystem.write",
+      "reason": "Generates repositories and packages; not enabled.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "developer",
+    "notes": "Requires an identity tier that does not exist yet."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "No license file in the source repository."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "ci",
+        "ref": "AIFT-Forge qa green (Dependabot jobs failing)",
+        "result": "pass",
+        "date": "2026-11-28"
+      }
+    ]
+  },
+  "status": "experimental",
+  "statusReason": "CI green upstream; needs a Node service and capability review."
+}

@@ -1,0 +1,21 @@
+/* Shared site bar on the older interactive pages (written by scripts/site-bar.mjs).
+   Fully namespaced so it neither inherits from nor leaks into each page's own styles. */
+.aift-bar{all:initial;display:block;position:relative;z-index:2147483000;background:#05070d;border-bottom:1px solid rgba(220,230,255,.12);color:#eef2ff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;-webkit-font-smoothing:antialiased;text-align:left}
+.aift-bar *{box-sizing:border-box;margin:0;padding:0;font:inherit;color:inherit;letter-spacing:normal;text-transform:none}
+.aift-bar .aift-bar__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 20px;padding:8px max(4vw,16px)}
+.aift-bar .aift-bar__brand{display:flex;align-items:center;gap:9px;color:#eef2ff;text-decoration:none;font:500 15px/1.2 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;min-height:36px}
+.aift-bar .aift-bar__mark{display:block;width:20px;height:20px;border-radius:50%;background:conic-gradient(from 200deg,#E0213F,#F5B700,#00C853,#00C9DF,#2F6BFF,#A12BF0,#F5F8FF,#E0213F)}
+.aift-bar nav{display:flex;flex-wrap:wrap;gap:0 16px}
+.aift-bar nav a{display:inline-flex;align-items:center;min-height:36px;color:#a9b3cc;text-decoration:none;font-size:14px}
+.aift-bar nav a:hover{color:#eef2ff}
+.aift-bar .aift-bar__note{padding:7px max(4vw,16px) 9px;border-top:1px solid rgba(220,230,255,.08);color:#c3cbe0;font-size:14px;line-height:1.5}
+.aift-bar .aift-bar__tag{display:inline-block;margin-right:6px;padding:1px 9px;border-radius:999px;border:1px solid #9bf5be66;background:#0d2a1c;color:#9bf5be;font-size:12.5px;font-weight:600}
+.aift-bar .aift-bar__note a{color:#bff3d6;text-decoration:underline;white-space:nowrap}
+.aift-bar a:focus-visible{outline:2px solid #62ED96;outline-offset:2px}
+@media(max-width:600px){.aift-bar nav{gap:0 12px}.aift-bar nav a{font-size:13.5px}}
+
+/* Match the shared editorial navigation touch target and brand proportions. */
+.aift-bar .aift-bar__brand,.aift-bar nav a{min-height:44px}
+.aift-bar .aift-bar__mark{flex:0 0 20px}
+.aift-bar nav{min-width:0;max-width:100%}
+@media(forced-colors:active){.aift-bar .aift-bar__mark{border:1px solid CanvasText}}
