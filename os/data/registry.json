@@ -1,0 +1,4435 @@
+{
+  "schema": "aift-registry/0.1",
+  "manifestSchema": "os/schema/aift.app.schema.json",
+  "manifestVersion": "0.1",
+  "supportedAppApi": [
+    "0.1"
+  ],
+  "asOf": "2026-11-29",
+  "evidenceMaxAgeDays": 45,
+  "count": 30,
+  "byStatus": {
+    "available": 6,
+    "preview": 10,
+    "experimental": 2,
+    "planned": 10,
+    "unavailable": 2
+  },
+  "licensing": {
+    "asserted": 11,
+    "notAsserted": 19
+  },
+  "manifestOrigins": {
+    "repository": 0,
+    "central": 30
+  },
+  "policy": "Effective status is computed by scripts/build_registry.py; declared status is never upgraded. Only 'launch' values open anything.",
+  "apps": [
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.aethercoin-research",
+      "name": "AetherCoin Research",
+      "description": "Biozoe protocol reference and simulation from Aether_Coin_biozonecurrency, for education only. No issuance, transactions or custody.",
+      "type": "economic-protocol",
+      "categories": [
+        "economics",
+        "education"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/Aether_Coin_biozonecurrency",
+        "ref": "main",
+        "commit": "f7076b842a7326ae5da381bcb10967eafde355f8",
+        "releaseVersion": null,
+        "paths": [
+          "protocol/"
+        ]
+      },
+      "icon": {
+        "glyph": "⟁",
+        "color": "#e9c46a",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "local-host"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "node",
+        "requirements": [
+          "Node"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "financial",
+          "reason": "Never requested in this slice; financial authority stays disabled.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "No license file in the source repository."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "ci",
+            "ref": "protocol-qa green",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "experimental",
+      "statusReason": "Protocol tests pass upstream; no reviewed browser simulation yet; financial features prohibited without legal review and explicit authorization.",
+      "readiness": {
+        "declared": "experimental",
+        "effective": "planned",
+        "downgraded": true,
+        "launch": null,
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to f7076b842a73",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "privileged permission (financial/admin/actuators) requires explicit approval",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.aethercoin-simulator",
+      "name": "AetherCoin Simulator (education)",
+      "description": "Deterministic, educational simulation of the Biozoe baseline-issuance and demurrage rules, using the upstream reference policy module and genesis parameters at a pinned commit. Not money: no wallet, no transactions, no prices.",
+      "type": "research",
+      "categories": [
+        "economics",
+        "education"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/aethercoin.mjs",
+          "os/js/aethercoin-sim-core.mjs",
+          "os/data/aethercoin.json",
+          "os/content/aethercoin/"
+        ]
+      },
+      "icon": {
+        "glyph": "◎",
+        "color": "#7fd1b9",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "aethercoin",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Reads its pinned data files from this site.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self"
+        ],
+        "notes": "Same-origin pinned protocol files only."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Aether_Coin_biozonecurrency has no license file yet; shown here by the same owner. See docs/aift-os/licensing.md."
+      },
+      "health": {
+        "kind": "content-hash",
+        "target": "os/data/aethercoin.json",
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs: parity with upstream biozoe-sim (2624.6818 ATC @ f7076b8) + pinned hashes — 31/31 node tests pass locally",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Reproduces the upstream biozoe-sim results exactly; it is an accounting model with design-devnet parameters, not a monetary promise. Financial features stay disabled (see AetherCoin Research).",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/aethercoin.mjs",
+            "ok": true
+          },
+          {
+            "check": "3 documents match f7076b842a73",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.aetherion",
+      "name": "Aetherion",
+      "description": "Native intelligence panel. After you allow it, it uses only the authenticated Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound, revocable token; ready/live/offline; edition badge; streaming with Stop). Otherwise a labelled deterministic mode, with no AI.",
+      "type": "intelligence-provider",
+      "categories": [
+        "artificial-intelligence",
+        "system"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/aetherion.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "✺",
+        "color": "#ff7ac6",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "aetherion",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static",
+        "local-host"
+      ],
+      "requiredServices": [],
+      "optionalServices": [
+        "org.aift.runtime.aetherion-gateway"
+      ],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.loopback-ai",
+          "reason": "Only after you press Connect and allow it: talks to Aetherion on your own device through the authenticated gateway (127.0.0.1:8796) only. Prompts are sent only when you press Send.",
+          "required": true
+        },
+        {
+          "id": "storage.local",
+          "reason": "Keeps the gateway pairing token in this browser, namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear.",
+          "required": false
+        },
+        {
+          "id": "messaging",
+          "reason": "Receives a text file you drag onto the panel from Files.",
+          "required": false
+        }
+      ],
+      "network": {
+        "origins": [
+          "http://127.0.0.1:8796"
+        ],
+        "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
+      },
+      "storage": {
+        "kind": "localStorage",
+        "keys": [
+          "aift-os.app.org.aift.aetherion.gatewayToken"
+        ],
+        "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796). A token left by the removed legacy companion path is deleted on Disconnect & revoke and never sent."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Deterministic mode works offline."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "The panel, gateway connector and deterministic mode ship in this deployment; local inference depends on the AIFT-Runtime Aetherion gateway running on your device, which this site cannot provide or verify (see org.aift.runtime.aetherion-gateway).",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/aetherion.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.app-center",
+      "name": "App Library",
+      "description": "Searchable library of every registered Federation app with its real readiness, permissions, license and verification evidence.",
+      "type": "system-service",
+      "categories": [
+        "system"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/library-center.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "▦",
+        "color": "#9aa7c7",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "app-center",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "available",
+      "statusReason": "Driven by registry.json.",
+      "readiness": {
+        "declared": "available",
+        "effective": "available",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/app-center.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.app-forge",
+      "name": "App Forge",
+      "description": "Development studio, package generators and provider registry from AIFT-Forge.",
+      "type": "development-tool",
+      "categories": [
+        "development"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AIFT-Forge",
+        "ref": "main",
+        "commit": "518fb500e923f086379ac0cc2d0695f3e61985e7",
+        "releaseVersion": null,
+        "paths": [
+          "apps/",
+          "packages/",
+          "scripts/"
+        ]
+      },
+      "icon": {
+        "glyph": "⚒",
+        "color": "#f2a541",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "local-host"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "node",
+        "requirements": [
+          "Node 20+"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "filesystem.write",
+          "reason": "Generates repositories and packages; not enabled.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "developer",
+        "notes": "Requires an identity tier that does not exist yet."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "No license file in the source repository."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "ci",
+            "ref": "AIFT-Forge qa green (Dependabot jobs failing)",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "experimental",
+      "statusReason": "CI green upstream; needs a Node service and capability review.",
+      "readiness": {
+        "declared": "experimental",
+        "effective": "planned",
+        "downgraded": true,
+        "launch": null,
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to 518fb500e923",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.biozone",
+      "name": "BioZone",
+      "description": "Ecology, wellness and harmony research interface from biozone-harmony-boost. Opens its own published site in a new tab.",
+      "type": "hosted-application",
+      "categories": [
+        "wellness-and-ecology",
+        "science-and-research"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/biozone-harmony-boost",
+        "ref": "main",
+        "commit": "d25f009f3865ed2ff7865f318a90af8736d27ad9",
+        "releaseVersion": null,
+        "paths": [
+          "src/"
+        ]
+      },
+      "icon": {
+        "glyph": "❀",
+        "color": "#4cc38a",
+        "asset": null
+      },
+      "entry": {
+        "kind": "external-url",
+        "module": null,
+        "path": null,
+        "url": "https://aifreedomtrustfederation.github.io/biozone-harmony-boost/",
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "static-html",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.external",
+          "reason": "Opens aifreedomtrustfederation.github.io in a new tab.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "https://aifreedomtrustfederation.github.io"
+        ],
+        "notes": "External site, opened with noopener."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "No license file in the source repository."
+      },
+      "health": {
+        "kind": "http-get",
+        "target": "https://aifreedomtrustfederation.github.io/biozone-harmony-boost/",
+        "expect": {
+          "status": 200
+        }
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "http-probe",
+            "ref": "HTTP 200",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "ci",
+            "ref": "biozone-harmony-boost CI 8/8 green",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Live site answers HTTP 200 and CI is green; not embedded or capability-reviewed.",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "new-tab",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to d25f009f3865",
+            "ok": true
+          },
+          {
+            "check": "external site: not sandboxed or capability-reviewed inside AIFT-OS",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.booksmith-library",
+      "name": "BookSmith Library",
+      "description": "Personal library and federated publishing workspace from BookSmith-Federation-OS.",
+      "type": "hosted-application",
+      "categories": [
+        "publishing",
+        "productivity"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/BookSmith-Federation-OS",
+        "ref": "main",
+        "commit": "694e5bb798b41795055d328d45e6245b66df445b",
+        "releaseVersion": null,
+        "paths": [
+          "apps/web-os/",
+          "packages/"
+        ]
+      },
+      "icon": {
+        "glyph": "📚",
+        "color": "#b5838d",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "node",
+        "requirements": [
+          "pnpm build"
+        ]
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "Unlicense",
+        "file": "LICENSE",
+        "obligations": "Public domain dedication."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "Builds in CI but has one test file and no published site.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "Unlicense",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to 694e5bb798b4",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license declared: Unlicense",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.booksmith-reader",
+      "name": "BookSmith Reader",
+      "description": "Read-only reader for BookSmith-Federation-OS documentation, pinned to an exact upstream commit and verified by SHA-256 before display.",
+      "type": "knowledge-provider",
+      "categories": [
+        "publishing",
+        "knowledge-exploration"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/booksmith.mjs",
+          "os/data/booksmith.json",
+          "os/content/booksmith/"
+        ]
+      },
+      "icon": {
+        "glyph": "❦",
+        "color": "#e6b980",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "booksmith",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Reads its pinned data files from this site.",
+          "required": true
+        },
+        {
+          "id": "network.github-raw",
+          "reason": "Only when you press Verify against GitHub: re-reads the same file at the pinned commit from raw.githubusercontent.com.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self",
+          "https://raw.githubusercontent.com"
+        ],
+        "notes": "Same-origin pinned files; GitHub only on request."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "Unlicense",
+        "file": "LICENSE",
+        "obligations": "Pinned content is from BookSmith-Federation-OS (Unlicense). Viewer code: same owner as the hosting site."
+      },
+      "health": {
+        "kind": "content-hash",
+        "target": "os/data/booksmith.json",
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs + scripts/pin_federation_data.py --check: pinned BookSmith docs verified — local",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Read-only slice of BookSmith documentation. Editing, publishing and the marketplace remain planned (see BookSmith Library).",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "Unlicense",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/booksmith.mjs",
+            "ok": true
+          },
+          {
+            "check": "6 documents match 694e5bb798b4",
+            "ok": true
+          },
+          {
+            "check": "license declared: Unlicense",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.booksmith-studio",
+      "name": "BookSmith Studio",
+      "description": "Author-first manuscript and publishing studio from booksmith-ai. Opens its own published site in a new tab; it is not sandboxed inside AIFT-OS yet.",
+      "type": "hosted-application",
+      "categories": [
+        "publishing",
+        "creative-production"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/booksmith-ai",
+        "ref": "main",
+        "commit": "c78a098bf34e90abda08dc5dc3dc7f25b24210f0",
+        "releaseVersion": null,
+        "paths": [
+          "src/"
+        ]
+      },
+      "icon": {
+        "glyph": "✎",
+        "color": "#e07a5f",
+        "asset": null
+      },
+      "entry": {
+        "kind": "external-url",
+        "module": null,
+        "path": null,
+        "url": "https://aifreedomtrustfederation.github.io/booksmith-ai/",
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "static-html",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.external",
+          "reason": "Opens aifreedomtrustfederation.github.io in a new tab.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "https://aifreedomtrustfederation.github.io"
+        ],
+        "notes": "External site, opened with noopener."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "No license file in the source repository."
+      },
+      "health": {
+        "kind": "http-get",
+        "target": "https://aifreedomtrustfederation.github.io/booksmith-ai/",
+        "expect": {
+          "status": 200
+        }
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "http-probe",
+            "ref": "HTTP 200",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "ci",
+            "ref": "booksmith-ai CI 9/9 green",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Live site answers HTTP 200 and CI is green; not embedded or capability-reviewed.",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "new-tab",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to c78a098bf34e",
+            "ok": true
+          },
+          {
+            "check": "external site: not sandboxed or capability-reviewed inside AIFT-OS",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.cloud-foundry",
+      "name": "Cloud App Foundry",
+      "description": "Infrastructure, deployment and node management from VPS. Operator-only; separated from general user features.",
+      "type": "infrastructure-provider",
+      "categories": [
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/VPS",
+        "ref": "main",
+        "commit": "41bbc057f6264e3183cccdbadcb35000572206e3",
+        "releaseVersion": null,
+        "paths": [
+          "apps/",
+          "ops/"
+        ]
+      },
+      "icon": {
+        "glyph": "☁",
+        "color": "#4d908e",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "vps"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "node",
+        "requirements": [
+          "VPS host"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "admin",
+          "reason": "Infrastructure administration; operator-only.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "operator",
+        "notes": "Requires an identity tier that does not exist yet."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "Unlicense",
+        "file": "LICENSE",
+        "obligations": "Vendored third-party files keep their own licenses."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "Privileged; requires authentication and a protected service boundary that does not exist yet.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "Unlicense",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to 41bbc057f626",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "privileged permission (financial/admin/actuators) requires explicit approval",
+            "ok": false
+          },
+          {
+            "check": "license declared: Unlicense",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.commerce",
+      "name": "Federation Commerce",
+      "description": "Customer-facing business capabilities from Capital City Provisions, kept as a separate business identity and data boundary.",
+      "type": "hosted-application",
+      "categories": [
+        "business-and-commerce"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/capital-city-provisions",
+        "ref": "main",
+        "commit": "db7fcd0acb3d9ab4caabe76a3c97732993982b49",
+        "releaseVersion": null,
+        "paths": [
+          "app/"
+        ]
+      },
+      "icon": {
+        "glyph": "⛁",
+        "color": "#f8961e",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "vps"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "node",
+        "requirements": [
+          "Next.js server"
+        ]
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "LicenseRef-Proprietary",
+        "file": "LICENSE.md",
+        "obligations": "All rights reserved."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "Separate business; no customer data may enter AIFT-OS.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "LicenseRef-Proprietary",
+          "asserted": true,
+          "file": "LICENSE.md"
+        },
+        "checks": [
+          {
+            "check": "source pinned to db7fcd0acb3d",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license declared: LicenseRef-Proprietary",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.control-plane",
+      "name": "AIFT-OS Control Plane",
+      "description": "Go daemon aiftd and CLI from AIFT-OS: discovery, scheduling and orchestration on a local host (127.0.0.1:8794).",
+      "type": "system-service",
+      "categories": [
+        "system",
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AIFT-OS",
+        "ref": "main",
+        "commit": "4c423dc03d191d7b2743406d59667593f89ed65a",
+        "releaseVersion": null,
+        "paths": [
+          "cmd/aiftd/",
+          "cmd/aift/"
+        ]
+      },
+      "icon": {
+        "glyph": "⌘",
+        "color": "#577590",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "local-host"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "go",
+        "requirements": [
+          "Go"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "admin",
+          "reason": "Operator-level control; never exposed from the public site.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "operator",
+        "notes": "Requires an identity tier that does not exist yet."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "package.json declares MIT but there is no LICENSE file."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "experimental",
+      "statusReason": "CI green upstream; local-only and privileged; needs a governed API gateway.",
+      "readiness": {
+        "declared": "experimental",
+        "effective": "planned",
+        "downgraded": true,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to 4c423dc03d19",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "privileged permission (financial/admin/actuators) requires explicit approval",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.covenant-library",
+      "name": "Covenant Library",
+      "description": "Reads canonical doctrine from AI-Freedom-Trust, pinned to an exact commit. Every document is checked against its SHA-256 before it is shown, and can be re-verified against GitHub.",
+      "type": "knowledge-provider",
+      "categories": [
+        "knowledge-exploration",
+        "governance",
+        "publishing"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AI-Freedom-Trust",
+        "ref": "main",
+        "commit": "0a1d7738ebd0989222bed4121099d0f3ee112968",
+        "releaseVersion": null,
+        "paths": [
+          "README.md",
+          "GOVERNANCE.md",
+          "IDENTITY.md",
+          "docs/"
+        ]
+      },
+      "icon": {
+        "glyph": "📜",
+        "color": "#d4a84b",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "library",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": [
+          "SubtleCrypto SHA-256"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Loads pinned documents from this site.",
+          "required": true
+        },
+        {
+          "id": "network.github-raw",
+          "reason": "Optional: re-verify a document against raw.githubusercontent.com at the pinned commit, only when you press Verify.",
+          "required": true
+        },
+        {
+          "id": "storage.local",
+          "reason": "Remembers the last document you opened.",
+          "required": true
+        },
+        {
+          "id": "messaging",
+          "reason": "Opens a document when another app (e.g. Mysterion) asks via the doc.open topic.",
+          "required": false
+        }
+      ],
+      "network": {
+        "origins": [
+          "self",
+          "https://raw.githubusercontent.com"
+        ],
+        "notes": "GitHub is contacted only when the user presses \"Verify against GitHub\"."
+      },
+      "storage": {
+        "kind": "localStorage",
+        "keys": [
+          "aift-os.session.v1"
+        ],
+        "notes": "Last-opened document id, inside the shared session record."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        },
+        {
+          "id": "search",
+          "title": "Search documents"
+        },
+        {
+          "id": "verify",
+          "title": "Verify against GitHub"
+        }
+      ],
+      "offline": {
+        "support": "partial",
+        "notes": "Documents already loaded stay readable."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "AI-Freedom-Trust has no license file; republished here by the same owner. Add a license before third parties redistribute."
+      },
+      "health": {
+        "kind": "content-hash",
+        "target": "os/data/library.json",
+        "expect": {
+          "allDocumentsMatch": true
+        }
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "ci",
+            "ref": "AI-Freedom-Trust Doctrine Integrity (12/12 green at audited commit)",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "local-test",
+            "ref": "python3 -m unittest discover -s tests: 50 tests OK",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "content-hash",
+            "ref": "scripts/pin_library_content.py --check",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024 (opened in the desktop, desktop + Pixel 7)",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "available",
+      "statusReason": "Content pinned by scripts/pin_library_content.py; hashes verified in CI and in the browser.",
+      "readiness": {
+        "declared": "available",
+        "effective": "available",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to 0a1d7738ebd0",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/library.mjs",
+            "ok": true
+          },
+          {
+            "check": "14 documents match 0a1d7738ebd0",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.files",
+      "name": "Files",
+      "description": "A private virtual folder in this browser: create, edit, import (drag a text file in) and export text files, and drag files to other apps. Nothing is uploaded.",
+      "type": "system-service",
+      "categories": [
+        "system",
+        "productivity"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/files.mjs",
+          "os/js/vfs.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "🗀",
+        "color": "#8fd3ff",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "files",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "filesystem.read",
+          "reason": "Lists and opens files in the AIFT-OS virtual folder on this device.",
+          "required": true
+        },
+        {
+          "id": "filesystem.write",
+          "reason": "Saves, imports and deletes files in the virtual folder on this device.",
+          "required": true
+        },
+        {
+          "id": "messaging",
+          "reason": "Sends a file to another app when you drag it there.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "localStorage",
+        "keys": [
+          "aift-os.vfs.v1"
+        ],
+        "notes": "Text only, 2 MiB quota, never leaves the device; Settings → Clear removes it."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs: VFS quota, traversal refusal, persistence; broker gating — 31/31 node tests pass locally",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Works fully offline. Text files only; no access to your computer's own files except ones you drag in.",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/files.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.forge-discovery",
+      "name": "Forge Discovery",
+      "description": "Discover what AIFT-Forge contains — product targets, required modules, apps and packages — from its manifests at a pinned commit. Discovery only: nothing is installed, built or executed.",
+      "type": "development-tool",
+      "categories": [
+        "development",
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/forge.mjs",
+          "os/data/forge.json",
+          "os/content/forge/"
+        ]
+      },
+      "icon": {
+        "glyph": "⚒",
+        "color": "#f0a35e",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "forge",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Reads its pinned data files from this site.",
+          "required": true
+        },
+        {
+          "id": "network.github-raw",
+          "reason": "Only when you press Verify against GitHub: re-reads the same file at the pinned commit from raw.githubusercontent.com.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self",
+          "https://raw.githubusercontent.com"
+        ],
+        "notes": "Same-origin pinned files; GitHub only on request."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "AIFT-Forge has no license file yet. See docs/aift-os/licensing.md."
+      },
+      "health": {
+        "kind": "content-hash",
+        "target": "os/data/forge.json",
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs + scripts/pin_federation_data.py --check: pinned Forge manifests verified — local",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Read-only discovery of Forge manifests. Generators, builds and the Forge service remain planned (see App Forge).",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/forge.mjs",
+            "ok": true
+          },
+          {
+            "check": "12 documents match 518fb500e923",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.genesis-explorer",
+      "name": "Genesis Schema Explorer",
+      "description": "Browse the AIFT-Genesis JSON Schemas (Trust, Identity, Tree, Atlas, World…) pinned to an exact commit, and check a JSON document against one in your browser. Read-only: nothing is created, saved or sent.",
+      "type": "development-tool",
+      "categories": [
+        "identity",
+        "governance",
+        "development"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/genesis.mjs",
+          "os/js/jsonschema.mjs",
+          "os/data/genesis.json",
+          "os/content/genesis/"
+        ]
+      },
+      "icon": {
+        "glyph": "⚘",
+        "color": "#c39bd3",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "genesis",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Reads its pinned data files from this site.",
+          "required": true
+        },
+        {
+          "id": "network.github-raw",
+          "reason": "Only when you press Verify against GitHub: re-reads the same file at the pinned commit from raw.githubusercontent.com.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self",
+          "https://raw.githubusercontent.com"
+        ],
+        "notes": "Same-origin pinned schemas; GitHub only on request."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "Unlicense",
+        "file": "LICENSE",
+        "obligations": "Pinned schemas are from AIFT-Genesis (Unlicense)."
+      },
+      "health": {
+        "kind": "content-hash",
+        "target": "os/data/genesis.json",
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs: JSON Schema validator against pinned Trust/Tree schemas + pinned hashes — 31/31 node tests pass locally",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Schema browsing and in-browser validation work; creating trust seeds or identities is not part of this slice (see Trust Genesis).",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "Unlicense",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/genesis.mjs",
+            "ok": true
+          },
+          {
+            "check": "10 documents match f2d79a618bca",
+            "ok": true
+          },
+          {
+            "check": "license declared: Unlicense",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.governance",
+      "name": "Aetherian Governance",
+      "description": "Constitutional knowledge, consent and decision records from AetherianGovernance.",
+      "type": "governance-component",
+      "categories": [
+        "governance"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AetherianGovernance",
+        "ref": "main",
+        "commit": "c0b7cf121b080d9286f9a1b9fbdf18daa5261389",
+        "releaseVersion": null,
+        "paths": [
+          "docs/"
+        ]
+      },
+      "icon": {
+        "glyph": "⚖",
+        "color": "#6c8ebf",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "none",
+        "requirements": []
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "No license file in the source repository."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "Documents only; no tests or executable code; needs doctrinal review before joining the Library.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to c0b7cf121b08",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.latex-check",
+      "name": "ChkTeX",
+      "description": "LaTeX linter (upstream fork) to validate Federation book and doctrine sources.",
+      "type": "development-tool",
+      "categories": [
+        "development",
+        "publishing"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/chktex",
+        "ref": "master",
+        "commit": "ddc266672baf701dbb183ef0cf0911c8eef6d591",
+        "releaseVersion": null,
+        "paths": [
+          "ChkTeX.c"
+        ]
+      },
+      "icon": {
+        "glyph": "✓",
+        "color": "#adb5bd",
+        "asset": null
+      },
+      "entry": {
+        "kind": "native",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "linux-native"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "native-c",
+        "requirements": [
+          "autotools",
+          "C compiler"
+        ]
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "GPL-2.0-or-later",
+        "file": "COPYING",
+        "obligations": "Offer source with binaries."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "Native CLI; best used in CI, possibly WebAssembly later.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "unavailable",
+        "downgraded": true,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "GPL-2.0-or-later",
+          "asserted": true,
+          "file": "COPYING"
+        },
+        "checks": [
+          {
+            "check": "source pinned to ddc266672baf",
+            "ok": true
+          },
+          {
+            "check": "native application: not executable in the browser desktop",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license declared: GPL-2.0-or-later",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.living-universe",
+      "name": "Living Universe",
+      "description": "The existing cinematic Living Universe: Awakening of the Tree, the Tree of Emergence explorer, the Living Federation Atlas, Federation Constellations and Living Mathematics, opened as desktop windows.",
+      "type": "hosted-application",
+      "categories": [
+        "knowledge-exploration",
+        "education"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "cinematic-world.html",
+          "living-universe-explorer.html",
+          "atlas.html",
+          "constellations.html",
+          "living-mathematics.html",
+          "data/living-universe.json"
+        ]
+      },
+      "icon": {
+        "glyph": "✦",
+        "color": "#7c5cff",
+        "asset": null
+      },
+      "entry": {
+        "kind": "static-view",
+        "module": null,
+        "path": "cinematic-world.html?embedded=1",
+        "url": null,
+        "views": [
+          {
+            "id": "awakening",
+            "name": "Awakening of the Tree",
+            "path": "cinematic-world.html?embedded=1"
+          },
+          {
+            "id": "explorer",
+            "name": "Tree of Emergence explorer",
+            "path": "living-universe-explorer.html"
+          },
+          {
+            "id": "atlas",
+            "name": "Living Federation Atlas",
+            "path": "atlas.html"
+          },
+          {
+            "id": "constellations",
+            "name": "Federation Constellations",
+            "path": "constellations.html"
+          },
+          {
+            "id": "mathematics",
+            "name": "Living Mathematics",
+            "path": "living-mathematics.html"
+          }
+        ]
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "static-html",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Loads its own pages and data from this site.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self"
+        ],
+        "notes": "Same-origin only (fonts on living-universe-full.html are not used by these views)."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Needs the site to be reachable."
+      },
+      "resources": {
+        "cpu": "medium",
+        "memoryMB": 256,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "http-get",
+        "target": "cinematic-world.html",
+        "expect": {
+          "status": 200,
+          "contentType": "text/html",
+          "contains": "Awakening of the Tree"
+        }
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "ci",
+            "ref": "www.aifreedomtrust.com CI (11/11 check runs green at 6d3a67a)",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "browser-acceptance",
+            "ref": "Production acceptance desktop + Pixel 7, 19 pages, 0 errors",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024 (opened in the desktop, desktop + Pixel 7)",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "available",
+      "statusReason": "Static pages shipped in this deployment; covered by the repository CI and browser acceptance.",
+      "readiness": {
+        "declared": "available",
+        "effective": "available",
+        "downgraded": false,
+        "launch": "window",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "entry file exists: cinematic-world.html?embedded=1",
+            "ok": true
+          },
+          {
+            "check": "entry file exists: cinematic-world.html?embedded=1",
+            "ok": true
+          },
+          {
+            "check": "entry file exists: living-universe-explorer.html",
+            "ok": true
+          },
+          {
+            "check": "entry file exists: atlas.html",
+            "ok": true
+          },
+          {
+            "check": "entry file exists: constellations.html",
+            "ok": true
+          },
+          {
+            "check": "entry file exists: living-mathematics.html",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.mobox",
+      "name": "MoBox Compatibility",
+      "description": "Windows application compatibility on supported Android devices (upstream-derived). Cannot run inside a browser.",
+      "type": "native-application",
+      "categories": [
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/mobox",
+        "ref": "main",
+        "commit": "e7efaa053d2e5ee0353fcb6b4a6c71909511eaae",
+        "releaseVersion": null,
+        "paths": [
+          "install/",
+          "components/"
+        ]
+      },
+      "icon": {
+        "glyph": "▣",
+        "color": "#43aa8b",
+        "asset": null
+      },
+      "entry": {
+        "kind": "native",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "android"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "android",
+        "requirements": [
+          "Termux",
+          "supported ARM64 device"
+        ]
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Bundled upstream components carry their own licenses; confirm before redistribution."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "unavailable",
+      "statusReason": "Native Android only; the hosted desktop cannot execute Windows applications.",
+      "readiness": {
+        "declared": "unavailable",
+        "effective": "unavailable",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source pinned to e7efaa053d2e",
+            "ok": true
+          },
+          {
+            "check": "native application: not executable in the browser desktop",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.model-registry",
+      "name": "Model Registry",
+      "description": "Model manifest and reproducible memory runs from TheMindofAll, for future Aetherion provider discovery.",
+      "type": "intelligence-provider",
+      "categories": [
+        "artificial-intelligence",
+        "science-and-research"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/TheMindofAll",
+        "ref": "main",
+        "commit": "8a136c39959c8dfb484de838407df55f4eef051b",
+        "releaseVersion": null,
+        "paths": [
+          "models/manifest.json"
+        ]
+      },
+      "icon": {
+        "glyph": "◈",
+        "color": "#90be6d",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "local-host"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "python",
+        "requirements": []
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "file": "LICENSE",
+        "obligations": "Keep notice; no endorsement use."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "32 tests pass upstream; not wired to a provider interface yet.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "BSD-3-Clause",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to 8a136c39959c",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license declared: BSD-3-Clause",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.mysterion",
+      "name": "Mysterion Knowledge Graph",
+      "description": "Explorable graph of the Federation built only from real, pinned sources: the app registry, the Federation knowledge index (concepts, agents, repositories, implementations) and the Covenant Library. Every node links to where it came from.",
+      "type": "knowledge-provider",
+      "categories": [
+        "knowledge-exploration",
+        "artificial-intelligence"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/mysterion.mjs",
+          "os/data/mysterion.json",
+          "os/content/mysterion/"
+        ]
+      },
+      "icon": {
+        "glyph": "✧",
+        "color": "#9ab8ff",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "mysterion",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [
+        "org.aift.covenant-library"
+      ],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Reads its pinned data files from this site.",
+          "required": true
+        },
+        {
+          "id": "messaging",
+          "reason": "Asks the Covenant Library to open a document you pick in the graph.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self"
+        ],
+        "notes": "Same-origin pinned files only."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Index files come from the mobox fork's federation/ folder (owner-authored; upstream mobox has no license). See docs/aift-os/licensing.md."
+      },
+      "health": {
+        "kind": "content-hash",
+        "target": "os/data/mysterion.json",
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs: graph built only from registry/index/library, every node sourced — 31/31 node tests pass locally",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Graph of real registry and index data. The Mysterion validator council and AI reasoning are not implemented.",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/mysterion.mjs",
+            "ok": true
+          },
+          {
+            "check": "4 documents match e7efaa053d2e",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.openmontage",
+      "name": "OpenMontage Studio",
+      "description": "Agentic video production pipeline (upstream fork).",
+      "type": "development-tool",
+      "categories": [
+        "creative-production"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/OpenMontage",
+        "ref": "main",
+        "commit": "62e7eac8eb9125737a55c27e181764132d666440",
+        "releaseVersion": null,
+        "paths": [
+          "pipeline_defs/",
+          "remotion-composer/"
+        ]
+      },
+      "icon": {
+        "glyph": "🎬",
+        "color": "#f94144",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "local-host"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "python",
+        "requirements": [
+          "Python",
+          "Node/Remotion",
+          "GPU (rendering)"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "network.external",
+          "reason": "Media providers.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "high",
+        "memoryMB": 8192,
+        "gpu": true
+      },
+      "license": {
+        "spdx": "AGPL-3.0-only",
+        "file": "LICENSE",
+        "obligations": "If modified and served over a network, offer the corresponding source."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": []
+      },
+      "status": "planned",
+      "statusReason": "Needs a render service and provider keys; AGPL obligations apply.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": null,
+        "licensing": {
+          "spdx": "AGPL-3.0-only",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to 62e7eac8eb91",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "no passing verification evidence",
+            "ok": false
+          },
+          {
+            "check": "license declared: AGPL-3.0-only",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.runtime.aetherion-gateway",
+      "name": "Aetherion Gateway (bootstrap engine)",
+      "description": "AIFT-Runtime Aetherion bootstrap engine: verified runtime + model install, a key-protected llama-server on loopback and the browser-facing gateway on 127.0.0.1:8796 (aetherion-gateway/1, SPEC §8). Runs on the owner's device, never on Cloudflare Pages. Unmerged (AIFT-Runtime PR #22).",
+      "type": "intelligence-provider",
+      "categories": [
+        "artificial-intelligence",
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AIFT-Runtime",
+        "ref": "feat/aetherion-bootstrap-engine",
+        "commit": "6d0e49d365ed7093d8163309be70c5a9a4ef5f6c",
+        "releaseVersion": null,
+        "paths": [
+          "runtime/bootstrap/aetherion_bootstrap/gateway.py",
+          "runtime/bootstrap/aetherion_bootstrap/cli.py",
+          "runtime/bootstrap/manifests/aetherion-models.v1.json"
+        ]
+      },
+      "icon": {
+        "glyph": "⛩",
+        "color": "#7fd1ff",
+        "asset": null
+      },
+      "entry": {
+        "kind": "local-service",
+        "module": null,
+        "path": null,
+        "url": "http://127.0.0.1:8796",
+        "views": []
+      },
+      "environments": [
+        "local-host",
+        "android"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "python",
+        "requirements": [
+          "Python 3.9+ (aetherion-bootstrap)",
+          "llama.cpp server (pinned build)",
+          "a release-manifest model (community: Qwen2.5 Instruct, Apache-2.0)"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "network.loopback-ai",
+          "reason": "Serves on loopback only (gateway 8796; model server 18080 is key-protected and not browser-reachable).",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Local by design."
+      },
+      "resources": {
+        "cpu": "high",
+        "memoryMB": 4096,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "MIT",
+        "file": "LICENSE",
+        "obligations": "Keep the MIT notice when redistributing code."
+      },
+      "health": {
+        "kind": "loopback-probe",
+        "target": "http://127.0.0.1:8796/aetherion/v1/status",
+        "expect": {
+          "status": 200
+        }
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/run-real-gateway-e2e.sh on the operator box: real gateway (PR #22 @ 6d0e49d) + Qwen2.5-0.5B-Instruct Q4_K_M (community, sha256 74a4da8c…) — desktop pairing, Ready, streaming, Stop, revoke: 43/43 browser checks",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "experimental",
+      "statusReason": "Bootstrap engine is unmerged (AIFT-Runtime PR #22); verified end-to-end only on the operator box, not on the owner's device.",
+      "readiness": {
+        "declared": "experimental",
+        "effective": "experimental",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "MIT",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to 6d0e49d365ed",
+            "ok": true
+          },
+          {
+            "check": "local service: cannot be verified from the hosted site",
+            "ok": false
+          },
+          {
+            "check": "license declared: MIT",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.runtime.local-inference",
+      "name": "Aetherion Local Runtime (legacy 8080)",
+      "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). The service is preserved on the owner's device until its replacement passes physical acceptance, but the desktop no longer calls it: browser inference goes only through the 8796 gateway. Runs on the owner's device, never on Cloudflare Pages.",
+      "type": "intelligence-provider",
+      "categories": [
+        "artificial-intelligence",
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AIFT-Runtime",
+        "ref": "main",
+        "commit": "b0655433fa6d1aa0ea218c8aa4918dd895a7a358",
+        "releaseVersion": null,
+        "paths": [
+          "runtime/ai/status.sh",
+          "runtime/ai/chat.sh",
+          "health.sh"
+        ]
+      },
+      "icon": {
+        "glyph": "⚡",
+        "color": "#ffb347",
+        "asset": null
+      },
+      "entry": {
+        "kind": "local-service",
+        "module": null,
+        "path": null,
+        "url": "http://127.0.0.1:8080",
+        "views": []
+      },
+      "environments": [
+        "local-host",
+        "android"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "python",
+        "requirements": [
+          "llama.cpp server",
+          "aetherion.gguf"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "network.loopback-ai",
+          "reason": "Serves on loopback only.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Local by design."
+      },
+      "resources": {
+        "cpu": "high",
+        "memoryMB": 4096,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "MIT",
+        "file": "LICENSE",
+        "obligations": "Keep the MIT notice when redistributing code."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "AIFT-Runtime: 135 tests OK (11 skipped)",
+            "result": "pass",
+            "date": "2026-11-28"
+          },
+          {
+            "kind": "ci",
+            "ref": "AIFT-Runtime qa (7/7 green at audited commit)",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "experimental",
+      "statusReason": "Tests pass in AIFT-Runtime, but this site cannot verify a server on your device.",
+      "readiness": {
+        "declared": "experimental",
+        "effective": "experimental",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "MIT",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to b0655433fa6d",
+            "ok": true
+          },
+          {
+            "check": "local service: cannot be verified from the hosted site",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "license declared: MIT",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.system.health",
+      "name": "Registry Health",
+      "description": "System service that checks every registered entry point for real: HTTP status and content for site pages, SHA-256 for pinned content, CORS-readable status for external sites, and a loopback probe for local services.",
+      "type": "system-service",
+      "categories": [
+        "system",
+        "infrastructure"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/health.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "♥",
+        "color": "#2bb673",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "health",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "network.same-origin",
+          "reason": "Fetches this site's entry points.",
+          "required": true
+        },
+        {
+          "id": "network.github-pages",
+          "reason": "Reads the status of external GitHub Pages apps.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [
+          "self",
+          "https://aifreedomtrustfederation.github.io"
+        ],
+        "notes": "Only the entry points listed in registry.json."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "partial",
+        "notes": "Reports failures honestly when offline."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "available",
+      "statusReason": "Runs in the browser; results are measured, not declared.",
+      "readiness": {
+        "declared": "available",
+        "effective": "available",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/health.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.system.monitor",
+      "name": "System Monitor",
+      "description": "Live view of the desktop: windows and workspaces, memory and storage use, registry readiness, Aetherion connection, and the capability broker's security log (every denied request).",
+      "type": "system-service",
+      "categories": [
+        "system"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/sysmon.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "▤",
+        "color": "#b7f171",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "sysmon",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "optionalServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [],
+      "network": {
+        "origins": [],
+        "notes": "No network access; reads in-page state only."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "tests/aift-os-phase2.test.mjs: broker security log events — 31/31 node tests pass locally",
+            "result": "pass",
+            "date": "2026-11-29"
+          }
+        ]
+      },
+      "status": "preview",
+      "statusReason": "Shows measured in-browser values only; it cannot see other tabs or your device's processes.",
+      "readiness": {
+        "declared": "preview",
+        "effective": "preview",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-29",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/sysmon.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.system.settings",
+      "name": "Settings",
+      "description": "Accessibility and personal settings: calm mode, reduced motion, high contrast, text size, session recovery, and clearing stored data.",
+      "type": "system-service",
+      "categories": [
+        "system"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/settings.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "⚙",
+        "color": "#8892a6",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "settings",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "storage.local",
+          "reason": "Saves your settings and session on this device only.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "localStorage",
+        "keys": [
+          "aift-os.session.v1",
+          "aift-os.settings.v1"
+        ],
+        "notes": "Never leaves the device."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "available",
+      "statusReason": "Settings stay in this browser.",
+      "readiness": {
+        "declared": "available",
+        "effective": "available",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/settings.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.system.status",
+      "name": "System Status",
+      "description": "Truthful system state: registry pin, app counts by readiness, last health run, connectivity, storage, session persistence and Aetherion reachability.",
+      "type": "system-service",
+      "categories": [
+        "system"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "ref": "main",
+        "commit": "self",
+        "releaseVersion": null,
+        "paths": [
+          "os/js/apps/status.mjs"
+        ]
+      },
+      "icon": {
+        "glyph": "◎",
+        "color": "#3aa0ff",
+        "asset": null
+      },
+      "entry": {
+        "kind": "builtin",
+        "module": "status",
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "browser-static"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "browser-module",
+        "requirements": []
+      },
+      "permissions": [
+        {
+          "id": "storage.local",
+          "reason": "Reads storage usage estimate.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "guest",
+        "notes": "No sign-in exists in this slice; everyone is a guest."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "full",
+        "notes": "Works offline once loaded."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "NOASSERTION",
+        "file": null,
+        "obligations": "Same owner as the hosting site; www.aifreedomtrust.com has no license file yet."
+      },
+      "health": {
+        "kind": "builtin-selftest",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Bundled with the www.aifreedomtrust.com deployment; nothing to install.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "browser-acceptance",
+            "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "available",
+      "statusReason": "Reports only values the browser can measure.",
+      "readiness": {
+        "declared": "available",
+        "effective": "available",
+        "downgraded": false,
+        "launch": "builtin",
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "NOASSERTION",
+          "asserted": false,
+          "file": null
+        },
+        "checks": [
+          {
+            "check": "source ships in this deployment (commit = deployed commit)",
+            "ok": true
+          },
+          {
+            "check": "builtin module exists: os/js/apps/status.mjs",
+            "ok": true
+          },
+          {
+            "check": "license not asserted (see docs/aift-os/licensing.md)",
+            "ok": false,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "no repo-owned manifest recorded"
+        }
+      }
+    },
+    {
+      "manifestVersion": "0.1",
+      "id": "org.aift.trust-genesis",
+      "name": "Trust Genesis",
+      "description": "Sovereign Trust Seed creation and identity concepts from AIFT-Genesis. Technical identities only — not legally established trusts.",
+      "type": "governance-component",
+      "categories": [
+        "identity",
+        "governance"
+      ],
+      "source": {
+        "repository": "AIFreedomTrustFederation/AIFT-Genesis",
+        "ref": "main",
+        "commit": "f2d79a618bca4413367290ff0fc8861dc5ee95d6",
+        "releaseVersion": null,
+        "paths": [
+          "bin/",
+          "schemas/"
+        ]
+      },
+      "icon": {
+        "glyph": "⚘",
+        "color": "#c39bd3",
+        "asset": null
+      },
+      "entry": {
+        "kind": "none",
+        "module": null,
+        "path": null,
+        "url": null,
+        "views": []
+      },
+      "environments": [
+        "local-host"
+      ],
+      "requiredServices": [],
+      "runtime": {
+        "kind": "python",
+        "requirements": [
+          "Python 3"
+        ]
+      },
+      "permissions": [
+        {
+          "id": "identity.write",
+          "reason": "Would create identity records; not enabled.",
+          "required": true
+        }
+      ],
+      "network": {
+        "origins": [],
+        "notes": "No network access."
+      },
+      "storage": {
+        "kind": "none",
+        "keys": [],
+        "notes": "Stores nothing."
+      },
+      "identity": {
+        "required": "participant",
+        "notes": "Requires an identity tier that does not exist yet."
+      },
+      "api": {
+        "aiftAppApi": "0.1",
+        "interfaces": []
+      },
+      "actions": [
+        {
+          "id": "open",
+          "title": "Open"
+        }
+      ],
+      "offline": {
+        "support": "none",
+        "notes": "Requires network."
+      },
+      "resources": {
+        "cpu": "low",
+        "memoryMB": 64,
+        "gpu": false
+      },
+      "license": {
+        "spdx": "Unlicense",
+        "file": "LICENSE",
+        "obligations": "Public domain dedication."
+      },
+      "health": {
+        "kind": "none",
+        "target": null,
+        "expect": {}
+      },
+      "lifecycle": {
+        "install": "Not installable in this slice.",
+        "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+        "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+      },
+      "verification": {
+        "evidence": [
+          {
+            "kind": "local-test",
+            "ref": "AIFT-Genesis: 101 tests OK",
+            "result": "pass",
+            "date": "2026-11-28"
+          }
+        ]
+      },
+      "status": "planned",
+      "statusReason": "CLI and 101 tests pass upstream; no browser interface or identity service yet.",
+      "readiness": {
+        "declared": "planned",
+        "effective": "planned",
+        "downgraded": false,
+        "launch": null,
+        "evidenceDate": "2026-11-28",
+        "licensing": {
+          "spdx": "Unlicense",
+          "asserted": true,
+          "file": "LICENSE"
+        },
+        "checks": [
+          {
+            "check": "source pinned to f2d79a618bca",
+            "ok": true
+          },
+          {
+            "check": "no entry point",
+            "ok": false
+          },
+          {
+            "check": "no health-check interface",
+            "ok": false
+          },
+          {
+            "check": "license declared: Unlicense",
+            "ok": true,
+            "informational": true
+          }
+        ],
+        "manifest": {
+          "origin": "central",
+          "reason": "HTTP 404 at pinned commit"
+        }
+      }
+    }
+  ]
+}

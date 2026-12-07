@@ -1,0 +1,4 @@
+{
+    "$comment": "Repositories that publish their own aift.app.json without a central manifest. Pin each to a 40-hex commit; run scripts/build_registry.py --discover.",
+    "sources": []
+}

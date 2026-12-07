@@ -1,0 +1,96 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.latex-check",
+  "name": "ChkTeX",
+  "description": "LaTeX linter (upstream fork) to validate Federation book and doctrine sources.",
+  "type": "development-tool",
+  "categories": [
+    "development",
+    "publishing"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/chktex",
+    "ref": "master",
+    "commit": "ddc266672baf701dbb183ef0cf0911c8eef6d591",
+    "releaseVersion": null,
+    "paths": [
+      "ChkTeX.c"
+    ]
+  },
+  "icon": {
+    "glyph": "✓",
+    "color": "#adb5bd",
+    "asset": null
+  },
+  "entry": {
+    "kind": "native",
+    "module": null,
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "linux-native"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "native-c",
+    "requirements": [
+      "autotools",
+      "C compiler"
+    ]
+  },
+  "permissions": [],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "GPL-2.0-or-later",
+    "file": "COPYING",
+    "obligations": "Offer source with binaries."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": []
+  },
+  "status": "planned",
+  "statusReason": "Native CLI; best used in CI, possibly WebAssembly later."
+}

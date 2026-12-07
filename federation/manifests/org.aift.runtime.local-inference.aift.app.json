@@ -1,0 +1,118 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.runtime.local-inference",
+  "name": "Aetherion Local Runtime (legacy 8080)",
+  "description": "Legacy local llama.cpp-compatible server described by AIFT-Runtime (default 127.0.0.1:8080, aetherion.gguf). The service is preserved on the owner's device until its replacement passes physical acceptance, but the desktop no longer calls it: browser inference goes only through the 8796 gateway. Runs on the owner's device, never on Cloudflare Pages.",
+  "type": "intelligence-provider",
+  "categories": [
+    "artificial-intelligence",
+    "infrastructure"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/AIFT-Runtime",
+    "ref": "main",
+    "commit": "b0655433fa6d1aa0ea218c8aa4918dd895a7a358",
+    "releaseVersion": null,
+    "paths": [
+      "runtime/ai/status.sh",
+      "runtime/ai/chat.sh",
+      "health.sh"
+    ]
+  },
+  "icon": {
+    "glyph": "⚡",
+    "color": "#ffb347",
+    "asset": null
+  },
+  "entry": {
+    "kind": "local-service",
+    "module": null,
+    "path": null,
+    "url": "http://127.0.0.1:8080",
+    "views": []
+  },
+  "environments": [
+    "local-host",
+    "android"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "python",
+    "requirements": [
+      "llama.cpp server",
+      "aetherion.gguf"
+    ]
+  },
+  "permissions": [
+    {
+      "id": "network.loopback-ai",
+      "reason": "Serves on loopback only.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [],
+    "notes": "No network access."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "full",
+    "notes": "Local by design."
+  },
+  "resources": {
+    "cpu": "high",
+    "memoryMB": 4096,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "MIT",
+    "file": "LICENSE",
+    "obligations": "Keep the MIT notice when redistributing code."
+  },
+  "health": {
+    "kind": "none",
+    "target": null,
+    "expect": {}
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "local-test",
+        "ref": "AIFT-Runtime: 135 tests OK (11 skipped)",
+        "result": "pass",
+        "date": "2026-11-28"
+      },
+      {
+        "kind": "ci",
+        "ref": "AIFT-Runtime qa (7/7 green at audited commit)",
+        "result": "pass",
+        "date": "2026-11-28"
+      }
+    ]
+  },
+  "status": "experimental",
+  "statusReason": "Tests pass in AIFT-Runtime, but this site cannot verify a server on your device."
+}

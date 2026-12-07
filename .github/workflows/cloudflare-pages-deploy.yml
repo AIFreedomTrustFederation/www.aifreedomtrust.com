@@ -69,6 +69,11 @@ jobs:
         run: python3 scripts/generate_sitemap.py --check
       - name: Check published-site consistency
         run: python3 scripts/check_published_site.py
+      - name: Check AIFT-OS registry and pinned library content
+        run: |
+          python3 scripts/build_registry.py --check
+          python3 scripts/pin_library_content.py --check
+          python3 scripts/pin_federation_data.py --check
       - name: Stage public site
         run: python3 scripts/stage_public_site.py --out _site
       - name: Check staged site

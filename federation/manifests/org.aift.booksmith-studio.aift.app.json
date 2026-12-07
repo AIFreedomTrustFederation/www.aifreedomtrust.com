@@ -1,0 +1,116 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.booksmith-studio",
+  "name": "BookSmith Studio",
+  "description": "Author-first manuscript and publishing studio from booksmith-ai. Opens its own published site in a new tab; it is not sandboxed inside AIFT-OS yet.",
+  "type": "hosted-application",
+  "categories": [
+    "publishing",
+    "creative-production"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/booksmith-ai",
+    "ref": "main",
+    "commit": "c78a098bf34e90abda08dc5dc3dc7f25b24210f0",
+    "releaseVersion": null,
+    "paths": [
+      "src/"
+    ]
+  },
+  "icon": {
+    "glyph": "✎",
+    "color": "#e07a5f",
+    "asset": null
+  },
+  "entry": {
+    "kind": "external-url",
+    "module": null,
+    "path": null,
+    "url": "https://aifreedomtrustfederation.github.io/booksmith-ai/",
+    "views": []
+  },
+  "environments": [
+    "browser-static"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "static-html",
+    "requirements": []
+  },
+  "permissions": [
+    {
+      "id": "network.external",
+      "reason": "Opens aifreedomtrustfederation.github.io in a new tab.",
+      "required": true
+    }
+  ],
+  "network": {
+    "origins": [
+      "https://aifreedomtrustfederation.github.io"
+    ],
+    "notes": "External site, opened with noopener."
+  },
+  "storage": {
+    "kind": "none",
+    "keys": [],
+    "notes": "Stores nothing."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    }
+  ],
+  "offline": {
+    "support": "none",
+    "notes": "Requires network."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "No license file in the source repository."
+  },
+  "health": {
+    "kind": "http-get",
+    "target": "https://aifreedomtrustfederation.github.io/booksmith-ai/",
+    "expect": {
+      "status": 200
+    }
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "http-probe",
+        "ref": "HTTP 200",
+        "result": "pass",
+        "date": "2026-11-28"
+      },
+      {
+        "kind": "ci",
+        "ref": "booksmith-ai CI 9/9 green",
+        "result": "pass",
+        "date": "2026-11-28"
+      }
+    ]
+  },
+  "status": "preview",
+  "statusReason": "Live site answers HTTP 200 and CI is green; not embedded or capability-reviewed."
+}

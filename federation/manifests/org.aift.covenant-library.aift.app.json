@@ -1,0 +1,160 @@
+{
+  "manifestVersion": "0.1",
+  "id": "org.aift.covenant-library",
+  "name": "Covenant Library",
+  "description": "Reads canonical doctrine from AI-Freedom-Trust, pinned to an exact commit. Every document is checked against its SHA-256 before it is shown, and can be re-verified against GitHub.",
+  "type": "knowledge-provider",
+  "categories": [
+    "knowledge-exploration",
+    "governance",
+    "publishing"
+  ],
+  "source": {
+    "repository": "AIFreedomTrustFederation/AI-Freedom-Trust",
+    "ref": "main",
+    "commit": "0a1d7738ebd0989222bed4121099d0f3ee112968",
+    "releaseVersion": null,
+    "paths": [
+      "README.md",
+      "GOVERNANCE.md",
+      "IDENTITY.md",
+      "docs/"
+    ]
+  },
+  "icon": {
+    "glyph": "📜",
+    "color": "#d4a84b",
+    "asset": null
+  },
+  "entry": {
+    "kind": "builtin",
+    "module": "library",
+    "path": null,
+    "url": null,
+    "views": []
+  },
+  "environments": [
+    "browser-static"
+  ],
+  "requiredServices": [],
+  "runtime": {
+    "kind": "browser-module",
+    "requirements": [
+      "SubtleCrypto SHA-256"
+    ]
+  },
+  "permissions": [
+    {
+      "id": "network.same-origin",
+      "reason": "Loads pinned documents from this site.",
+      "required": true
+    },
+    {
+      "id": "network.github-raw",
+      "reason": "Optional: re-verify a document against raw.githubusercontent.com at the pinned commit, only when you press Verify.",
+      "required": true
+    },
+    {
+      "id": "storage.local",
+      "reason": "Remembers the last document you opened.",
+      "required": true
+    },
+    {
+      "id": "messaging",
+      "reason": "Opens a document when another app (e.g. Mysterion) asks via the doc.open topic.",
+      "required": false
+    }
+  ],
+  "network": {
+    "origins": [
+      "self",
+      "https://raw.githubusercontent.com"
+    ],
+    "notes": "GitHub is contacted only when the user presses \"Verify against GitHub\"."
+  },
+  "storage": {
+    "kind": "localStorage",
+    "keys": [
+      "aift-os.session.v1"
+    ],
+    "notes": "Last-opened document id, inside the shared session record."
+  },
+  "identity": {
+    "required": "guest",
+    "notes": "No sign-in exists in this slice; everyone is a guest."
+  },
+  "api": {
+    "aiftAppApi": "0.1",
+    "interfaces": []
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open"
+    },
+    {
+      "id": "search",
+      "title": "Search documents"
+    },
+    {
+      "id": "verify",
+      "title": "Verify against GitHub"
+    }
+  ],
+  "offline": {
+    "support": "partial",
+    "notes": "Documents already loaded stay readable."
+  },
+  "resources": {
+    "cpu": "low",
+    "memoryMB": 64,
+    "gpu": false
+  },
+  "license": {
+    "spdx": "NOASSERTION",
+    "file": null,
+    "obligations": "AI-Freedom-Trust has no license file; republished here by the same owner. Add a license before third parties redistribute."
+  },
+  "health": {
+    "kind": "content-hash",
+    "target": "os/data/library.json",
+    "expect": {
+      "allDocumentsMatch": true
+    }
+  },
+  "lifecycle": {
+    "install": "Not installable in this slice.",
+    "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
+    "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
+  },
+  "verification": {
+    "evidence": [
+      {
+        "kind": "ci",
+        "ref": "AI-Freedom-Trust Doctrine Integrity (12/12 green at audited commit)",
+        "result": "pass",
+        "date": "2026-11-28"
+      },
+      {
+        "kind": "local-test",
+        "ref": "python3 -m unittest discover -s tests: 50 tests OK",
+        "result": "pass",
+        "date": "2026-11-28"
+      },
+      {
+        "kind": "content-hash",
+        "ref": "scripts/pin_library_content.py --check",
+        "result": "pass",
+        "date": "2026-11-28"
+      },
+      {
+        "kind": "browser-acceptance",
+        "ref": "tests/aift-os-desktop-browser.mjs: 43/43 on Cloudflare preview https://819cedf9.aifreedomtrust.pages.dev (PR #69 head 5edd229) and in CI run 46236910024 (opened in the desktop, desktop + Pixel 7)",
+        "result": "pass",
+        "date": "2026-11-28"
+      }
+    ]
+  },
+  "status": "available",
+  "statusReason": "Content pinned by scripts/pin_library_content.py; hashes verified in CI and in the browser."
+}
