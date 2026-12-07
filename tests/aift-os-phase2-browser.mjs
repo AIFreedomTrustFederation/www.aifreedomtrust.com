@@ -119,6 +119,9 @@ async function openApp(page, id) {
   const ae = await openApp(page, 'org.aift.aetherion');
   await page.evaluate(() => window.__aiftOS.wm.snap(window.__aiftOS.wm.findByApp('org.aift.aetherion')[0].id, 'right'));
   check(P, 'Aetherion opens in deterministic mode, not connected, without contacting loopback', (await ae.locator('.ae-chip').getAttribute('data-state')) === 'not-connected' && sink.loopback.length === 0);
+  await ae.locator('.ae-os-status summary').click();
+  await ae.locator('.ae-os-check').click();
+  check(P, 'Automation check before permission sends no request', sink.loopback.length === 0 && /No request sent/.test(await ae.locator('.ae-os-result').textContent()));
   const dt2 = await page.evaluateHandle(() => new DataTransfer());
   await page.dispatchEvent(`${winSel('org.aift.files')} li[data-path="/Documents/plan.md"]`, 'dragstart', { dataTransfer: dt2 });
   await page.dispatchEvent(winSel('org.aift.aetherion'), 'dragover', { dataTransfer: dt2 });
@@ -185,6 +188,12 @@ async function openApp(page, id) {
     }
     await ae.locator('.ae-chip[data-state="ready"]').waitFor({ timeout: 20000 });
     check(P, `${G}: Ready only when the gateway reports health + acceptance`, true, await ae.locator('.ae-rt-detail').textContent());
+    if (!realGateway) {
+      check(P, 'No automation request before explicit check', !sink.loopback.some(u => u.endsWith('/aetherion/v1/os/automation')));
+      await ae.locator('.ae-os-check').click();
+      await page.waitForFunction(() => window.__aiftOS.state.automationObservation?.snapshot?.state === 'observed');
+      check(P, 'Explicit automation check shows aggregate fixture and no identity credit', /3 queued.*identity not verified/.test(await ae.locator('.ae-os-result').textContent()));
+    }
     // Streaming + Stop
     await ae.locator('.ae-in').fill('Write a long numbered list counting from 1 to 200, one number per line.');
     await ae.locator('.ae-in').press('Enter');
@@ -221,6 +230,8 @@ async function openApp(page, id) {
     await ae.locator('.ae-revoke').click();
     await ae.locator('.ae-chip[data-state="not-connected"]').waitFor({ timeout: 5000 });
     check(P, `${G}: Disconnect & revoke unpairs and forgets the token and the grant`, await page.evaluate(() => !window.__aiftOS.broker.hasGrant('org.aift.aetherion', 'network.loopback-ai') && !localStorage.getItem('aift-os.app.org.aift.aetherion.gatewayToken')));
+    check(P, 'Revocation clears the in-memory automation observation', await page.evaluate(() => !window.__aiftOS.state.automationObservation));
+
   } else if (legacyHitsFile) {
     const G = 'gateway-only (no 8796 gateway; decoys on 8794/8080)';
     await ae.locator('.ae-allow').click();

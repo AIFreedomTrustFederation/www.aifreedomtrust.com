@@ -113,9 +113,63 @@ export function parseSse(buffer) {
   return { tokens, rest, done };
 }
 
+const OS_AUTOMATION_PROTOCOL = 'aift-os-automation/1';
+const OS_STATES = ['observed', 'not_configured', 'invalid_configuration', 'unavailable', 'invalid_response'];
+const OS_JOBS = ['queued', 'retry', 'running', 'done', 'dead'];
+const osUnavailable = (state) => ({ state, identity_verified: false });
+
+export function normalizeAutomationStatus(doc) {
+  const a = doc?.automation;
+  if (doc?.protocol !== OS_AUTOMATION_PROTOCOL || !a || a.identity_verified !== false || !OS_STATES.includes(a.state)) return osUnavailable('invalid_response');
+  if (a.state !== 'observed') return osUnavailable(a.state);
+  if (typeof a.paused !== 'boolean' || !a.jobs || typeof a.jobs !== 'object' || Array.isArray(a.jobs)) return osUnavailable('invalid_response');
+  if (Object.entries(a.jobs).some(([k, n]) => !OS_JOBS.includes(k) || !Number.isSafeInteger(n) || n < 0)) return osUnavailable('invalid_response');
+  if (a.last_scheduled != null && (!Number.isFinite(a.last_scheduled) || a.last_scheduled < 0 || a.last_scheduled > Number.MAX_SAFE_INTEGER)) return osUnavailable('invalid_response');
+  return { state: 'observed', identity_verified: false, paused: a.paused, jobs: Object.fromEntries(OS_JOBS.map(k => [k, a.jobs[k] ?? 0])) };
+}
+
+export function automationSummary(a) {
+  if (!a) return 'Not checked in this session';
+  if (a.state !== 'observed') return 'Worker observation: ' + a.state.replaceAll('_', ' ');
+  return 'Worker observed · ' + (a.paused ? 'paused' : 'not paused') + ' · ' + a.jobs.queued + ' queued · ' + a.jobs.running + ' running · ' + a.jobs.retry + ' retry · ' + a.jobs.done + ' done · ' + a.jobs.dead + ' dead · App identity not verified';
+}
+
+async function readOsStatus(fetchImpl, base, token) {
+  if (!validToken(token)) return osUnavailable('not_paired');
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 5000);
+  let reader;
+  try {
+    const r = await fetchImpl(base + '/aetherion/v1/os/automation', {
+      method: 'GET', headers: bearer(token), cache: 'no-store', signal: ctl.signal,
+    });
+    if (!r.ok) return osUnavailable(r.status === 404 ? 'disabled_or_unsupported' : r.status === 401 ? 'not_paired' : r.status === 403 ? 'origin_not_allowed' : 'unavailable');
+    reader = r.body?.getReader();
+    if (!reader) return osUnavailable('invalid_response');
+    const dec = new TextDecoder('utf-8', { fatal: true });
+    let size = 0, body = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 16384) return osUnavailable('invalid_response');
+      body += dec.decode(value, { stream: true });
+    }
+    body += dec.decode();
+    try { return normalizeAutomationStatus(JSON.parse(body)); } catch { return osUnavailable('invalid_response'); }
+  } catch { return osUnavailable('unavailable'); }
+  finally {
+    clearTimeout(timer);
+    if (reader) reader.cancel().catch(() => {});
+    ctl.abort();
+  }
+}
+
 export function createGateway(fetchImpl, base = GATEWAY_BASE) {
   return {
     base,
+    // Explicit user action only, using the existing paired origin and broker.
+    automationStatus(token) { return readOsStatus(fetchImpl, base, token); },
     // Unauthenticated (token optional, to learn whether it is still accepted).
     async status(token) {
       try {
