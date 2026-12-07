@@ -1,0 +1,9 @@
+# GitHub run metadata verification — review increment
+
+This increment adds a read-only verifier and six regression cases. It does not change Worker routes, DO storage, or live deployment. The original SHA256SUMS covers the original eight-file review candidate; new files are bound by this Git commit.
+
+Supply a trusted, operator-approved policy with exact repository name and immutable numeric ID, workflow numeric ID and path, main branch and permitted events. Supply a claim whose identity was authenticated independently (not raw user input). Use a short-lived repository-scoped Actions read credential from secret management, with a bounded request deadline. The helper uses the exact attempt REST endpoint and rejects redirects, non-success API responses, mismatched IDs, forks, paths, refs/events, and mismatched commits. It distinguishes incomplete and unsuccessful runs from successful metadata matches. It does not validate OIDC, prove workflow content was authorized, verify artifacts or establish production acceptance. Only after these separate checks may a canonical D1 verification receipt be issued. No workflow is authorized merely because the test fixture references it.
+
+Test fixture: public Pages run 47768664722 attempt 1, observed via GitHub API. The matching result is a read-only observation, not a verification receipt. Six cases executed in the authoring tool with injected fetch responses; the Node test file is prepared for exact-head CI. No Worker runtime testing of this increment yet.
+
+Remaining: actual OIDC/other independently authenticated admission; authoritative artifact validation; persistent coordination (leases/fencing/alarms and outbox), D1 reconciliation, secrets rotation, observed cron, GitHub deployment and independent acceptance. Do not deploy this review increment alone.
