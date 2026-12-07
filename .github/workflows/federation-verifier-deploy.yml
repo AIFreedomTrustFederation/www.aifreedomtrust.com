@@ -1,0 +1,96 @@
+name: Federation Verifier Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Exact reviewed main commit (40 lowercase hexadecimal characters)"
+        required: true
+        type: string
+      confirm:
+        description: "Type DEPLOY after reviewing the production recovery plan"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: federation-verifier-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check exact approved revision
+        env:
+          APPROVED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Regression verification
+        working-directory: .github/federation-verifier-candidate
+        run: |
+          set -euo pipefail
+          for f in src/*.js src/*.mjs; do node --check "$f"; done
+          npm test
+          test -z "$(git status --porcelain)"
+      - name: Validate Wrangler build without deployment
+        working-directory: .github/federation-verifier-candidate
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.171.0 deploy --dry-run --outdir "$RUNNER_TEMP/verifier-build" --var "SOURCE_COMMIT:$GITHUB_SHA"
+  deploy:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: federation-verifier-production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify production commissioning approval
+        env:
+          APPROVED_SHA: ${{ inputs.sha }}
+          COMMISSIONED_SHA: ${{ vars.VERIFIER_APPROVED_SHA }}
+          MIGRATION_HISTORY: ${{ vars.VERIFIER_CONFIRMED_MIGRATION }}
+          RECOVERY_VERSION: ${{ vars.VERIFIER_RECOVERY_VERSION }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
+          test "$MIGRATION_HISTORY" = "v1"
+          [[ "$RECOVERY_VERSION" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+      - name: Deploy approved Worker revision
+        working-directory: .github/federation-verifier-candidate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VERIFIER_CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '3f55422f6f8c7dd8b74c8d938597dade'
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --yes wrangler@4.171.0 deploy --var "SOURCE_COMMIT:$GITHUB_SHA" --keep-vars --message "GitHub $GITHUB_SHA"
+      - name: Verify public health and exact claimed provenance
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --max-time 15 https://aift-federation-verifier.aifreedomtrust.workers.dev/health -o "$RUNNER_TEMP/verifier-health.json" &&
+              node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(h.status!=="ok"||h.service!=="aift-federation-verifier"||h.sourceCommit!==process.env.GITHUB_SHA)process.exit(1)' "$RUNNER_TEMP/verifier-health.json"; then
+              echo "Health and reported source SHA matched. Independent runtime acceptance remains required." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Deployment health/provenance unconfirmed; inspect the approved recovery version before taking further action."
+          exit 1
