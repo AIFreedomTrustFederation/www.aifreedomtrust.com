@@ -26,8 +26,11 @@ Evidence is written as JSON (schema aift.deploy-evidence/1). Exit 0 = pass.
 Usage:
   python scripts/verify_production.py --site _site --expected-commit <sha> \
       [--base https://aifreedomtrust.com] [--www https://www.aifreedomtrust.com] \
-      [--purge] [--browser] [--evidence evidence/production.json] [--wait 180]
+      [--purge] [--browser] [--evidence evidence/production.json] [--wait 180] \
+      [--preview]
 
+A Cloudflare Pages preview uses --preview --www "" so it does not require
+production-zone www/HSTS. Production verification keeps both checks.
 Environment for --purge: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID.
 """
 
@@ -59,6 +62,7 @@ SECURITY_HEADERS = {
     "permissions-policy": None,
     "strict-transport-security": None,
 }
+PREVIEW_MODE = False
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2")
 KEY_ASSETS = ("styles.css", "home.css", "tree/tree.css", "site-bar.css", "fruit-atlas.js",
               "assets/aift-federation-hero.png", "assets/living-spectrum/icon.svg", "data/search-index.json",
@@ -270,6 +274,8 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
         return result
     result.problems += cache_problems(path, got.headers.get("cache-control"))
     for name, value in SECURITY_HEADERS.items():
+        if PREVIEW_MODE and name == "strict-transport-security":
+            continue  # production-zone HSTS is not expected on a pages.dev preview
         have = got.headers.get(name)
         if have is None or (value is not None and have.strip() != value):
             result.problems.append(f"{url}: {name} is {have!r}")
@@ -442,7 +448,7 @@ def verify(args) -> dict:
 
 def summary_markdown(evidence: dict) -> str:
     rel = evidence["release"]
-    lines = [f"### Production verification: **{evidence['verdict'].upper()}**", "",
+    lines = [f"### Deployment verification: **{evidence['verdict'].upper()}**", "",
              f"- Expected commit `{evidence['expected_commit'][:12]}`; served `{(rel['served_commit'] or 'none')[:12]}`",
              f"- URLs checked: {sum(evidence['counts'].values())} ({', '.join(f'{k} {v}' for k, v in sorted(evidence['counts'].items()))})",
              f"- Targeted purges: {len(evidence['purges'])}"]
@@ -482,6 +488,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="origin for the browser pass (production pages.dev alias; same deployment)")
     parser.add_argument("--evidence", type=Path, default=Path("evidence/production.json"))
     parser.add_argument("--wait", type=int, default=180, help="seconds to wait for release.json to show the commit")
+    parser.add_argument("--preview", action="store_true",
+                        help="preview origin: skip production-zone www and HSTS checks")
     args = parser.parse_args(argv)
     if args.served_commit:
         got = fetch(busted(args.base.rstrip("/") + "/release.json"))
@@ -493,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.site:
         parser.error("--site is required")
     args.evidence.parent.mkdir(parents=True, exist_ok=True)
+    global PREVIEW_MODE
+    PREVIEW_MODE = args.preview
     evidence = verify(args)
     args.evidence.write_text(json.dumps(evidence, indent=1) + "\n", encoding="utf-8")
     summary = summary_markdown(evidence)

@@ -209,10 +209,35 @@ jobs:
             --site _site \
             --expected-commit "${{ needs.gate.outputs.commit }}" \
             --base "$PREVIEW_URL" \
+            --www "" \
+            --preview \
             --browser \
             --browser-base "$PREVIEW_URL" \
             --evidence evidence/production.json \
             --wait 240
+      - name: Upload preview evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Report preview verification failure on #82
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ needs.gate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -f evidence/production.json ]; then
+            SUMMARY="$(python3 -c 'import json;e=json.load(open("evidence/production.json"));print("\n".join("- "+d for d in e["discrepancies"][:15]) or "- all checks passed")' 2>/dev/null || echo '- no evidence summary')"
+          else
+            SUMMARY="- no preview evidence"
+          fi
+          BODY="$(printf '**Cloudflare preview verification failed**\n\n- Commit: `%s`\n- No production deployment was attempted; the last accepted production remains in place.\n\n%s\n\nRun: %s\n' "$COMMIT_SHA" "$SUMMARY" "$RUN_URL")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$BODY" >/dev/null || true
 
   receipt:
     name: Build Cloudflare verification receipt
