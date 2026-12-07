@@ -3,7 +3,8 @@
   "on": {
     "push": {
       "branches": [
-        "ops/cloudflare-shared-readiness"
+        "ops/cloudflare-shared-readiness",
+        "main"
       ],
       "paths": [
         ".github/federation-verifier-candidate/**",
@@ -74,6 +75,11 @@
             "PYTHONDONTWRITEBYTECODE": "1"
           },
           "run": "python3 -m unittest -v test_live_baseline"
+        },
+        {
+          "name": "Verify Termux tooling offline",
+          "working-directory": ".github/federation-verifier-candidate/operator/termux/",
+          "run": "set -euo pipefail\nfor script in *.sh archive/*.sh; do bash -n \"$script\"; done\nbash aift-cloud-audit.sh --self-test\n# No package updates, network calls or credential prompts in hosted CI."
         },
         {
           "name": "Verify clean checkout",
