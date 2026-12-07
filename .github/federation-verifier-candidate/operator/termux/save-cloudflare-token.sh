@@ -4,7 +4,7 @@ set +x
 set -euo pipefail
 umask 077
 exec python - "$@" 3<&0 <<'PY'
-import argparse, getpass, os, pathlib, re, stat, sys, tempfile, warnings
+import argparse, os, pathlib, re, stat, sys, tempfile, termios
 
 parser = argparse.ArgumentParser(description="Initialize a private Termux credential file once.")
 parser.add_argument("--replace", action="store_true", help="Explicitly replace an existing credential.")
@@ -44,10 +44,23 @@ def main():
             raise ValueError("Refusing to replace an unsafe credential path.")
     if not os.isatty(3):
         raise ValueError("An interactive terminal is required.")
-    with os.fdopen(os.dup(3), "r+", encoding="utf-8") as tty:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", getpass.GetPassWarning)
-            value = getpass.getpass("Cloudflare API token (hidden): ", stream=tty)
+    fd = os.dup(3)
+    old = None
+    try:
+        old = termios.tcgetattr(fd)
+        attrs = termios.tcgetattr(fd)
+        attrs[3] &= ~termios.ECHO
+        termios.tcsetattr(fd, termios.TCSAFLUSH, attrs)
+        print("Cloudflare API token (hidden): ", end="", file=sys.stderr, flush=True)
+        with os.fdopen(os.dup(fd), "r", encoding="utf-8") as tty:
+            value = tty.readline(4097).rstrip("\r\n")
+    finally:
+        try:
+            if old is not None:
+                termios.tcsetattr(fd, termios.TCSANOW, old)
+        finally:
+            os.close(fd)
+            print(file=sys.stderr, flush=True)
     if not valid(value):
         raise ValueError("Credential format rejected; value not saved.")
     fd, temp = tempfile.mkstemp(prefix=".credential-", dir=parent)
@@ -66,7 +79,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, UnicodeError, getpass.GetPassWarning, KeyboardInterrupt, EOFError):
+    except (OSError, ValueError, UnicodeError, termios.error, KeyboardInterrupt, EOFError):
         print("BLOCKED: Credential setup failed; no credential value printed.", file=sys.stderr)
         sys.exit(1)
 PY

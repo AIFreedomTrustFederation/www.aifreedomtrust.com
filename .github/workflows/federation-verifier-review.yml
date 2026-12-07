@@ -79,7 +79,7 @@
         {
           "name": "Verify Termux tooling offline",
           "working-directory": ".github/federation-verifier-candidate/operator/termux/",
-          "run": "set -euo pipefail\nfor script in *.sh archive/*.sh; do bash -n \"$script\"; done\nbash aift-cloud-audit.sh --self-test\n# No package updates, network calls or credential prompts in hosted CI."
+          "run": "set -euo pipefail\nfor script in *.sh archive/*.sh; do bash -n \"$script\"; done\nbash aift-cloud-audit.sh --self-test\n# No package updates, network calls or credential prompts in hosted CI.\nPYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_save_cloudflare_token"
         },
         {
           "name": "Verify clean checkout",
