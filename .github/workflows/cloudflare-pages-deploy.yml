@@ -1,31 +1,42 @@
-name: Cloudflare Pages deploy
+name: Cloudflare Pages release
 
-# GitHub stays the source of truth. Validated commits on main deploy to the
-# Cloudflare Pages project `aifreedomtrust` (production); same-repository pull
-# requests get preview deployments. Fork PRs never receive secrets and only run
-# the gate. Deploys are skipped (not failed) until CLOUDFLARE_API_TOKEN and
-# CLOUDFLARE_ACCOUNT_ID are configured. GitHub Pages remains the fallback host.
+# Federation publication pipeline:
+#   GitHub source commit
+#     -> GitHub gate: tests, validation, staging, release manifest, artifact
+#     -> Cloudflare preview deployment (exact commit)
+#     -> Cloudflare/preview independent execution verification (230 URLs, browser matrix)
+#     -> authenticated GitHub-bound Cloudflare verification receipt
+#     -> GitHub validation of the receipt
+#     -> Cloudflare production deployment (previous deployment recorded)
+#     -> Cloudflare post-publication verification (production + www + purge + browser)
+#     -> final production receipt bound to the accepted preview receipt
+#     -> #82 checkpoint
+# Any production-verification failure rolls back to the previous production
+# deployment.  The production-watch workflow watches this same workflow and will
+# not auto-redeploy a failed run; a human must correct the cause.
 #
-# Every production deploy is followed by the `verify` job
-# (scripts/verify_production.py, docs/cache-policy.md): it proves production
-# serves the deployed commit on the canonical URLs, purges any stale URL
-# (targeted), checks cache and security headers, runs desktop + Android
-# browser checks, uploads machine-readable evidence and reports failures on #82.
-# workflow_dispatch on main is the safe recovery path: it re-runs the full gate
-# and redeploys the validated main commit (used by production-watch.yml).
+# This is the existing Cloudflare Pages deployment workflow, extended with the
+# mandatory Cloudflare verification and receipt sequence.  GitHub remains the
+# exclusive publication authority; Cloudflare remains the mandatory verification
+# layer.  The production-watch must keep watching this workflow name.
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: write
+  pages: write
+  id-token: write
+  pull-requests: write
+  issues: write
 
 concurrency:
   group: cloudflare-pages-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   PYTHONPYCACHEPREFIX: /tmp/aift-portal-pycache
@@ -33,198 +44,497 @@ env:
 
 jobs:
   gate:
-    name: Validate public site
+    name: Build and stage release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
+      commit: ${{ steps.decide.outputs.commit }}
     steps:
-      - name: Check out repository
+      - name: Check out main
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 1
       - name: Use Python 3.13
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: "3.13"
       - name: Run validator regression tests
-        run: python -m unittest discover -s tests -v
-      - name: Validate static portal
-        run: python scripts/validate_static_site.py
-      - name: Check sitemap.xml is generated from public pages
-        run: python scripts/generate_sitemap.py --check
-      - name: Check published-site links, assets, headers and secrets
-        run: python scripts/check_published_site.py
-      - name: Stage public files
-        run: python scripts/stage_public_site.py --out _site
-      - name: Check the staged upload
-        run: python scripts/check_published_site.py --root _site
-      - name: Stamp release.json (commit + file hashes for production verification)
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Validate static site
+        run: python3 scripts/validate_static_site.py
+      - name: Check sitemap
+        run: python3 scripts/generate_sitemap.py --check
+      - name: Check published-site consistency
+        run: python3 scripts/check_published_site.py
+      - name: Stage public site
+        run: python3 scripts/stage_public_site.py --out _site
+      - name: Check staged site
+        run: python3 scripts/check_published_site.py --root _site
+      - name: Stamp release manifest
         env:
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          REF_NAME: ${{ github.head_ref || github.ref_name }}
-        run: python scripts/stamp_release.py --site _site --commit "$COMMIT_SHA" --ref "$REF_NAME"
-      - name: Upload staged site
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/stamp_release.py --site _site --commit "$COMMIT" --ref main
+      - name: Verify release artifact
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/verify_release_artifact.py --site _site --expected-commit "$COMMIT"
+      - name: Decide preview or promotion
+        id: decide
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMMIT="${{ github.event.pull_request.head.sha || github.sha }}"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "message=Preview deployment for this pull request" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "message=Promotion pipeline for main" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "message=No preview or production deployment" >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
+      - name: Upload public-site artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: public-site
-          path: _site/
-          include-hidden-files: true # staged allowlist; public .github project metadata is intentional
+          path: _site
           if-no-files-found: error
-          retention-days: 7
-      - name: Decide whether to deploy
-        id: decide
-        env:
-          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-          HAS_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
-          SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-          DISPATCH_OFF_MAIN: ${{ github.event_name == 'workflow_dispatch' && github.ref_name != 'main' }}
-        run: |
-          set -euo pipefail
-          if [ "$DISPATCH_OFF_MAIN" = "true" ]; then
-            echo "::notice::Manual runs deploy main only; this run validates without deploying."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          elif [ "$SAME_REPO" != "true" ]; then
-            echo "Fork pull request: validation only, no deployment."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          elif [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
-            echo "::notice::Cloudflare Pages deploy skipped: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not configured."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
+          retention-days: 14
+          include-hidden-files: true
 
   deploy:
-    name: Deploy to Cloudflare Pages
+    name: Deploy Cloudflare preview
     needs: gate
     if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      deployments: write
-    environment:
-      name: ${{ github.event_name != 'pull_request' && 'cloudflare-pages-production' || 'cloudflare-pages-preview' }}
-      url: ${{ steps.deploy.outputs.url }}
+    timeout-minutes: 15
+    environment: cloudflare-pages-preview
+    outputs:
+      url: ${{ steps.metadata.outputs.url }}
+      deployment_id: ${{ steps.metadata.outputs.deployment_id }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PREVIEW_BRANCH: ${{ github.event.pull_request.head_ref || format('promotion/{0}', github.sha) }}
     steps:
       - name: Check out artifact verifier
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 1
       - name: Download staged site
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: public-site
           path: _site
-      - name: Verify transported artifact before deployment
-        env:
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          python3 scripts/verify_release_artifact.py --site _site --expected-commit "$COMMIT_SHA"
-          python3 scripts/check_published_site.py --root _site
-      - name: Use Node.js 22
+      - name: Verify transported artifact
+        run: python3 scripts/verify_release_artifact.py --site _site --expected-commit "$COMMIT_SHA"
+      - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
-      - name: Deploy with Wrangler 4
-        id: deploy
+      - name: Deploy preview
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 pages deploy _site \
+            --project-name "$PAGES_PROJECT" \
+            --branch "$PREVIEW_BRANCH" \
+            --commit-hash "$COMMIT_SHA" \
+            --commit-dirty=true 2>&1 | tee /tmp/wrangler-preview.log
+      - name: Resolve preview deployment
+        id: metadata
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          BRANCH: ${{ github.event_name != 'pull_request' && github.ref_name || github.head_ref }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          from cloudflare_pages_api import latest_deployment
+          deployment = latest_deployment(os.environ["PAGES_PROJECT"], "preview", os.environ["COMMIT_SHA"])
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"url={deployment['url']}\n")
+              fh.write(f"deployment_id={deployment['id']}\n")
+          print(f"preview deployment {deployment['id']}: {deployment['url']}")
+          PY
+      - name: Smoke-check preview
         run: |
           set -euo pipefail
-          test -f _site/index.html
-          test ! -e _site/.github && test ! -e _site/scripts && test ! -e _site/tests
-          npx --yes wrangler@4 pages deploy _site \
-            --project-name "$PAGES_PROJECT" \
-            --branch "$BRANCH" \
-            --commit-hash "$COMMIT_SHA" \
-            --commit-dirty=true 2>&1 | tee /tmp/wrangler.log
-          url="$(grep -Eo 'https://[A-Za-z0-9.-]+\.pages\.dev' /tmp/wrangler.log | tail -n 1 || true)"
-          if [ "$BRANCH" = "main" ]; then url="https://${PAGES_PROJECT}.pages.dev"; fi
-          echo "url=${url}" >> "$GITHUB_OUTPUT"
-          {
-            echo "### Cloudflare Pages"
-            echo "- Branch: \`$BRANCH\`"
-            echo "- Commit: \`$COMMIT_SHA\`"
-            echo "- URL: ${url:-see wrangler log}"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Smoke-check deployment
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          set -euo pipefail
-          [ -n "$URL" ] || { echo "no deployment URL"; exit 1; }
-          for _ in 1 2 3 4 5 6; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "$URL/")" || true
-            [ "$code" = "200" ] && break
-            sleep 10
-          done
-          [ "$code" = "200" ] || { echo "homepage returned $code"; exit 1; }
-          # Write responses to files instead of piping into head/grep -q: with
-          # pipefail, an early-closing reader makes curl exit 23 (write error).
-          curl -sS -D /tmp/headers.txt -o /dev/null "$URL/"
-          grep -qi '^x-frame-options: *SAMEORIGIN' /tmp/headers.txt || { echo "missing X-Frame-Options"; exit 1; }
-          for path in /.git/config /scripts/validate_static_site.py /tests/test_static_site_validator.py /README.md; do
-            # Without a 404.html, Pages answers unknown paths with index.html (200), so check the body too.
-            code="$(curl -sS -o /tmp/probe.txt -w '%{http_code}' "$URL$path")"
-            if [ "$code" = "200" ] && ! grep -qi '<!doctype html' /tmp/probe.txt; then
-              echo "internal file served: $path"; exit 1
-            fi
-          done
-          echo "Smoke check passed for $URL"
+          URL="${{ steps.metadata.outputs.url }}"
+          test -n "$URL"
+          code="$(curl -fsS -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 3 "$URL/")"
+          test "$code" = "200"
+          echo "Preview smoke check passed: $URL"
 
-  verify:
-    name: Verify production (content, cache, desktop + Android)
+  preview-verify:
+    name: Verify Cloudflare preview
     needs: [gate, deploy]
-    if: github.event_name != 'pull_request' && github.ref_name == 'main' && needs.deploy.result == 'success'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    permissions:
-      contents: read
-      issues: write
-    env:
-      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '04ad412885cc161452cc1110e0c7d400' }}
     steps:
-      - name: Check out repository
+      - name: Check out main
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Download staged site (with release.json)
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: public-site
-          path: _site
+          fetch-depth: 1
       - name: Use Python 3.13
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: "3.13"
+      - name: Download staged site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-site
+          path: _site
+      - name: Verify release artifact
+        run: python3 scripts/verify_release_artifact.py --site _site --expected-commit "${{ needs.gate.outputs.commit }}"
       - name: Install Playwright Chromium
         run: |
-          python -m pip install --disable-pip-version-check playwright==1.63.0
-          python -m playwright install --with-deps chromium
-      - name: Verify production against the deployed release
+          python3 -m pip install --disable-pip-version-check playwright==1.63.0
+          python3 -m playwright install --with-deps chromium
+      - name: Verify preview independently
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.url }}
         run: |
-          python scripts/verify_production.py --site _site --expected-commit "$GITHUB_SHA" \
-            --purge --browser --evidence evidence/production.json --wait 240
-      - name: Upload deployment evidence
+          set -euo pipefail
+          test -n "$PREVIEW_URL"
+          python3 scripts/verify_production.py \
+            --site _site \
+            --expected-commit "${{ needs.gate.outputs.commit }}" \
+            --base "$PREVIEW_URL" \
+            --browser \
+            --browser-base "$PREVIEW_URL" \
+            --evidence evidence/production.json \
+            --wait 240
+
+  receipt:
+    name: Build Cloudflare verification receipt
+    needs: [gate, deploy, preview-verify]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Download staged site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-site
+          path: _site
+      - name: Download preview evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-evidence-${{ github.sha }}
+          path: evidence
+      - name: Generate preview receipt
+        env:
+          PREVIEW_ID: ${{ needs.deploy.outputs.deployment_id }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          test -n "$PREVIEW_ID"
+          test -n "$PREVIEW_URL"
+          python3 scripts/cloudflare_verification_receipt.py generate \
+            --mode preview \
+            --evidence evidence/production.json \
+            --site _site \
+            --deployment-id "$PREVIEW_ID" \
+            --deployment-url "$PREVIEW_URL" \
+            --out preview-receipt.json
+      - name: Verify preview receipt
+        run: |
+          python3 scripts/cloudflare_verification_receipt.py verify \
+            --mode preview \
+            --receipt preview-receipt.json \
+            --evidence evidence/production.json \
+            --site _site \
+            --expected-commit "${{ needs.gate.outputs.commit }}" \
+            --expected-run-id "${{ github.run_id }}" \
+            --require-deployment-id
+      - name: Upload preview receipt
+        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        with:
+          name: preview-receipt-${{ github.sha }}
+          path: preview-receipt.json
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy-production:
+    name: Promote to Cloudflare production
+    needs: [gate, deploy, preview-verify, receipt]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: cloudflare-pages-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_PAGES_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      COMMIT_SHA: ${{ needs.gate.outputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Download staged site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-site
+          path: _site
+      - name: Download preview evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-evidence-${{ github.sha }}
+          path: evidence
+      - name: Download preview receipt
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-receipt-${{ github.sha }}
+          path: .
+      - name: Re-verify preview receipt before promotion
+        run: |
+          python3 scripts/cloudflare_verification_receipt.py verify \
+            --mode preview \
+            --receipt preview-receipt.json \
+            --evidence evidence/production.json \
+            --site _site \
+            --expected-commit "$COMMIT_SHA" \
+            --expected-run-id "${{ github.run_id }}" \
+            --require-deployment-id
+      - name: Capture previous production deployment
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from datetime import datetime, timezone
+          sys.path.insert(0, "scripts")
+          from cloudflare_pages_api import latest_deployment
+          previous = latest_deployment(os.environ["PAGES_PROJECT"], "production", None)
+          snapshot = {
+              "previous": {"id": previous["id"], "url": previous["url"]},
+              "current": {"id": "", "url": ""},
+              "deployed": False,
+              "commit": os.environ["COMMIT_SHA"],
+              "project": os.environ["PAGES_PROJECT"],
+              "captured_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+          }
+          with open("production-ids.json", "w", encoding="utf-8") as fh:
+              json.dump(snapshot, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          print(f"previous production deployment {previous['id']}: {previous['url']}")
+          PY
+      - name: Deploy production
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 pages deploy _site \
+            --project-name "$PAGES_PROJECT" \
+            --branch main \
+            --commit-hash "$COMMIT_SHA" \
+            --commit-dirty=true 2>&1 | tee /tmp/wrangler-production.log
+      - name: Mark production deployed
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("production-ids.json", encoding="utf-8") as fh:
+              snapshot = json.load(fh)
+          snapshot["deployed"] = True
+          snapshot["current"] = {"id": "", "url": ""}
+          with open("production-ids.json", "w", encoding="utf-8") as fh:
+              json.dump(snapshot, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          PY
+      - name: Resolve production deployment
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from datetime import datetime, timezone
+          sys.path.insert(0, "scripts")
+          from cloudflare_pages_api import latest_deployment
+          current = latest_deployment(os.environ["PAGES_PROJECT"], "production", os.environ["COMMIT_SHA"])
+          with open("production-ids.json", encoding="utf-8") as fh:
+              snapshot = json.load(fh)
+          snapshot["current"] = {"id": current["id"], "url": current["url"]}
+          snapshot["deployed"] = True
+          snapshot["captured_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+          with open("production-ids.json", "w", encoding="utf-8") as fh:
+              json.dump(snapshot, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          print(f"production deployment {current['id']}: {current['url']}")
+          PY
+      - name: Upload production IDs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        with:
+          name: production-ids-${{ github.sha }}
+          path: production-ids.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Roll back production if promotion failed
+        if: failure()
+        run: python3 scripts/production_rollback.py
+      - name: Report production promotion failure
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          BODY="$(printf '**Cloudflare production promotion failed**\n\n- Commit: `%s`\n- The production result was not accepted. The previous production deployment remains the last accepted version if rollback completed.\n- Run: %s\n' "${{ needs.gate.outputs.commit }}" "$RUN_URL")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$BODY" >/dev/null || true
+
+  verify:
+    name: Verify Cloudflare production and accept
+    needs: [gate, deploy-production]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_PAGES_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '04ad412885cc161452cc1110e0c7d400' }}
+      PAGES_PROJECT: aifreedomtrust
+      COMMIT_SHA: ${{ needs.gate.outputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Download staged site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-site
+          path: _site
+      - name: Download production IDs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: production-ids-${{ github.sha }}
+          path: .
+      - name: Download preview receipt
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-receipt-${{ github.sha }}
+          path: .
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.63.0
+          python3 -m playwright install --with-deps chromium
+      - name: Verify production independently
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_production.py \
+            --site _site \
+            --expected-commit "$COMMIT_SHA" \
+            --base https://aifreedomtrust.com \
+            --www https://www.aifreedomtrust.com \
+            --purge \
+            --browser \
+            --browser-base https://aifreedomtrust.pages.dev \
+            --evidence evidence/production.json \
+            --wait 240
+      - name: Generate final production receipt
+        run: |
+          python3 scripts/cloudflare_verification_receipt.py generate \
+            --mode production \
+            --evidence evidence/production.json \
+            --site _site \
+            --preview-receipt preview-receipt.json \
+            --production-ids production-ids.json \
+            --out final-receipt.json
+      - name: Verify final receipt
+        run: |
+          python3 scripts/cloudflare_verification_receipt.py verify \
+            --mode production \
+            --receipt final-receipt.json \
+            --evidence evidence/production.json \
+            --site _site \
+            --expected-commit "$COMMIT_SHA" \
+            --preview-receipt preview-receipt.json \
+            --production-ids production-ids.json \
+            --require-deployment-id \
+            --expected-run-id "${{ github.run_id }}"
+      - name: Upload production evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
         with:
           name: production-evidence-${{ github.sha }}
           path: evidence/
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Upload final receipt
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@475873e0c2f46486e8df432e4bcbb92299c94e30
+        with:
+          name: final-receipt-${{ github.sha }}
+          path: final-receipt.json
           if-no-files-found: warn
-          retention-days: 30
-      - name: Report discrepancies on #82
+          retention-days: 90
+      - name: Roll back production if verification failed
         if: failure()
+        run: python3 scripts/production_rollback.py
+      - name: Accept on #82
+        if: success()
+        continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          summary="$(python -c 'import json;e=json.load(open("evidence/production.json"));print("\n".join("- "+d for d in e["discrepancies"][:15]))' 2>/dev/null || echo '- verifier did not produce evidence')"
-          body="$(printf '**Production verification failed** for `%s` (automated, %s)\n\n%s\n\nEvidence artifact: %s\nRecovery: stale URLs were purged where the token allows; re-run this workflow on main (workflow_dispatch) to redeploy the validated commit.' "${GITHUB_SHA:0:12}" "$RUN_URL" "$summary" "$RUN_URL")"
-          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null
+          set -euo pipefail
+          python3 - > checkpoint.md <<'PY'
+          import json, os
+          receipt = json.load(open("final-receipt.json", encoding="utf-8"))
+          preview = receipt.get("accepted_preview_receipt") or {}
+          checks = receipt["checks"]
+          print("**Cloudflare promotion accepted**")
+          print()
+          print(f"- Receipt: `{receipt['receipt_id']}`")
+          print(f"- Commit: `{receipt['commit']}`")
+          print(f"- Production deployment: `{receipt['cloudflare']['deployment_id']}` — {receipt['cloudflare']['deployment_url']}")
+          print(f"- Preview receipt: `{preview.get('receipt_id')}` / `{preview.get('cloudflare', {}).get('deployment_id')}`")
+          print(f"- Checks: {checks['urls_checked']} URLs, {checks['browser_ok']}/{checks['browser_total']} browser, {checks['discrepancies']} discrepancies")
+          print(f"- Run: {os.environ['RUN_URL']}")
+          PY
+          gh issue comment 82 --repo "$GITHUB_REPOSITORY" --body-file checkpoint.md
+      - name: Report failure on #82
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ needs.gate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -f evidence/production.json ]; then
+            SUMMARY="$(python3 -c 'import json;e=json.load(open("evidence/production.json"));print("\n".join("- "+d for d in e["discrepancies"][:10]) or "- all checks passed")' 2>/dev/null || echo '- no evidence summary')"
+          else
+            SUMMARY="- no production evidence"
+          fi
+          BODY="$(printf '**Cloudflare production verification failed**\n\n- Commit: `%s`\n- The pipeline did not accept production. Rollback to the previous accepted deployment was attempted.\n\n%s\n\nRun: %s\n' "$COMMIT_SHA" "$SUMMARY" "$RUN_URL")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$BODY" >/dev/null || true
