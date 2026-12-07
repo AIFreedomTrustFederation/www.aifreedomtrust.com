@@ -1,0 +1,36 @@
+# Reviewed deployment candidate. Verify the actual live migration history before use.
+name = "aift-federation-verifier"
+main = "src/index.js"
+compatibility_date = "2026-12-07"
+account_id = "3f55422f6f8c7dd8b74c8d938597dade"
+keep_vars = true
+
+[vars]
+SOURCE_COMMIT = "UNSET"
+SOURCE_REPOSITORY = "AIFreedomTrustFederation/www.aifreedomtrust.com"
+
+[[durable_objects.bindings]]
+name = "VERIFIER"
+class_name = "VerifierReceipt"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aift-verification-receipts"
+database_id = "0812b1ae-1b1e-49c2-beae-ce01c37dccb7"
+
+# Reported by Grok; must be reconciled against live migration metadata.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VerifierReceipt"]
+
+[triggers]
+crons = ["0 * * * *"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
