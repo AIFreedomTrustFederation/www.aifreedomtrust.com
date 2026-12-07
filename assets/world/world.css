@@ -1,0 +1,88 @@
+/* Living Universe world layer (assets/world/world.mjs). Namespaced: never styles page content. */
+
+/* Travel between places as one universe: cross-document view transitions where supported. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: world-leave .38s cubic-bezier(.4,0,.2,1) both; }
+::view-transition-new(root) { animation: world-arrive .52s cubic-bezier(.2,0,0,1) both; }
+@keyframes world-leave { to { opacity: 0; transform: scale(1.015); filter: blur(3px); } }
+@keyframes world-arrive { from { opacity: 0; transform: scale(.985); filter: blur(4px); } }
+.world-hud { view-transition-name: world-hud; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+html[data-calm] { scroll-behavior: auto; }
+html[data-calm] ::view-transition-old(root), html[data-calm] ::view-transition-new(root) { animation: none; }
+html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+
+.world-hud, .world-panel { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; color: #eef2ff; -webkit-font-smoothing: antialiased; }
+.world-hud *, .world-panel * { box-sizing: border-box; }
+
+/* The HUD: a compass and a way back to the Tree, quiet until needed. */
+.world-hud { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 2147482000; display: flex; align-items: center; gap: 8px; opacity: .86; transition: opacity .3s; }
+.world-hud:hover, .world-hud:focus-within { opacity: 1; }
+.world-compass, .world-to-tree { display: inline-flex; align-items: center; gap: 9px; min-height: 46px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(4,6,11,.78); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #eef2ff; text-decoration: none; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.35); font: inherit; }
+.world-compass { padding: 0 16px 0 7px; }
+.world-to-tree { width: 46px; justify-content: center; font-size: 19px; }
+.world-compass-ring { width: 32px; height: 32px; border-radius: 50%; background: conic-gradient(from 200deg, #E0213F, #F5B700, #00C853, #00C9DF, #2F6BFF, #A12BF0, #F5F8FF, #E0213F); box-shadow: 0 0 14px rgba(0,200,83,.4); position: relative; }
+.world-compass-ring::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: #05070d; }
+.world-compass-label { font-size: 14px; font-weight: 600; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world-compass:hover, .world-to-tree:hover { border-color: #bff3d6; }
+.world-compass:focus-visible, .world-to-tree:focus-visible, .world-panel a:focus-visible, .world-panel button:focus-visible, .world-panel input:focus-visible { outline: 2px solid #62ED96; outline-offset: 2px; }
+
+/* The world panel: a glass view over the universe, not a page of cards. */
+.world-panel { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); z-index: 2147482001; width: min(720px, calc(100vw - 24px)); max-height: min(78vh, 720px); overflow: auto; overscroll-behavior: contain; padding: 18px 20px 20px; border-radius: 26px; border: 1px solid rgba(255,255,255,.12); background: radial-gradient(ellipse 80% 60% at 30% 0%, rgba(161,43,240,.20), transparent 70%), radial-gradient(ellipse 70% 50% at 20% 100%, rgba(0,200,83,.14), transparent 70%), rgba(3,4,9,.92); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 30px 90px rgba(0,0,0,.55); animation: world-open .28s cubic-bezier(.2,0,0,1); }
+@keyframes world-open { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.world-panel[hidden] { display: none; }
+.world-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.world-here { margin: 0; color: #c3cbe0; }
+.world-here strong { color: #fff; }
+.world-here em { color: #ffd27a; font-style: normal; font-size: 13px; }
+.world-close { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.14); background: transparent; color: #eef2ff; font-size: 22px; cursor: pointer; }
+.world-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+.world-panel h2 { font: 500 16px/1.3 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; margin: 16px 0 6px; color: #fff; }
+
+.world-map { width: 100%; height: auto; display: block; overflow: visible; }
+.world-trunk { stroke-width: 3; fill: none; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(0,200,83,.5)); }
+.world-roots { stroke: #E0213F; stroke-width: 1.6; fill: none; opacity: .7; }
+.world-branches { stroke: rgba(191,200,255,.45); stroke-width: 1.3; fill: none; }
+.world-loop { fill: none; stroke: #00C853; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: .8; animation: world-flow 6s linear infinite; }
+@keyframes world-flow { to { stroke-dashoffset: -54; } }
+.world-node text { fill: #dfe6f7; font: 600 10.5px system-ui, sans-serif; paint-order: stroke; stroke: #03040a; stroke-width: 3px; }
+.world-node circle:first-child { filter: drop-shadow(0 0 4px currentColor); }
+.world-node:hover text, .world-node:focus text { fill: #fff; }
+.world-node.is-planned text { fill: #b8b2cc; font-style: italic; }
+.world-node.is-here text { fill: #fff; }
+.world-here-ring { fill: none; stroke-width: 1.6; opacity: .9; transform-box: fill-box; transform-origin: center; animation: world-pulse 2.4s ease-out infinite; }
+@keyframes world-pulse { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .world-loop, .world-here-ring, .world-panel { animation: none; } }
+
+.world-search { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: #fff; font: inherit; }
+.world-search::placeholder { color: #8f98b3; }
+.world-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.world-list a { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 12px; color: #eef2ff; text-decoration: none; }
+.world-list a:hover { background: rgba(255,255,255,.06); }
+.world-item-title { font-weight: 600; font-size: 14.5px; }
+.world-item-note { font-size: 12.5px; color: #9aa4bf; }
+.world-empty { color: #8f98b3; font-size: 13.5px; padding: 4px 10px; }
+.world-save { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,210,122,.4); background: transparent; color: #ffd27a; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.world-save[aria-pressed="true"] { background: rgba(255,210,122,.12); }
+.world-settings { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+.world-settings summary { cursor: pointer; color: #c3cbe0; min-height: 36px; display: flex; align-items: center; }
+.world-settings label { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
+.world-note { color: #8f98b3; font-size: 12.5px; margin: 6px 0; }
+.world-clear { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #c3cbe0; font: 13px system-ui, sans-serif; cursor: pointer; }
+.world-links { margin: 14px 0 0; font-size: 13.5px; color: #8f98b3; }
+.world-links a { color: #bff3d6; }
+
+/* Resume chip on the Entrance for returning visitors. */
+.world-resume { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(191,243,214,.35); background: rgba(4,6,11,.55); color: #c3cbe0; text-decoration: none; font: 14px/1.4 system-ui, sans-serif; }
+.world-resume strong { color: #bff3d6; }
+
+@media (max-width: 640px) {
+  .world-panel { left: 8px; right: 8px; width: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); max-height: 74vh; padding: 14px; border-radius: 22px; }
+  .world-grid { grid-template-columns: 1fr; }
+  .world-map { max-width: 340px; margin: 0 auto; }
+  .world-compass-label { max-width: 40vw; }
+}
+.world-hud [hidden] { display: none !important; }
+.world-hud.is-top { bottom: auto; }
+.world-panel.is-top { bottom: auto; max-height: calc(100vh - 140px); }
+@media print { .world-hud, .world-panel { display: none; } }

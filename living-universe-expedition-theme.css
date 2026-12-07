@@ -1,0 +1,63 @@
+/* Source-to-Outcome Expedition (living-universe-expedition.html) on the newcomer look shared with
+   living-universe-2.html, living-universe-3.html, atlas.html and the other redesigned pages.
+   Linked after the inline style block, so it only restyles the page.
+   No id, script or behaviour changes. Stage (root → fruit) and gate-state colours are kept. */
+:root{--lue-bg:#05070d;--lue-panel:#0b111c;--lue-panel2:#0e1624;--lue-line:rgba(220,230,255,.14);--lue-ink:#eef2ff;--lue-muted:#a9b3cc;--lue-soft:#c9d1e4;--lue-accent:#9bf5be;--lue-focus:#62ED96;
+--lue-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--lue-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--lue-gutter:max(4vw,16px);--lue-width:1280px;
+color-scheme:dark;background:var(--lue-bg)}
+html{background:var(--lue-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--lue-bg) 55%) fixed;color:var(--lue-ink);font:17px/1.6 var(--lue-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+p{color:var(--lue-soft)}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--lue-focus)!important;outline-offset:3px}
+.node:focus-visible{outline:none!important}
+.node:focus circle{stroke:var(--lue-focus)}
+.skip:focus{background:var(--lue-panel2);border:1px solid var(--lue-line);border-radius:10px;color:var(--lue-ink);z-index:1000}
+
+/* One column width, one gutter, for main, the campaign (which sits outside main), the related row and the footer. */
+main{max-width:var(--lue-width);margin:0 auto;padding:clamp(18px,3vw,40px) var(--lue-gutter) 8px}
+body>.campaign,body>.related,body>footer{box-sizing:border-box;width:calc(100% - 2 * var(--lue-gutter));max-width:calc(var(--lue-width) - 2 * var(--lue-gutter));margin-left:auto;margin-right:auto}
+body>.campaign{margin-top:16px}
+body>footer{padding:16px 0 40px}
+
+/* Opening */
+.lue-opening{margin:0 0 28px}
+.lue-opening .eyebrow{font-size:14px;color:var(--lue-muted);margin:0 0 10px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--lue-display);color:var(--lue-ink);letter-spacing:-.01em;margin:0 0 12px}
+.lue-opening .lede{font-size:18px;color:var(--lue-soft);max-width:70ch;margin:0}
+
+/* Headings: one calm serif, no gold. */
+:is(main,.campaign) h2{font:500 clamp(1.35rem,2.6vw,1.7rem)/1.25 var(--lue-display);color:var(--lue-ink);margin:.1rem 0 .7rem}
+:is(main,.campaign) h3,.river-lane h3,.quest-card h3{font-family:var(--lue-display);font-weight:500;color:var(--lue-ink)}
+
+/* Panels: one calm surface. */
+:is(.panel,.provenance-river,.campaign){background:var(--lue-panel)!important;border:1px solid var(--lue-line)!important;border-radius:18px;box-shadow:none}
+:is(.evidence-route,.river-lane,.quest-card,.campaign-detail article,.gate,.notice){background:var(--lue-panel2)!important;box-shadow:none}
+:is(.evidence-route,.quest-card,.campaign-detail article){border-color:var(--lue-line)!important}
+.river-lane{border-inline-color:var(--lue-line);border-bottom-color:var(--lue-line)}
+.notice{border-left-color:var(--lue-accent)}
+.gate small,.records small,.evidence-route small,.campaign-track small{color:var(--lue-muted)}
+:is(.quest-stats,.river-summary) span{border-color:var(--lue-line)}
+
+/* The map keeps its stage colours on a quieter ground. */
+.map{background:repeating-radial-gradient(circle at center,transparent 0 55px,#c1e9ff0d 56px 57px),radial-gradient(ellipse at center,#0f1d2a,var(--lue-panel) 72%);border-color:var(--lue-line)}
+
+/* Controls: calm buttons, 44px targets, green for the current/pressed state. */
+button{background:var(--lue-panel2);color:var(--lue-ink);border-color:var(--lue-line);border-radius:10px;min-height:44px;font-family:var(--lue-text)}
+button:hover:not(:disabled){background:#13202f}
+button[aria-pressed=true],.quest-filters button[aria-pressed=true],.river-lane button[aria-pressed=true]{background:#13202f;border-color:var(--lue-accent);box-shadow:none}
+:is(.evidence-route,.campaign-track) button[aria-current=step]{border-color:var(--lue-accent);outline:2px solid var(--lue-accent);box-shadow:none}
+.quest-card:focus-within{outline-color:var(--lue-accent)}
+:is(input,select,#quest-order,.river-toolbar select){background:var(--lue-panel2);border:1px solid var(--lue-line);border-radius:10px;color:var(--lue-ink);min-height:44px}
+input[type=range]{accent-color:var(--lue-accent);background:transparent;border:0}
+input[type=file]{min-height:44px}
+.source-links a{border-color:var(--lue-line);display:inline-flex;align-items:center}
+
+/* Related pages (replaces the old in-page header link). */
+.related{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:28px;margin-bottom:8px;padding-top:20px;border-top:1px solid var(--lue-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+footer{color:var(--lue-muted);font-size:15px;text-align:left}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}.lue-opening .lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){:is(.panel,.provenance-river,.campaign){border:1px solid CanvasText!important}}

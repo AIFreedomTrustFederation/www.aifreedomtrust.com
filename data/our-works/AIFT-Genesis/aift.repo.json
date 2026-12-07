@@ -1,0 +1,23 @@
+{
+  "schema": "https://aifreedomtrust.org/schemas/aift.repo.schema.json",
+  "name": "AIFT-Genesis",
+  "layer": "genesis",
+  "role": "trust identity, constitution, civilization genome",
+  "workspacePath": "/data/data/com.termux/files/home/AIFT/AIFT-Genesis",
+  "federation": {
+    "workspace": "AIFT",
+    "controlPlane": "/data/data/com.termux/files/home/AIFT/aift-os.sh",
+    "manifest": "/data/data/com.termux/files/home/AIFT/manifests/workspace.json"
+  },
+  "commands": {
+    "status": "git status --short",
+    "pull": "git pull --ff-only",
+    "verify": "python3 -B -m unittest discover -s tests -v && python3 -B tools/validation/validate_tree.py && python3 -B tools/validation/validate_atlas.py && python3 -B tools/tree/render_tree.py --check"
+  },
+  "standards": {
+    "localFirst": true,
+    "inspectable": true,
+    "sovereignByDefault": true,
+    "aiBehindProviderInterfaces": true
+  }
+}

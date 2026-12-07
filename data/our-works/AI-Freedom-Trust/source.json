@@ -1,0 +1,24 @@
+{
+  "repository": "AI-Freedom-Trust",
+  "url": "https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "dc2acf6b1bee2eb082bf63b592afaf65bded44bc",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "59780634ef88c5dddd07af9dc15780f0aa8a2022"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "c146c60502ca2d29e1bf4ffa43ef480a201c7316"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

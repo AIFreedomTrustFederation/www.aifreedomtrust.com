@@ -1,0 +1,24 @@
+{
+  "repository": "biozone-harmony-boost",
+  "url": "https://github.com/AIFreedomTrustFederation/biozone-harmony-boost",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "d25f009f3865ed2ff7865f318a90af8736d27ad9",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "459e67537ec60987921e2643c1cdedc36e983451"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "5a6d57d286471ebf17a83705ca2562398f25c4ae"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

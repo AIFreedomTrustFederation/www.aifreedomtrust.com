@@ -1,0 +1,111 @@
+name: Cloudflare admin
+run-name: "Cloudflare admin: ${{ inputs.operation }} (${{ inputs.mode }})"
+
+# Allow-listed administrative operations (scripts/cloudflare_admin.py) driven by the
+# reviewed config files in cloudflare/. Runs in the `cloudflare-admin` environment
+# (main only). Operator decision 2026-12-01: no per-run approval. Guardrails instead:
+# - mode=apply only after a successful mode=plan of the same operation on the same
+#   commit within 24 hours;
+# - every run is reported on #82;
+# - every apply triggers the Production watch to verify the live site.
+# No other workflow may use this environment or CLOUDFLARE_ADMIN_TOKEN
+# (tests/test_cloudflare_admin.py). Routine purges/verification use CLOUDFLARE_PURGE_TOKEN.
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operation
+        required: true
+        default: audit
+        type: choice
+        options: [audit, apply-zone-settings, apply-redirects, apply-cache-rules, purge-urls, purge-everything, pages-rollback, pages-retry-latest]
+      mode:
+        description: plan (show the change) or apply (make it)
+        required: true
+        default: plan
+        type: choice
+        options: [plan, apply]
+      urls:
+        description: purge-urls only — comma-separated full URLs (max 30)
+        required: false
+        default: ""
+      deployment:
+        description: pages-rollback only — Pages deployment ID to roll back to
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: cloudflare-admin
+  cancel-in-progress: false
+
+jobs:
+  admin:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: cloudflare-admin
+    env:
+      CLOUDFLARE_ADMIN_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_TOKEN }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '04ad412885cc161452cc1110e0c7d400' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '3f55422f6f8c7dd8b74c8d938597dade' }}
+      OPERATION: ${{ inputs.operation }}
+      MODE: ${{ inputs.mode }}
+      URLS: ${{ inputs.urls }}
+      DEPLOYMENT: ${{ inputs.deployment }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Use Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Require a recent plan before apply
+        if: inputs.mode == 'apply' && inputs.operation != 'audit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          want="Cloudflare admin: ${OPERATION} (plan)"
+          since="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+          found="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloudflare-admin.yml/runs?head_sha=${GITHUB_SHA}&status=success&per_page=50" \
+            --jq "[.workflow_runs[] | select(.display_title == \"${want}\" and .created_at >= \"${since}\")] | length")"
+          if [ "$found" = "0" ]; then
+            echo "::error::Run '${want}' on ${GITHUB_SHA:0:12} first (within 24 h), check its summary, then apply."
+            exit 1
+          fi
+      - name: Run operation
+        id: op
+        run: |
+          python scripts/cloudflare_admin.py "$OPERATION" --mode "$MODE" --urls "$URLS" \
+            --deployment "$DEPLOYMENT" --evidence evidence/cloudflare-admin.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cloudflare-admin-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Verify the live site after apply
+        if: always() && inputs.mode == 'apply' && steps.op.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run production-watch.yml --ref main
+      - name: Report on #82
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.op.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          detail="$(python -c 'import json;e=json.load(open("evidence/cloudflare-admin.json"));r=e.get("result",{});print((("drift: "+"; ".join(r.get("drift",[]))) if r.get("drift") else ("changes: "+json.dumps(r.get("changes") or r.get("changed") or r.get("success"))))[:900])' 2>/dev/null || echo 'no evidence (did not run)')"
+          body="$(printf '**Cloudflare admin** `%s` (%s) by %s on `%s`: **%s**\n\n%s\n\n%s' "$OPERATION" "$MODE" "$GITHUB_ACTOR" "${GITHUB_SHA:0:12}" "${RESULT:-skipped}" "$detail" "$RUN_URL")"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null

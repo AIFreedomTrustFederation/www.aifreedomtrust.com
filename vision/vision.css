@@ -1,0 +1,28 @@
+/* Vision page (/vision/). Builds on ../tree/tree.css. A long read: one column, comfortable measure. */
+.vision-page main{max-width:860px}
+.vision-hero{text-align:left}
+.vision-hero h1{margin-bottom:10px}
+.vision-tagline{font-family:var(--display);font-style:italic;color:#e8edfb;margin:0}
+.vision-contents h2{font-size:18px;margin-bottom:8px}
+.vision-contents ol{margin:0;padding-left:1.3em;columns:2 260px;column-gap:28px}
+.vision-contents li{break-inside:avoid;margin:0;padding:4px 0;line-height:1.4}
+.vision-contents a{color:#cfe9db;text-decoration:none}
+.vision-contents a:hover{text-decoration:underline}
+.vision-part h2{font-size:clamp(24px,3vw,31px);margin-bottom:16px}
+.vision-part h3{font:400 clamp(19px,2.2vw,22px)/1.25 var(--display);margin:26px 0 10px}
+.vision-part p,.vision-closing p{margin:0 0 14px;max-width:68ch;color:#dfe6f7;line-height:1.7}
+.vision-part ul{margin:0 0 16px;padding-left:1.2em;max-width:68ch;color:#dfe6f7;line-height:1.6}
+.vision-part li{margin-bottom:6px}
+.vision-part strong,.vision-closing strong{color:#fff}
+.vision-part section,.vision-part{scroll-margin-top:84px}
+.vision-closing{text-align:center}
+.vision-closing p{margin-inline:auto;font-family:var(--display);font-size:clamp(18px,2vw,21px)}
+.also{margin-top:30px}
+.also h2{font-size:20px;margin:0 0 8px}
+.also p{color:#c3cbe0;line-height:1.6}
+.vision-sub{margin:0 0 12px;color:var(--c,#9bf5be);font:600 15px/1.3 var(--text);letter-spacing:.02em}
+
+/* Visible links and predictable navigation within the long declaration. */
+.vision-contents a{text-decoration:underline;text-underline-offset:.18em}
+.vision-part p a,.vision-part li a{overflow-wrap:anywhere}
+@media(max-width:760px){.vision-part section,.vision-part{scroll-margin-top:16px}}

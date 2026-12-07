@@ -1,0 +1,27 @@
+{
+  "repository": "TheMindofAll",
+  "url": "https://github.com/AIFreedomTrustFederation/TheMindofAll",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "227eb9fb68de266304ce8f0c29cf5c655adc98f6",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "573c2954f968ba8c756b556576bf90b8a9a09b38"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "f37fd4ca580a1e936eaa81a2226f436e896d6a33"
+    },
+    {
+      "path": "LICENSE",
+      "role": "license",
+      "blob": "db3929961f1d870f652f2f0c0dd8fee616dbcda9"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

@@ -1,0 +1,66 @@
+/* Evidence Expedition (evidence-expedition.html) on the newcomer look shared with
+   living-universe.html, semantic-scene.html, root-lineage.html and constellations.html.
+   Linked in <body> after the inline style block and living-universe-cinematic.css, so it
+   only restyles the page. No id, script, layout contract or behaviour changes.
+   Stage colours (roots → fruits, via --stage) are kept: they carry meaning. */
+:root{--ee-bg:#05070d;--ee-panel:#0b111c;--ee-panel2:#0e1624;--ee-line:rgba(220,230,255,.12);--ee-ink:#eef2ff;--ee-muted:#a9b3cc;--ee-soft:#c9d1e4;--ee-accent:#9bf5be;--ee-focus:#62ED96;--ee-gold:#f8ce78;
+--ee-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--ee-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--ee-gutter:max(5vw,16px);color-scheme:dark}
+html{background:var(--ee-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--ee-bg) 55%) fixed;color:var(--ee-ink);font:17px/1.6 var(--ee-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+body:before{display:none}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--ee-focus)!important;outline-offset:3px}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:20;background:var(--ee-panel);padding:8px 12px;border-radius:8px}
+
+/* One column, one gutter. */
+main{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) var(--ee-gutter) 8px}
+body>.related{box-sizing:border-box;width:calc(100% - 2 * var(--ee-gutter));max-width:calc(1180px - 2 * var(--ee-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+main>.eyebrow{font-size:14px;letter-spacing:0;text-transform:none;color:var(--ee-muted);margin:0 0 14px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--ee-display);background:none;color:var(--ee-ink);-webkit-text-fill-color:currentColor;filter:none;letter-spacing:-.01em;margin:0 0 12px;max-width:none}
+main>.lede{font-size:18px;color:var(--ee-soft);max-width:75ch}
+.notice{background:transparent;border:1px solid #f8ce7855;border-radius:14px;color:var(--ee-gold);padding:10px 14px;font-size:15px;max-width:75ch}
+
+/* Headings: one calm serif, no gradient text. */
+main h2{font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--ee-display);background:none;color:var(--ee-ink);-webkit-text-fill-color:currentColor;margin:1.4rem 0 8px}
+main :is(h3,strong),main .quest strong,main .mission-card h3{font-family:var(--ee-text);color:var(--ee-ink)}
+.inspector h2{border-bottom:1px solid var(--ee-line)}
+main p,.lede,.empty{color:var(--ee-soft)}
+.quest small,.node-button small,.inspector dt{color:var(--ee-muted)}
+.mission-card .uncertain{color:var(--ee-gold)}
+
+/* Panels: one calm surface instead of gradients and gold borders. */
+:is(.scene,.inspector,.directory){background:var(--ee-panel);border:1px solid var(--ee-line);border-radius:20px;box-shadow:none}
+:is(.scene,.inspector):before,.mission-card:before{display:none}
+:is(.mission-card,.quest,.journey,.ribbon){background:var(--ee-panel2);border:1px solid var(--ee-line);box-shadow:none}
+.mission-card{border-radius:16px}
+.mission-card:hover{transform:none;border-color:#9bf5be55}
+.sky{background:radial-gradient(ellipse at 50% 55%,#10263a,#070b14 70%);border-color:var(--ee-line);box-shadow:none}
+.minimap{background:var(--ee-panel2);border-color:var(--ee-line)}
+.minimap circle{fill:var(--ee-accent)}
+.minimap circle.current{fill:var(--ee-gold)}
+
+/* Constrain the grid tracks and native controls without hiding the chooser. */
+.controls{min-width:0;max-width:100%}
+.controls label{flex:1 1 200px;min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+.controls :is(input,select){box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+.controls button{min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:600px){.controls label{flex-basis:100%}}
+/* Controls: 44px targets, green for selected/current. */
+:is(.controls input,.controls button,.stage-button,.node-button,.mission-card button,.journey li button,.journey>button){background:var(--ee-panel2);color:var(--ee-ink);border:1px solid var(--ee-line);font-family:var(--ee-text);min-height:44px}
+main .ribbon .stage-button{border-top:4px solid var(--stage)}
+main .node-button.node-button{border-left:4px solid var(--stage,var(--ee-line))}
+:is(.controls button,.mission-card button,.node-button):hover:not(:disabled),.stage-button:hover{background:#13202f;transform:none;box-shadow:none}
+:is(.controls button,.journey>button):disabled{opacity:.5;cursor:not-allowed}
+:is(.stage-button,.node-button,.quest button)[aria-pressed=true]{background:#0d2a1c;outline:none;box-shadow:inset 0 0 0 1px var(--ee-accent)}
+.journey li button[aria-current=step]{border-color:var(--ee-accent);color:var(--ee-accent)}
+.sky line.active{stroke:var(--ee-accent);filter:none}
+.mission-card progress,.quest progress{accent-color:var(--ee-accent)}
+
+/* Related pages (replaces the old second header). */
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:40px;padding-top:20px;border-top:1px solid var(--ee-line);font-size:15px}
+.related a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}main>.lede{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){:is(.scene,.inspector,.directory,.mission-card,.stage-button){border:1px solid CanvasText}}

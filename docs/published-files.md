@@ -18,9 +18,12 @@ The site has no build step. Two hosts publish `main`:
 | `robots.txt`, `sitemap.xml`, `_headers` | |
 | `assets/`, `data/`, `docs/` | `docs/` is public documentation linked from the pages |
 | `os/` | AIFT-OS desktop preview: shell, builtin apps, manifest schema, generated `registry.json`, hash-pinned Covenant Library content. Static only, no secrets. |
+| `gateway/` | Gateway preview page (static, no scripts). |
+| `library/` | Generated Library pages (`node scripts/build-library-pages.mjs`) from `data/library/sources/` |
+| `tree/` | Generated Tree of Emergence pages (`node scripts/build-tree-pages.mjs`) from `data/tree-of-emergence/tree.manifest.json` |
 
 Everything else stays out of the Cloudflare upload: `.git`, `.github`, `.aift`,
-`scripts/`, `tests/`, `federation/` (manifest sources), `source/`, `release/`, `validation/`, root Markdown
+`scripts/`, `tests/`, `source/`, `release/`, `validation/`, root Markdown
 (`README.md`, `AGENTS.md`, `FEDERATION*.md`) and `aift.repo.json`. The deploy
 workflow re-runs `scripts/check_published_site.py --root _site` on the staged
 directory and its smoke check probes that internal paths are not served.

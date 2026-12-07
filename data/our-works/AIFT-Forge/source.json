@@ -1,0 +1,24 @@
+{
+  "repository": "AIFT-Forge",
+  "url": "https://github.com/AIFreedomTrustFederation/AIFT-Forge",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "94037fa833aee58e68bf66d51bfeaaec08aa3a1b",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "f17513c34b93b1a071c58437915e77c82429a0d7"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "a54aebf9e8dcacdd80872b733bc5da8bbd31e6ac"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

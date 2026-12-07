@@ -17,7 +17,12 @@ for(const id of sections){
  check('v3 reader destination '+id,v3.includes("id:'"+id+"'"));
 }
 check('source library heading retained',homepage.includes('Follow every idea back to its source.'));
-check('Vision heading retained',homepage.includes('A federation is strongest when every part knows why it exists.'));
+const vision=homepage.match(/<section\b(?=[^>]*\bid="umbrella")(?=[^>]*\baria-labelledby="umbrella-title")[^>]*>[\s\S]*?<\/section>/)?.[0]||'';
+check('Vision section accessible heading association',/<h2\b[^>]*\bid="umbrella-title"[^>]*>\s*Why AI Freedom Trust Exists\s*<\/h2>/.test(vision));
+check('complete Vision page link retained',/<a\b[^>]*\bhref="vision\/index\.html"[^>]*>\s*Read the full Vision[^<]*<\/a>/.test(vision)&&fs.existsSync(path.join(root,'vision/index.html')));
+check("Founder's Covenant link retained",homepage.includes('href="library/founders-covenant.html"')&&fs.existsSync(path.join(root,'library/founders-covenant.html')));
+const fruitNav=homepage.match(/<nav\b[^>]*class="fruit-atlas__fruits"[^>]*>[\s\S]*?<\/nav>/)?.[0]||'';
+for(const id of sections)check('fruit navigation target '+id,fruitNav.includes('href="#'+id+'" data-fruit="'+id+'"'));
 check('original project constellation heading retained',homepage.includes('Different branches. Shared roots. One unfolding purpose.'));
 check('original structure heading retained',homepage.includes('The Federation is organized so that vision can move without losing accountability.'));
 check('original roadmap heading retained',homepage.includes('The next chapter is convergence.'));

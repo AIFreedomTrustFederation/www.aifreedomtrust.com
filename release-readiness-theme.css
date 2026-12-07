@@ -1,0 +1,66 @@
+/* Federation Release Readiness (release-readiness.html) on the newcomer look shared with
+   portable-evidence-theatre.html, living-mathematics.html, evidence-quest-atlas.html,
+   evidence-expedition.html, living-universe.html and semantic-scene.html.
+   Linked in <body> after the inline style block and the footer, so it only restyles the page.
+   No id, script or behaviour changes. Red/green/blue keep their meaning (risk / verified / next). */
+:root{--rr-bg:#05070d;--rr-panel:#0b111c;--rr-panel2:#0e1624;--rr-line:rgba(220,230,255,.12);--rr-ink:#eef2ff;--rr-muted:#a9b3cc;--rr-soft:#c9d1e4;--rr-accent:#9bf5be;--rr-focus:#62ED96;--rr-gold:#f8ce78;
+--rr-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--rr-text:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--rr-gutter:max(5vw,16px);color-scheme:dark}
+html{background:var(--rr-bg)}
+body{background:radial-gradient(ellipse at 50% -10%,#0d1a22 0%,var(--rr-bg) 55%) fixed;color:var(--rr-ink);font:17px/1.6 var(--rr-text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:#bff3d6}
+:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--rr-focus)!important;outline-offset:3px}
+
+/* One gutter for main, related pages and footer. */
+main,footer{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) var(--rr-gutter) 8px}
+footer{padding-top:8px;padding-bottom:40px;font-size:15px;color:var(--rr-muted)}
+body>.related{box-sizing:border-box;width:calc(100% - 2 * var(--rr-gutter));max-width:calc(1180px - 2 * var(--rr-gutter));margin-left:auto;margin-right:auto}
+
+/* Opening */
+main>.eyebrow{font-size:14px;letter-spacing:0;text-transform:none;color:var(--rr-muted);margin:0 0 14px}
+main h1{font:500 clamp(2rem,5vw,3.2rem)/1.1 var(--rr-display);color:var(--rr-ink);letter-spacing:-.01em;margin:0 0 12px}
+main>.lede{font-size:18px;color:var(--rr-soft);max-width:70ch;margin:0 0 18px}
+.shifts{margin:0 0 24px}
+.shift{font-size:14px;padding:4px 12px;border-color:var(--rr-line);background:var(--rr-panel2)}
+.shift:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:8px;vertical-align:1px}
+.red{color:#ff8a9e}.green{color:var(--rr-accent)}.blue{color:#9fd0ff}
+
+/* Headings: one calm serif. */
+main h2{font:500 clamp(1.4rem,3vw,1.75rem)/1.25 var(--rr-display);color:var(--rr-ink);margin:0 0 8px}
+main h3{font-family:var(--rr-text);font-size:1.05rem;margin:1rem 0 6px}
+main p{color:var(--rr-soft)}
+.small,.empty{color:var(--rr-muted)}
+
+/* Panels: one calm surface. */
+.panel{background:var(--rr-panel);border:1px solid var(--rr-line);border-radius:20px;padding:clamp(16px,3vw,24px);margin:0 0 16px}
+.stats{gap:12px;margin:0 0 16px}
+.stats>.panel{margin:0}
+.stat strong{font:500 2rem/1.2 var(--rr-display);color:var(--rr-ink);font-variant-numeric:tabular-nums}
+.stat span{color:var(--rr-soft)}
+.columns{gap:16px}
+.columns>.panel{margin:0}
+section.columns{margin:0 0 16px}
+.card{background:var(--rr-panel2);border:1px solid var(--rr-line);border-radius:14px}
+.card h3{font-size:1rem;line-height:1.4}
+.card>a{display:inline-flex;align-items:center;min-height:44px}
+.node{background:var(--rr-panel2);border:1px solid var(--rr-line);min-height:44px;padding:8px 14px}
+.node:before{color:var(--rr-accent)}
+.line{border-left:2px solid var(--rr-line)}
+.tag{border-color:var(--rr-line);font-size:12px}
+.tag.high{border-color:#ff8a9e;color:#ff8a9e}.tag.low{border-color:var(--rr-accent);color:var(--rr-accent)}.tag.unknown{border-color:var(--rr-gold);color:var(--rr-gold)}
+code{color:var(--rr-soft)}
+
+/* Controls: 44px targets, green focus. */
+.controls{gap:10px}
+button,input,select{background:var(--rr-panel2);color:var(--rr-ink);border:1px solid var(--rr-line);border-radius:10px;font-family:var(--rr-text);font-size:16px;min-height:44px;max-width:100%}
+button{padding:0 16px}
+button:hover,a:hover{filter:none}
+button:hover{background:#13202f}
+button:disabled{opacity:.6}
+#sync{align-self:center}
+
+/* Related pages (replaces the old duplicate header). */
+.related{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;margin-bottom:8px;padding-top:20px;border-top:1px solid var(--rr-line);font-size:15px}
+.related a,footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){body{font-size:16px}main>.lede{font-size:17px}.controls>:is(button,input,select){flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){.panel,.card,.node{border:1px solid CanvasText}}

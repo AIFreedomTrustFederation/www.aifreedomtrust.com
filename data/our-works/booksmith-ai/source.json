@@ -1,0 +1,24 @@
+{
+  "repository": "booksmith-ai",
+  "url": "https://github.com/AIFreedomTrustFederation/booksmith-ai",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "196079244d980a811d75729b21318aab4d44da9e",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "bdac7c3283640791200ad929d9853387360611fa"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "6d1b52931f9d41a48a10556901dc82f16ebed91b"
+    }
+  ],
+  "missing": [
+    "license"
+  ],
+  "retrieved": "2026-12-01"
+}

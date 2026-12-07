@@ -16,5 +16,6 @@ var/events/
 # Cloudflare Pages staging output (scripts/stage_public_site.py)
 _site/
 
-# Python bytecode
+# Python bytecode caches (machine-specific; regenerated automatically)
 __pycache__/
+*.py[cod]

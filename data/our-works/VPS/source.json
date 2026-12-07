@@ -1,0 +1,27 @@
+{
+  "repository": "VPS",
+  "url": "https://github.com/AIFreedomTrustFederation/VPS",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "ebc2ff6654a8c9c662bb40aafb264bc622b12ff2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "bd8806c828299b2119200648bc85ee50ab65a539"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "87d7e25cd319303d37745f8d26d985c7cee21f38"
+    },
+    {
+      "path": "LICENSE",
+      "role": "license",
+      "blob": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

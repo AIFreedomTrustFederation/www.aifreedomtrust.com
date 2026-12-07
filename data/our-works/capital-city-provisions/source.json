@@ -1,0 +1,27 @@
+{
+  "repository": "capital-city-provisions",
+  "url": "https://github.com/AIFreedomTrustFederation/capital-city-provisions",
+  "visibility": "public",
+  "visibilityEvidence": "Read anonymously over HTTPS with no credentials. Private Federation repositories refuse anonymous reads.",
+  "defaultBranch": "main",
+  "commit": "c1449a8151d9c4f0399cf5f7f0e2b5af0be3b32c",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "readme",
+      "blob": "8d3a542a1be75f6732df1687a2b9fe7fcc7fe12d"
+    },
+    {
+      "path": "aift.repo.json",
+      "role": "manifest",
+      "blob": "088b7c721258f6398132a637e6c39fb2c167f1fb"
+    },
+    {
+      "path": "LICENSE.md",
+      "role": "license",
+      "blob": "3ffceb7ab0d2e32021fb75693e7329b8c359d4ca"
+    }
+  ],
+  "missing": [],
+  "retrieved": "2026-12-01"
+}

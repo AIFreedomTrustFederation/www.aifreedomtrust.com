@@ -1,0 +1,4 @@
+{
+  "_comment": "Cache Rules (phase http_request_cache_settings) for aifreedomtrust.com. Empty on purpose: _headers sets the cache policy (docs/cache-policy.md). This file is the whole rule list: apply-cache-rules replaces the zone's list with it.",
+  "rules": []
+}

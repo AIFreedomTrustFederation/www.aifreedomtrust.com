@@ -17,7 +17,8 @@ test('flight resolves ancestry through published route records and handles missi
  assert.match(source,/const lineage=ancestry\(node\)/);
  assert.match(source,/routes\.filter\(r=>r\.chain\[0\]\.id===root\.id/);
  assert.match(source,/if\(!chosen\)/);
- assert.match(source,/no verified public outcome/);
+ // A source-only route must say plainly that no outcome is claimed.
+ assert.match(source,/no verified outcome is claimed/);
  assert.match(source,/chosen\.chain\.findIndex/);
 });
 

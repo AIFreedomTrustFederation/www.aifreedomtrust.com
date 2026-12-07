@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#020305">
+  <!-- aift:site-bar-css --><link rel="stylesheet" href="site-bar.css"><link rel="stylesheet" href="assets/world/world.css"><script type="module" src="assets/world/world.mjs"></script><!-- /aift:site-bar-css -->
+<link rel="icon" href="assets/living-spectrum/icon.svg" type="image/svg+xml">
+  <title>Tree of Emergence — AIFT Living Spectrum</title>
+  <meta name="description" content="Discover a living universe of ideas, imagination, and human freedom through the Tree of Emergence.">
+  <link rel="canonical" href="https://aifreedomtrust.com/living-spectrum">
+  <style>
+    :root {
+      --obsidian: #020305; --ink: #EEF2FF; --muted: #A9B3CC; --hair: rgba(220,230,255,.14);
+      --panel: rgba(8,12,22,.66); --focus: #62ED96;
+      --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      --text: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      --ease: cubic-bezier(.22,.61,.36,1);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--obsidian); color: var(--ink); font-family: var(--text); }
+    body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+    #tree { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+    #tree:active { cursor: grabbing; }
+    #tree:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+    .skip { position: absolute; left: -9999px; }
+    .skip:focus { left: 13px; top: 13px; z-index: 10; background: var(--panel); color: var(--ink); padding: 8px 13px; border-radius: 8px; }
+    header { position: fixed; top: max(21px, env(safe-area-inset-top)); left: max(21px, env(safe-area-inset-left)); pointer-events: none; max-width: min(520px, 70vw); }
+    .eyebrow { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+    h1 { font-family: var(--display); font-weight: 400; font-size: clamp(28px, 5.4vw, 52px); line-height: 1.02; margin: 0; letter-spacing: .005em;
+         background: linear-gradient(180deg, #FFFFFF 0%, #E6D9FF 45%, #B9F5CF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .motto { margin: 10px 0 0; font-family: var(--display); font-style: italic; color: var(--muted); font-size: clamp(13px, 1.6vw, 16px); }
+    .modes { position: fixed; top: max(21px, env(safe-area-inset-top)); right: max(21px, env(safe-area-inset-right)); display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--hair); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .modes button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 500 12px/1 var(--text); letter-spacing: .08em; padding: 9px 13px; border-radius: 999px; min-height: 34px; cursor: pointer; transition: background .233s var(--ease), color .233s var(--ease); }
+    .modes button[aria-pressed="true"] { background: rgba(255,255,255,.1); color: var(--ink); }
+    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .awaken { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(21px, env(safe-area-inset-bottom)); width: min(720px, calc(100vw - 26px));
+              background: var(--panel); border: 1px solid var(--hair); border-radius: 21px; padding: 13px 18px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .awaken h2 { margin: 0; font: 500 11px/1.2 var(--text); letter-spacing: .24em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+    .awaken h2 span:last-child { letter-spacing: .08em; text-transform: none; }
+    ol.stages { list-style: none; margin: 13px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(9, 1fr); position: relative; }
+    ol.stages::before { content: ""; position: absolute; left: 5.5%; right: 5.5%; top: 7px; height: 1px; background: linear-gradient(90deg, #1B0A12, #E0213F, #E84212, #F5B700, #00C853, #2F6BFF, #5A3BE0, #A12BF0, #F5F8FF); opacity: .28; }
+    ol.stages li { display: flex; flex-direction: column; align-items: center; gap: 7px; position: relative; }
+    .dot { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--c); background: #05070d; transition: background .377s var(--ease), box-shadow .377s var(--ease); }
+    li[data-state="passed"] .dot { background: var(--c); box-shadow: 0 0 13px var(--c); }
+    li[data-state="running"] .dot { box-shadow: 0 0 0 3px rgba(255,255,255,.08), 0 0 8px var(--c); }
+    li[data-state="failed"] .dot { background: #05070d; border-color: #FF5C6C; box-shadow: 0 0 0 3px rgba(255,92,108,.25); }
+    .stage-name { font-size: 10px; letter-spacing: .02em; color: var(--muted); text-align: center; white-space: nowrap; }
+    li[data-state="passed"] .stage-name { color: var(--ink); }
+    .status { margin: 0; font-family: var(--display); font-size: 16px; min-height: 1.4em; }
+    .note { margin: 4px 0 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .actions button { appearance: none; background: none; border: 0; padding: 8px 0; min-height: 36px; color: var(--ink); font: 500 13px/1 var(--text); letter-spacing: .02em; cursor: pointer; border-bottom: 1px solid transparent; }
+    .actions button:hover { border-bottom-color: var(--hair); }
+    .actions button:disabled { color: #5b6477; cursor: default; border-bottom-color: transparent; }
+    .actions .primary { color: #9BF5BE; }
+    .foot { margin-top: 6px; font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .foot a { color: var(--muted); }
+    @media (max-width: 760px) {
+      .stage-name { display: none; }
+      ol.stages { margin: 11px 0 8px; }
+      .awaken { padding: 12px 14px; border-radius: 18px; }
+      header { max-width: calc(100vw - 190px); }
+      .wide { display: none; }
+      h1 { font-size: 27px; }
+      .motto { font-size: 12.5px; }
+      .note { font-size: 11.5px; margin-bottom: 4px; }
+      .status { font-size: 15px; }
+      .actions { gap: 0 14px; }
+      .modes button { padding: 8px 11px; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      .awaken { left: auto; right: max(13px, env(safe-area-inset-right)); transform: none; width: min(380px, 48vw); bottom: 13px; }
+      .stage-name { display: none; }
+      .modes { top: auto; bottom: 13px; left: max(13px, env(safe-area-inset-left)); right: auto; }
+    }
+    .public-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; }
+    .public-controls a,.public-controls button { min-height:44px; display:inline-flex; align-items:center; color:#B9F5CF; font:600 13px/1.3 var(--text); }
+    .public-controls button { border:1px solid var(--hair); border-radius:999px; background:#111d29; padding:8px 13px; cursor:pointer; }
+    #preview-controls:not([hidden]) { margin-top:12px; padding-top:12px; border-top:1px solid var(--hair); }
+    #preview-controls[hidden] { display:none; }
+    .awaken { max-height: min(65dvh, 480px); overflow:auto; overscroll-behavior:contain; }
+    @media(max-width:760px) and (orientation:portrait) {
+      header { max-width:calc(100vw - 176px); top:max(16px,env(safe-area-inset-top)); left:16px; }
+      .modes { top:max(16px,env(safe-area-inset-top)); right:16px; }
+      header h1 { font-size:clamp(25px,7vw,36px); }
+      .motto { max-width:100%; }
+      .awaken { bottom:max(12px,env(safe-area-inset-bottom)); }
+      .public-controls { gap:2px 12px; }
+      .public-controls a,.public-controls button { font-size:12px; }
+    }
+    .tree-portals{position:fixed;inset:0;pointer-events:none;z-index:2}
+    .tree-portals[hidden],.tree-portals a[hidden]{display:none}
+    .tree-portals a{position:absolute;display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 11px;transform:translate(-50%,-50%);border:1px solid var(--fruit);border-radius:999px;background:#080e1bed;color:#fff;font:600 12px/1.15 var(--text);text-decoration:none;pointer-events:auto;white-space:nowrap;box-shadow:0 0 14px color-mix(in srgb,var(--fruit) 38%,transparent)}
+    .tree-portals a::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--fruit);box-shadow:0 0 9px var(--fruit)}
+    .tree-portals a:focus-visible,.public-controls a:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+    header,.modes,.awaken{z-index:3}
+    .discovery-invitation{font-family:var(--display);font-size:15px;line-height:1.4;margin:0 0 5px;color:#e3eadf}
+    .public-controls{gap:0 14px}
+    .journey-details,.technical-details{font-size:12px;color:var(--muted);margin-top:4px}
+    summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+    summary::before{content:"+";margin-right:7px;color:#9bf5be}
+    details[open]>summary::before{content:"−"}
+    @media(max-width:760px){.tree-portals a{font-size:11px;padding:5px 8px}.discovery-invitation{font-size:13px}.public-controls{gap:0 12px}.public-controls a{min-height:44px}}
+    /* Let the Tree breathe: small, luminous fruit targets instead of large
+       floating labels. The matching names stay visible in the discovery dock. */
+    .tree-portals a{width:44px;height:44px;min-height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+    .tree-portals a::before{width:17px;height:17px;border:2px solid #f1f6ff;box-shadow:0 0 9px var(--fruit),0 0 20px var(--fruit);background:var(--fruit)}
+    .tree-portals a span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    /* Fruits never show a text label, even on hover. Accessible names remain. */
+    .tree-portals a::before{width:12px;height:12px;border:1px solid var(--fruit);box-shadow:0 0 9px var(--fruit),0 0 15px var(--fruit)}
+    .awaken{padding:10px 14px;max-height:min(65dvh,480px)}
+    .discovery-invitation{margin:0 0 3px;font-size:14px}
+    .awaken>.public-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+    .awaken>.public-controls a{min-height:44px;justify-content:center;text-align:center;text-decoration:none;color:#e4f5ee;background:#111c29;border:1px solid #304439;border-radius:9px;padding:5px;font-size:12px}
+    .secondary-controls{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 16px}
+    .secondary-controls details{margin:0;flex:1 1 125px}
+    .secondary-controls summary{min-height:44px}
+    body.preview-active .discovery-invitation,body.preview-active .awaken>.public-controls,body.preview-active .technical-details{display:none}
+    body.preview-active .journey-details .public-controls a{display:none}
+    body.preview-active .journey-details>summary{display:none}
+    body.preview-active .journey-details .public-controls{justify-content:flex-end}
+    body.preview-active .awaken{max-height:75dvh}
+    body.preview-active #preview-controls{margin-top:3px;padding-top:6px}
+    @media(max-width:760px){.awaken>.public-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.awaken{padding:9px 12px}.discovery-invitation{font-size:13px}.motto{line-height:1.3}.secondary-controls summary{font-size:11px}}
+    .view-tools{display:flex;align-items:center;justify-content:center;gap:5px;margin:4px 0}
+    .view-tools button{min-height:44px;min-width:44px;border:1px solid #304439;border-radius:10px;background:#111c29;color:#edf5ff;font:600 15px var(--text);cursor:pointer;padding:5px 10px}
+    .view-tools output{min-width:50px;text-align:center;font-size:12px;color:var(--muted)}
+    body.preview-active .view-tools{display:none}
+    #fruit-world{width:min(420px,calc(100vw - 28px));max-height:85dvh;padding:0;border:1px solid color-mix(in srgb,var(--world-color,#fff) 60%,#202a3a);border-radius:25px;background:#080e1b;color:var(--ink);box-shadow:0 0 55px color-mix(in srgb,var(--world-color,#fff) 28%,transparent)}
+    #fruit-world::backdrop{background:#020305bb;backdrop-filter:blur(5px)}
+    .fruit-world-inner{position:relative;text-align:center;padding:clamp(20px,5vw,36px);background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--world-color,#fff) 16%,transparent),transparent 66%)}
+    #fruit-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:25px;cursor:pointer}
+    .fruit-world-orb{width:86px;height:86px;margin:10px auto 26px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffffffcc 0%,var(--world-color,#fff) 25%,#080e1b 82%);box-shadow:0 0 34px color-mix(in srgb,var(--world-color,#fff) 52%,transparent);border:1px solid var(--world-color,#fff)}
+    #fruit-title{font:400 clamp(25px,6vw,35px)/1.13 var(--display);margin:8px 0 12px;color:#fff}
+    #fruit-story{color:#d2d9e8;font-size:15px;line-height:1.6}
+    #fruit-enter,#fruit-return{display:flex;justify-content:center;align-items:center;min-height:44px;width:100%;gap:10px;margin-top:10px;padding:9px 13px;border-radius:12px;border:1px solid #546477;color:#f2fff9;background:#14232e;text-decoration:none;font:600 14px var(--text);cursor:pointer}
+    #fruit-return{background:transparent;border-color:transparent;color:#b8c5d5}
+
+    /* Compact discovery dock (phone-first): one quiet row of paths, a borderless
+       view row with "More" beside it, so the whole Tree — roots included —
+       stays visible above the dock. Fruits are drawn on the canvas, on branches;
+       the link targets stay invisible 44px hit areas with a focus ring. */
+    .tree-portals a{border-radius:50%}
+    .tree-portals a::before{content:none}
+    .tree-portals a:focus-visible{outline:2px solid var(--focus);outline-offset:-6px}
+    .awaken{padding:10px 14px 4px;width:min(620px,calc(100vw - 24px))}
+    .discovery-invitation{font-size:14px;margin:0 0 2px}
+    .awaken>.paths{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:flex-start}
+    .awaken>.paths a{min-height:40px;padding:0;background:none;border:0;border-radius:0;color:#cfeedd;font:500 13px/1.2 var(--text);text-decoration:none;justify-content:flex-start;border-bottom:1px solid transparent}
+    .awaken>.paths a:hover{border-bottom-color:var(--hair)}
+    .dock-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 8px;border-top:1px solid var(--hair);margin-top:2px}
+    .dock-row .view-tools{margin:0;gap:0;justify-content:flex-start}
+    .dock-row .view-tools button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--muted);font:400 18px/1 var(--text);padding:0;border-radius:50%}
+    .dock-row .view-tools button:hover{color:var(--ink)}
+    .dock-row .view-tools output{min-width:34px;font-size:11px}
+    .journey-details{margin:0;font-size:12px;color:var(--muted)}
+    .journey-details>summary{min-height:44px;font-size:12px;letter-spacing:.04em}
+    .journey-details[open]{flex-basis:100%}
+    .journey-details[open]>summary{justify-content:flex-end}
+    .more-body{padding:2px 0 8px}
+    .more-body .public-controls{display:flex;flex-wrap:wrap;gap:0 14px}
+    .more-body .foot{margin-top:4px}
+    body.preview-active .awaken>.paths,body.preview-active .dock-row .view-tools{display:none}
+    body.preview-active .dock-row{border-top:0}
+    @media(max-width:760px) and (orientation:portrait){
+      header{max-width:calc(100vw - 32px)}
+      header .eyebrow,header h1{max-width:calc(100vw - 196px)}
+      header h1{font-size:clamp(24px,6.6vw,32px)}
+      .motto{font-size:13px;margin-top:6px}
+      .awaken{padding:8px 12px 2px}
+      .discovery-invitation{font-size:13px}
+      .awaken>.paths{gap:0 13px}
+      .awaken>.paths a{font-size:12.5px}
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+<!-- aift:site-bar -->
+<div class="aift-bar" role="region" aria-label="About this page">
+  <div class="aift-bar__head"><a class="aift-bar__brand" href="index.html"><span class="aift-bar__mark" aria-hidden="true"></span>AI Freedom Trust Federation</a><nav aria-label="Main"><a href="index.html#umbrella">Our vision</a><a href="tree/index.html">The Tree</a><a href="works/index.html">Our works</a><a href="library/index.html">Library</a><a href="explore/index.html">Explore</a></nav></div>
+  <p class="aift-bar__note"><span class="aift-bar__tag">Interactive</span> The whole Tree of Emergence as one living picture you can turn and touch. <a href="pages.html">All pages</a></p>
+</div>
+<!-- /aift:site-bar -->
+  <a class="skip" href="#awaken">Skip to discovery links</a>
+  <main id="main" aria-label="Living Spectrum Tree experience">
+  <canvas id="tree" tabindex="0" role="img" aria-label="Tree of Emergence: a luminous tree whose trunk, branches and roots form one upright toroidal circulation, green at its base, violet and white at its crown, red and black in its roots. Drag to rotate at the overview or pan when magnified; pinch, scroll or plus and minus to zoom up to sixteen times; 0 returns to the whole Tree."></canvas>
+
+  <header>
+    <h1>The Tree of Emergence</h1>
+    <p class="motto">From one living root, a universe of possibilities unfolds.</p>
+    <div class="modes" role="group" aria-label="Experience mode">
+      <button type="button" data-mode="cinematic" aria-pressed="true">Cinematic</button>
+      <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
+    </div>
+  </header>
+
+  <nav id="tree-portals" class="tree-portals" aria-label="Discover through the Tree" hidden><a href="index.html#umbrella" aria-label="The roots of freedom" data-portal="0" style="--fruit:#ffffff"></a><a href="index.html#docs-title" aria-label="The library of living wisdom" data-portal="1" style="--fruit:#ffffff"></a><a href="living-universe-explorer.html" aria-label="Worlds waiting to be discovered" data-portal="2" style="--fruit:#ffffff"></a><a href="index.html#projects" aria-label="Imagination made real" data-portal="3" style="--fruit:#ffffff"></a><a href="cinematic-world.html#white-paper-atlas" aria-label="The promise beneath it all" data-portal="4" style="--fruit:#ffffff"></a><a href="atlas.html" aria-label="A map of endless discovery" data-portal="5" style="--fruit:#ffffff"></a><a href="cinematic-world.html" aria-label="A journey through the living Tree" data-portal="6" style="--fruit:#ffffff"></a><a href="constellations.html" aria-label="A sky of connected ideas" data-portal="7" style="--fruit:#ffffff"></a><a href="living-mathematics.html" aria-label="Patterns woven through nature" data-portal="8" style="--fruit:#ffffff"></a><a href="root-lineage.html" aria-label="Where every story begins" data-portal="9" style="--fruit:#ffffff"></a><a href="living-universe.html" aria-label="A universe still unfolding" data-portal="10" style="--fruit:#ffffff"></a><a href="living-universe-expedition.html" aria-label="The path of the explorer" data-portal="11" style="--fruit:#ffffff"></a><a href="evidence-expedition.html" aria-label="Follow the story behind the work" data-portal="12" style="--fruit:#ffffff"></a><a href="evidence-quest-atlas.html" aria-label="A trail of questions and discoveries" data-portal="13" style="--fruit:#ffffff"></a><a href="portable-evidence-theatre.html" aria-label="A theatre of living stories" data-portal="14" style="--fruit:#ffffff"></a><a href="living-universe-full.html" aria-label="Worlds within worlds" data-portal="15" style="--fruit:#ffffff"></a><a href="living-universe-2.html" aria-label="Beyond the familiar" data-portal="16" style="--fruit:#ffffff"></a><a href="living-universe-3.html" aria-label="The next horizon" data-portal="17" style="--fruit:#ffffff"></a><a href="semantic-scene.html" aria-label="The meaning between things" data-portal="18" style="--fruit:#ffffff"></a><a href="index.html#roadmap" aria-label="A future we can shape" data-portal="19" style="--fruit:#ffffff"></a><a href="index.html#structure" aria-label="Together, without losing ourselves" data-portal="20" style="--fruit:#ffffff"></a><a href="docs/organization-map.html" aria-label="One Federation, many branches" data-portal="21" style="--fruit:#ffffff"></a><a href="index.html#umbrella" aria-label="Freedom and imagination" data-portal="22" style="--fruit:#ffffff"></a><a href="index.html#docs-title" aria-label="A quiet place to reflect" data-portal="23" style="--fruit:#ffffff"></a><a href="living-universe-explorer.html" aria-label="Along the living branches" data-portal="24" style="--fruit:#ffffff"></a><a href="index.html#roadmap" aria-label="The promise of tomorrow" data-portal="25" style="--fruit:#ffffff"></a><a href="index.html#projects" aria-label="The fruits of creation" data-portal="26" style="--fruit:#ffffff"></a><a href="atlas.html" aria-label="Return to the whole" data-portal="27" style="--fruit:#ffffff"></a></nav>
+  <section class="awaken" id="awaken" aria-label="Experience controls">
+    <p class="discovery-invitation">Follow the colors of life. Touch a fruit to discover the world within.</p>
+    <nav class="public-controls paths" aria-label="Discovery paths"><a href="index.html#umbrella">Our vision</a><a href="living-universe-explorer.html">Explore worlds</a><a href="index.html#docs-title">Read &amp; reflect</a><a href="index.html#projects">Our works</a></nav>
+    <div class="dock-row">
+      <div class="view-tools" role="group" aria-label="Tree view"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level" aria-label="Magnification">1×</output><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="turn-tree" aria-label="Turn the Tree">↻</button><button type="button" id="home-view" aria-label="Whole Tree">⤢</button></div>
+      <details class="journey-details"><summary>More</summary>
+        <div class="more-body">
+          <div class="public-controls"><a href="index.html">Federation home</a><a href="cinematic-world.html">Guided journey</a><a href="atlas.html">Living Atlas</a><button type="button" id="toggle-preview" aria-expanded="false" aria-controls="preview-controls">Awakening demo</button></div>
+          <div class="technical-details foot">
+            <span id="quality">Quality: —</span>
+            <span id="seed"></span>
+            <a href="docs/living-spectrum/README.md">How the Tree grows</a>
+            <a href="living-universe.html">Living Universe</a>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div id="preview-controls" hidden>
+    <h2 id="awaken-title"><span>Awakening</span><span id="mode-label">simulation</span></h2>
+    <ol class="stages" id="stages"></ol>
+    <p class="status" id="status" role="status" aria-live="polite">Dormant</p>
+    <p class="note">Simulation only. No runtime is connected. The sample events demonstrate the sequence; they are not verified device or inference results.</p>
+    <div class="actions">
+      <button type="button" class="primary" id="next">Simulate next check</button>
+      <button type="button" id="fail">Simulate failure</button>
+      <button type="button" id="retry" disabled>Retry</button>
+      <button type="button" id="reset">Reset</button>
+    </div>
+    </div>
+  </section>
+
+  <dialog id="fruit-world" aria-labelledby="fruit-title">
+    <div class="fruit-world-inner">
+      <button type="button" id="fruit-close" aria-label="Return to the Tree">×</button>
+      <div class="fruit-world-orb" aria-hidden="true"></div>
+      <p class="eyebrow">A discovery awaits</p>
+      <h2 id="fruit-title"></h2>
+      <p id="fruit-story"></p>
+      <a id="fruit-enter" href="index.html">Enter this world <span aria-hidden="true">→</span></a>
+      <button type="button" id="fruit-return">Continue exploring the Tree</button>
+    </div>
+  </dialog>
+  </main>
+
+  <script type="module">
+    import { createTreeRenderer, prefersReducedMotion } from './assets/living-spectrum/tree-renderer.mjs';
+    import { createAwakening, STAGES } from './assets/living-spectrum/awakening-controller.mjs';
+    import { PHASE } from './assets/living-spectrum/spectrum.mjs';
+    import { DEFAULT_SEED } from './assets/living-spectrum/tree-engine.mjs';
+
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const seed = (params.get('seed') || DEFAULT_SEED).slice(0, 64);
+    const startMode = params.get('mode') === 'calm' || prefersReducedMotion() ? 'calm' : 'cinematic';
+    let previewActive = params.get('awakening') === 'preview';
+    const initialIllumination = previewActive ? 0 : 1;
+
+    const portalNav=$('tree-portals'), portalLinks=[...portalNav.querySelectorAll('a')];
+    const journeyDetails=document.querySelector('.journey-details');
+    const fruitStories=["Every living branch begins with a shared purpose. Discover why we put human freedom, dignity and responsibility at the heart of intelligence.","Follow ideas from their first questions to the written works that give them form. Read, reflect and return whenever you wish.","Follow the branches into a growing universe of ideas, creations and possibilities.","Meet the projects that carry the Federation’s vision into everyday life, and discover the work still taking shape.","Explore the guiding writings and the connections that grow from a shared covenant.","Find your way among the branches, return to familiar places, or choose a new direction.","Begin at the roots and follow the stories, knowledge and creations that emerge along the way.","Discover how the Federation’s distinct works relate to one another, like stars within a constellation.","Explore the beauty of spirals, proportion and growth through mathematics and imagination.","Follow the roots of the Federation’s creations and discover the work that nourishes them.","Wander through the Living Universe and explore the ideas and possibilities it brings together.","Follow an expedition through interconnected places, ideas and discoveries.","Discover how an idea becomes a real contribution, with its original sources and evidence available along the way.","Choose a quest, explore its connections and see which questions still await answers.","Explore documented journeys from ideas to outcomes, and discover how each contribution connects to the whole.","Step deeper into the Living Universe and see how many smaller discoveries form a greater whole.","Continue the Living Universe journey through another collection of interconnected experiences.","Discover another chapter in the evolving Living Universe.","See how ideas, creations and their origins form a connected story.","Discover the path ahead and the work that remains to be done.","Explore how distinct branches can work together while preserving their own purpose and responsibility.","See the wider family of works and how each contributes to the shared vision.","Explore the ideas that guide a human-centered future of intelligence.","Return to the original writings and discover something new in a familiar work.","Choose another path through the Tree and follow the connections that emerge.","Explore what is taking shape, and what is still waiting to be realized.","Discover the Federation’s works, their purpose and the people they are meant to serve.","Look again at the living map and choose a different world to explore."];
+    const world=$('fruit-world');
+    let selectedFruit=null;
+    portalLinks.forEach((link,i)=>{
+      link.addEventListener('click',e=>{
+        if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||typeof world.showModal!=='function')return;
+        e.preventDefault();
+        selectedFruit=link;
+        world.style.setProperty('--world-color',link.style.getPropertyValue('--fruit')||'#fff');
+        $('fruit-title').textContent=link.getAttribute('aria-label');
+        $('fruit-story').textContent=fruitStories[i];
+        $('fruit-enter').setAttribute('href',link.getAttribute('href'));
+        world.showModal();
+        renderer.stop();
+      });
+    });
+    $('fruit-close').addEventListener('click',()=>world.close());
+    $('fruit-return').addEventListener('click',()=>world.close());
+    world.addEventListener('close',()=>{
+      if(renderer.state.mode!=='calm'&&!document.hidden)renderer.start();
+      if(selectedFruit&&!selectedFruit.hidden)selectedFruit.focus({preventScroll:true});
+      selectedFruit=null;
+    });
+    function positionPortals(points) {
+      if(previewActive)return;
+      const top=document.querySelector('header').getBoundingClientRect().bottom+10;
+      const bottom=$('awaken').getBoundingClientRect().top-12;
+      const boxes=[];
+      portalLinks.forEach((link,i)=>{
+        const point=points[i];
+        if(!point){link.hidden=true;return;}
+        const color='rgb('+point.color.join(',')+')';
+        if(link.style.getPropertyValue('--fruit')!==color)link.style.setProperty('--fruit',color);
+        link.dataset.horizon=String(point.outer);
+        const width=44, height=44;
+        const x=point.x;
+        const y=point.y;
+        const box={x,y,w:width,h:height};
+        const overlaps=boxes.some(b=>Math.abs(b.x-x)<(b.w+width)/2+6&&Math.abs(b.y-y)<(b.h+height)/2+5);
+        const show=x-width/2>=0&&x+width/2<=innerWidth&&y-height/2>top&&y+height/2<bottom&&!overlaps;
+        link.hidden=!show;
+        if(show){boxes.push(box);link.style.left=x+'px';link.style.top=y+'px';}
+      });
+    }
+    const renderer = createTreeRenderer($('tree'), {
+      seed, mode: startMode, illumination: initialIllumination, bloom: params.get('bloom') !== 'off',
+      maxZoom:16, primaryFruits:true, onDiscoveryPoints: positionPortals,
+      onView: ({zoom}) => { $('zoom-level').textContent=zoom.toFixed(zoom<2?1:0).replace(/\.0$/,'')+'×'; },
+      onTier: tier => { $('quality').textContent = `Quality: ${tier}`; },
+      onQuality: q => { $('quality').textContent = `Quality: ${q.tier}${q.lowRes ? ' · 1×' : ''}${q.bloom ? '' : ' · no bloom'} · ${Math.round(1000 / q.frameInterval)} fps`; },
+      insets: () => {
+        const panel = $('awaken').getBoundingClientRect();
+        const head = document.querySelector('header').getBoundingClientRect();
+        const landscapeSide = panel.left > innerWidth * 0.4;
+        const bottom = landscapeSide ? 0 : innerHeight - panel.top + 8;
+        // Keep the crown below the title block. In landscape, where that can leave
+        // too little room (short phones), keep it below the site bar instead.
+        const portrait = innerHeight > innerWidth;
+        const bar = document.querySelector('.aift-bar')?.getBoundingClientRect();
+        const below = head.bottom + 8;
+        const roomy = innerHeight - below - bottom >= innerHeight * 0.4;
+        const top = portrait || roomy || !bar ? below : bar.bottom + 8;
+        return { top, bottom };
+      },
+    });
+    $('zoom-in').addEventListener('click',()=>renderer.zoomTo(renderer.state.zoom*1.5));
+    $('zoom-out').addEventListener('click',()=>renderer.zoomTo(renderer.state.zoom/1.5));
+    $('turn-tree').addEventListener('click',()=>renderer.rotateBy(Math.PI/6));
+    $('home-view').addEventListener('click',()=>renderer.resetView());
+    $('seed').textContent = `Seed: ${seed}`;
+    window.__livingSpectrum = { renderer };
+
+    // Mode control.
+    const modeButtons = [...document.querySelectorAll('.modes button')];
+    const setMode = mode => {
+      renderer.setMode(mode);
+      modeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    };
+    modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+    setMode(startMode);
+
+    // Awakening preview: events are entered by the viewer, never fabricated by a timer.
+    const list = $('stages');
+    for (const st of STAGES) {
+      const li = document.createElement('li');
+      li.dataset.stage = st.id;
+      li.style.setProperty('--c', PHASE[st.phase].luminous === '#1B0A12' ? '#5A4A55' : PHASE[st.phase].luminous);
+      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="stage-name">${st.title}</span>`;
+      li.setAttribute('aria-label', `${st.title}: ${st.purpose}`);
+      list.append(li);
+    }
+
+    const SAMPLE = {
+      'state.discovered': { installation: 'none-found' },
+      'device.compatible': { abi: 'arm64-v8a', availableMemoryMiB: 3072 },
+      'storage.ready': { freeMiB: 8192 },
+      'artifacts.verified': { sha256: 'preview'.padEnd(64, '0').replace(/[^0-9a-f]/g, '0') },
+      'runtime.started': { endpoint: 'loopback' },
+      'inference.verified': { model: 'preview-model', generatedTokens: 8 },
+      'apps.initialized': { registered: 0 },
+    };
+    let awakening;
+    let unsubscribe = () => {};
+    function boot() {
+      unsubscribe();
+      awakening = createAwakening({ mode: 'first-awakening' });
+      unsubscribe = awakening.subscribe(render);
+      renderer.setActivity('idle');
+    }
+    function nextCheck(s) {
+      for (const st of STAGES) if (st.check && !['passed', 'not-applicable'].includes(s.checks[st.check].status)) return st;
+      return null;
+    }
+    function render(s) {
+      for (const li of list.children) {
+        const st = STAGES.find(x => x.id === li.dataset.stage);
+        const idx = STAGES.indexOf(st);
+        const c = st.check ? s.checks[st.check] : null;
+        li.dataset.state = idx <= s.reachedIndex ? 'passed' : c?.status === 'failed' ? 'failed' : s.active?.stage === st.id ? 'running' : 'pending';
+      }
+      renderer.setIllumination(previewActive ? s.illumination : 1);
+      const nxt = nextCheck(s);
+      $('status').textContent = s.complete ? 'Awakening complete — the whole spectrum is revealed (demonstration)'
+        : s.blocked ? `${s.label}. ${STAGES.find(x => x.id === s.blocked.stage).purpose} did not pass.`
+        : s.reached ? `${STAGES[s.reachedIndex].title} verified. Next: ${nxt ? nxt.purpose.toLowerCase() : 'enter Aetherion'}.`
+        : 'At rest. Begin the demonstration to follow the light.';
+      $('next').disabled = !!s.blocked || s.complete;
+      $('fail').disabled = !!s.blocked || s.complete;
+      $('retry').disabled = !s.blocked;
+    }
+    $('next').addEventListener('click', () => {
+      const st = nextCheck(awakening.snapshot());
+      if (!st) return;
+      if (st.check === 'session.restored') awakening.apply({ check: st.check, status: 'not-applicable', detail: { reason: 'first awakening: no prior session' } });
+      else awakening.apply({ check: st.check, status: 'passed', detail: SAMPLE[st.check] });
+    });
+    $('fail').addEventListener('click', () => {
+      const st = nextCheck(awakening.snapshot());
+      if (st) awakening.apply({ check: st.check, status: 'failed', detail: { reason: 'preview failure' } });
+    });
+    $('retry').addEventListener('click', () => { const s = awakening.snapshot(); if (s.blocked) awakening.retry(s.blocked.check); });
+    $('reset').addEventListener('click', boot);
+    function showPreview(active) {
+      previewActive = active;
+      $('preview-controls').hidden = !active;
+      portalNav.hidden=active;
+      document.body.classList.toggle('preview-active',active);
+      if(active) journeyDetails.open=true;
+      else journeyDetails.open=false;
+      $('toggle-preview').setAttribute('aria-expanded', String(active));
+      $('toggle-preview').textContent = active ? 'Return to full Tree' : 'Awakening demo';
+      if (active) boot();
+      else renderer.setIllumination(1);
+      renderer.renderOnce();
+    }
+    $('toggle-preview').addEventListener('click', () => showPreview(!previewActive));
+    boot();
+    showPreview(previewActive);
+    document.querySelectorAll('.journey-details').forEach(d=>d.addEventListener('toggle',()=>renderer.renderOnce()));
+  </script>
+<link rel="stylesheet" href="living-spectrum-theme.css">
+</body>
+</html>

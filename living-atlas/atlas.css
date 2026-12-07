@@ -1,0 +1,22 @@
+/* Living Atlas pages — extends ../tree/tree.css and ../connections/connections.css. */
+code{font:13.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#dfe6f7;background:#05080f;border:1px solid var(--line);border-radius:6px;padding:2px 7px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:6px 0 0;font-size:15px}
+.facts dt{color:var(--muted)}.facts dd{margin:0}
+.sure h3{font:600 14.5px/1.3 var(--text);margin:14px 0 0;color:#dfe6f7}
+.sure .note{font-size:13.5px;color:var(--muted)}
+.atlas-type{display:inline-block;align-self:flex-start;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:#7fe3f0;border:1px solid #7fe3f055;background:#0b2629;border-radius:999px;padding:2px 9px}
+.what-kind,.in-tree,.visit,.in-atlas{margin:clamp(28px,5vw,48px) 0}
+.what-kind p{max-width:70ch;color:#cfd7ea}
+.in-tree .relations li{display:block}
+.relations .rel-def{font-size:13.5px;color:var(--muted)}
+.visit ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.visit li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.visit a{font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+.visit .muted{font-size:13.5px;overflow-wrap:anywhere}
+.layers{max-width:900px;margin:clamp(24px,4vw,40px) 0 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.layers h2{font-size:19px}
+.layers dl{margin:0;display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:8px 18px;font-size:15px}
+.layers dt{color:#bff3d6;font-weight:600}.layers dd{margin:0;color:#cfd7ea}
+.cards .on-tree{font-size:13.5px;color:var(--muted)}
+.cards code{align-self:flex-start}
+@media(max-width:760px){.layers dl{grid-template-columns:1fr}.layers dd{margin-bottom:6px}}
