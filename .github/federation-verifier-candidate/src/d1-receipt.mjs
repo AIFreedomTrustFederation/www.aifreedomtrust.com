@@ -13,7 +13,8 @@ function insert(target,other){
   const mismatch=identity.map(k=>k+" IS NOT ?").join(" OR ");
   return "INSERT INTO "+target+" ("+FIELDS.join(", ")+") SELECT ?, ?, ?, ?, ?, ?, ?, ? "+
     "WHERE NOT EXISTS (SELECT 1 FROM "+LEGACY+" WHERE execution_id = ? AND (outcome IS NULL OR outcome NOT IN ('verified_run_metadata','verified_success') OR outcome = ? OR "+mismatch+")) "+
-    "AND NOT EXISTS (SELECT 1 FROM "+other+" WHERE execution_id = ? AND ("+mismatch+")) ON CONFLICT(execution_id) DO NOTHING";
+    "AND NOT EXISTS (SELECT 1 FROM "+other+" WHERE execution_id = ? AND ("+mismatch+")) "+
+    "AND NOT EXISTS (SELECT 1 FROM "+LEGACY+" WHERE id = ? AND execution_id IS NOT ? AND outcome = ?) ON CONFLICT(execution_id) DO NOTHING";
 }
 function validateReceipt(r){
   if(!r||typeof r!=="object"||Array.isArray(r)||Object.keys(r).length!==FIELDS.length||FIELDS.some(k=>!Object.hasOwn(r,k)||typeof r[k]!=="string"))throw new Error("invalid_receipt");
@@ -29,16 +30,17 @@ export async function persistReceipt(db,receipt){
   const values=identity.map(k=>r[k]);
   let results;
   try{results=await db.batch([
-    db.prepare(insert(target,other)).bind(...FIELDS.map(k=>r[k]),r.execution_id,r.outcome,...values,r.execution_id,...values),
+    db.prepare(insert(target,other)).bind(...FIELDS.map(k=>r[k]),r.execution_id,r.outcome,...values,r.execution_id,...values,r.id,r.execution_id,r.outcome),
     db.prepare(select(target)).bind(r.execution_id),
     db.prepare(select(other)).bind(r.execution_id),
-    db.prepare(select(LEGACY)).bind(r.execution_id)
+    db.prepare(select(LEGACY)).bind(r.execution_id),
+    db.prepare("SELECT execution_id FROM "+LEGACY+" WHERE id = ? AND execution_id IS NOT ? AND outcome = ? LIMIT 1").bind(r.id,r.execution_id,r.outcome)
   ]);}catch{throw new Error("d1_write_unconfirmed");}
-  if(!Array.isArray(results)||results.length!==4||results.some(x=>x?.success!==true)||![0,1].includes(results[0].meta?.changes)||results.slice(1).some(x=>!Array.isArray(x.results)||x.results.length>1))throw new Error("d1_write_unconfirmed");
-  const [saved,peer,legacy]=results.slice(1).map(x=>x.results[0]);
+  if(!Array.isArray(results)||results.length!==5||results.some(x=>x?.success!==true)||![0,1].includes(results[0].meta?.changes)||results.slice(1).some(x=>!Array.isArray(x.results)||x.results.length>1))throw new Error("d1_write_unconfirmed");
+  const [saved,peer,legacy,legacyIdCollision]=results.slice(1).map(x=>x.results[0]);
   const conflict=()=>({state:"conflict",execution_id:r.execution_id});
   if([saved,peer,legacy].some(x=>x&&(x.execution_id!==r.execution_id||identity.some(k=>x[k]!==r[k]))))return conflict();
-  if(legacy&&!Object.hasOwn(TABLES,legacy.outcome))return conflict();
+  if(legacyIdCollision||legacy&&!Object.hasOwn(TABLES,legacy.outcome))return conflict();
   // A legacy same-scope row is authoritative for exact retries only.
   const prior=legacy?.outcome===r.outcome?legacy:null;
   if([saved,prior].some(x=>x&&FIELDS.some(k=>x[k]!==r[k])))return conflict();

@@ -86,3 +86,10 @@ test('scope constraint and additive migration preserve existing schema',()=>{
   const fresh=new DatabaseSync(':memory:');fresh.exec(schema);
   assert.equal(fresh.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN (?,?)").get(METADATA_TABLE,ACCEPTANCE_TABLE).n,2);
 });
+
+test('legacy same-scope ID cannot be reused by another execution',async()=>{
+  const s=setup({legacy:[full]});
+  assert.equal((await persistReceipt(s.db,{...full,execution_id:'execution-2'})).state,'conflict');
+  assert.equal(count(s,ACCEPTANCE_TABLE),0);
+  assert.equal(count(s,'verification_receipts'),1);
+});
