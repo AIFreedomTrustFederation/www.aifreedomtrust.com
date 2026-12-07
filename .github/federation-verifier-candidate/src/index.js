@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { authorized, readBoundedJSON, normalize, digest, validId } from './policy.mjs';
 import { LeaseStore, pageArgs, listPage, provenance } from './coordination.mjs';
 import { GitHubAdmission, readAdmissionPolicy, oidcBearer } from './admission.mjs';
+import { RunDispatcher } from './dispatch.mjs';
 const SERVICE='aift-federation-verifier';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class VerifierReceipt extends DurableObject {
@@ -13,10 +14,13 @@ export class VerifierReceipt extends DurableObject {
     sql.exec('CREATE INDEX IF NOT EXISTS receipts_page_v1 ON receipts(created_at,id)');
     this.leases=new LeaseStore(ctx.storage);
     this.admission=new GitHubAdmission(ctx.storage);
+    this.dispatcher=new RunDispatcher(ctx.storage,this.leases);
   }
   async admitGitHubRun(token){
     const policy=readAdmissionPolicy(this.env.OIDC_POLICY_JSON);
-    return this.admission.admit(token,policy);
+    const result=await this.admission.admit(token,policy);
+    if(result.state==='admitted'||result.state==='duplicate')await this.armLeaseAlarm();
+    return result;
   }
   record(data,fingerprint){
     if(data.execution_id.startsWith('ghrun-'))return {conflict:true};
@@ -32,17 +36,19 @@ export class VerifierReceipt extends DurableObject {
   }
   get(id){return this.ctx.storage.sql.exec('SELECT id,execution_id,repository,commit_sha,workflow_run_id,job_id,environment,outcome,artifact_checksum,created_at FROM receipts WHERE execution_id=?',id).toArray()[0]??null;}
   list(limit,cursor){return listPage(this.ctx.storage.sql,limit,cursor);}
-  async armLeaseAlarm(){const next=this.leases.nextExpiry();if(next===null)return;const current=await this.ctx.storage.getAlarm();if(current===null||current>next)await this.ctx.storage.setAlarm(Math.max(Date.now()+1,next));}
+  dispatchConfig(){try{const policy=readAdmissionPolicy(this.env.OIDC_POLICY_JSON),token=this.env.GITHUB_READ_TOKEN;if(typeof token!=='string'||!token.trim()||/[\r\n]/.test(token))return null;return {policy,token};}catch{return null;}}
+  async armLeaseAlarm(){const times=[this.leases.nextExpiry()];if(this.dispatchConfig())times.push(this.dispatcher.nextWake());const due=times.filter(x=>Number.isSafeInteger(x));if(!due.length)return;const next=Math.max(Date.now()+1000,Math.min(...due));const current=await this.ctx.storage.getAlarm();if(current===null||current>next)await this.ctx.storage.setAlarm(next);}
+  async dispatchPending(){const config=this.dispatchConfig();return config?this.dispatcher.poll(config.policy,config.token):{state:'disabled'};}
   async acquireLease(id,ttl){const result=this.leases.acquire(id,ttl);await this.armLeaseAlarm();return result;}
   async changeLease(id,token,fence,operation,value){const result=this.leases.change(id,token,fence,operation,value);await this.armLeaseAlarm();return result;}
-  async alarm(){this.leases.expire();await this.armLeaseAlarm();}
-  async recoverLeases(){const expired=this.leases.expire();await this.armLeaseAlarm();return {expired};}
+  async alarm(){try{this.leases.expire();await this.dispatchPending();}finally{await this.armLeaseAlarm();}}
+  async recoverLeases(){const expired=this.leases.expire();try{return {expired,dispatch:await this.dispatchPending()};}finally{await this.armLeaseAlarm();}}
 }
 function stub(env){return env.VERIFIER.get(env.VERIFIER.idFromName('federation-receipts'));}
 export default {
   async fetch(request,env){
     const path=new URL(request.url).pathname, method=request.method;
-    const route=path==='/evidence'?'evidence':path==='/receipts'||path.startsWith('/receipts/')?'receipts':path==='/health'||path==='/'||path==='/status'?'health':'other';
+    const route=path==='/evidence/oidc'?'oidc-admission':path==='/evidence'?'evidence':path==='/receipts'||path.startsWith('/receipts/')?'receipts':path==='/health'||path==='/'||path==='/status'?'health':'other';
     const executionId=crypto.randomUUID();
     console.log(JSON.stringify({executionId,component:SERVICE,operation:route,sourceCommit:env.SOURCE_COMMIT||'unknown'}));
     if(route==='health'&&method==='GET'){const source=provenance(env);return json({status:source?'ok':'unbound',service:SERVICE,executionId,sourceCommit:source?.commit_sha??null,verification:'not-established'},source?200:503);}
