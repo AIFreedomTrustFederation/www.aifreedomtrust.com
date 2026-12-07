@@ -1,0 +1,79 @@
+"""Read-only live baseline check immediately before authorized Worker deployment."""
+import json
+import os
+import re
+import urllib.request
+
+ACCOUNT = "3f55422f6f8c7dd8b74c8d938597dade"
+WORKER = "aift-federation-verifier"
+NAMESPACE = "dd6d58547bbf457db61e987d792b05b2"
+DATABASE = "0812b1ae-1b1e-49c2-beae-ce01c37dccb7"
+BASE = "/accounts/" + ACCOUNT
+SCRIPT = BASE + "/workers/scripts/" + WORKER
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def need(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+def get(path):
+    token = os.environ["CLOUDFLARE_API_TOKEN"]
+    req = urllib.request.Request("https://api.cloudflare.com/client/v4" + path,
+                                 headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as r:
+            raw = r.read(2_000_001)
+        need(len(raw) <= 2_000_000, "oversized API response")
+        obj = json.loads(raw)
+        need(obj.get("success") is True, "API rejected read")
+        return obj["result"]
+    except Exception:
+        raise ValueError("Cloudflare read failed: " + path) from None
+
+def active(result):
+    deployments = result["deployments"]
+    need(bool(deployments), "no active deployment")
+    versions = deployments[0]["versions"]
+    need(len(versions) == 1 and versions[0]["percentage"] == 100, "traffic split or ambiguous deployment")
+    return versions[0]["version_id"]
+
+def export_ok(runtime):
+    exports = runtime.get("exports")
+    if not isinstance(exports, dict):
+        return False
+    item = exports.get("VerifierReceipt")
+    return (isinstance(item, dict) and item.get("type") == "durable-object"
+            and item.get("storage") == "sqlite" and item.get("state") in (None, "created")
+            and not item.get("container")
+            and {k for k,v in exports.items() if isinstance(v, dict) and v.get("type") == "durable-object"} == {"VerifierReceipt"})
+
+def verify(read, recovery):
+    need(re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", recovery), "invalid recovery UUID")
+    need(active(read(SCRIPT + "/deployments")) == recovery, "active recovery version changed")
+    version = read(SCRIPT + "/versions/" + recovery)
+    runtime = version.get("runtime", {})
+    need(export_ok(runtime), "live declarative SQLite export not confirmed")
+    need(not runtime.get("migration_tag") and not version.get("migration_tag"), "legacy migration tag reported")
+    settings = read(SCRIPT + "/settings")
+    bindings = settings["bindings"]
+    do = [b for b in bindings if b.get("name") == "VERIFIER"]
+    need(len(do) == 1 and do[0].get("type") == "durable_object_namespace" and do[0].get("namespace_id") == NAMESPACE
+         and do[0].get("script_name") in (None, "", WORKER), "existing namespace binding differs")
+    namespaces = read(BASE + "/workers/durable_objects/namespaces?page=1&per_page=100")
+    need(isinstance(namespaces, list) and sum(n.get("id") == NAMESPACE and n.get("use_sqlite") is True for n in namespaces) == 1, "SQLite namespace not confirmed")
+    db = read(BASE + "/d1/database/" + DATABASE)
+    need(db.get("uuid") == DATABASE and db.get("name") == "aift-verification-receipts", "existing D1 database differs")
+    dbb = [b for b in bindings if b.get("name") == "DB"]
+    need(not dbb or (len(dbb) == 1 and dbb[0].get("type") == "d1" and dbb[0].get("id", dbb[0].get("database_id")) == DATABASE), "conflicting existing D1 binding")
+    need(active(read(SCRIPT + "/deployments")) == recovery, "active version changed during baseline check")
+
+if __name__ == "__main__":
+    try:
+        verify(get, os.environ["RECOVERY_VERSION"])
+    except (ValueError, KeyError, TypeError, IndexError) as exc:
+        print("Live baseline rejected:", str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
+        raise SystemExit(1)
+    print("Live declarative export, existing SQLite namespace, D1 identity and active recovery version confirmed.")

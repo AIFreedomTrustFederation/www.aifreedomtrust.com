@@ -63,15 +63,20 @@ jobs:
         env:
           APPROVED_SHA: ${{ inputs.sha }}
           COMMISSIONED_SHA: ${{ vars.VERIFIER_APPROVED_SHA }}
-          MIGRATION_HISTORY: ${{ vars.VERIFIER_CONFIRMED_MIGRATION }}
+          LIFECYCLE: ${{ vars.VERIFIER_CONFIRMED_LIFECYCLE }}
           RECOVERY_VERSION: ${{ vars.VERIFIER_RECOVERY_VERSION }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$APPROVED_SHA" = "$GITHUB_SHA"
           test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
-          test "$MIGRATION_HISTORY" = "v1"
+          test "$LIFECYCLE" = "declarative-sqlite"
           [[ "$RECOVERY_VERSION" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+      - name: Verify live declarative lifecycle and recovery checkpoint
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VERIFIER_CLOUDFLARE_DEPLOY_TOKEN }}
+          RECOVERY_VERSION: ${{ vars.VERIFIER_RECOVERY_VERSION }}
+        run: python3 .github/federation-verifier-candidate/live_baseline.py
       - name: Deploy approved Worker revision
         working-directory: .github/federation-verifier-candidate
         env:

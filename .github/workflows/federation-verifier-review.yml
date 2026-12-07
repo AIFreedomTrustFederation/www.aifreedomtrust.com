@@ -10,7 +10,8 @@
         ".github/workflows/federation-verifier-review.yml",
         "scripts/check_published_site.py",
         "tests/test_check_published_site.py",
-        "tests/test_stage_public_site.py"
+        "tests/test_stage_public_site.py",
+        ".github/workflows/federation-verifier-deploy.yml"
       ]
     }
   },
@@ -65,6 +66,14 @@
         {
           "name": "Verify public staging and secret scanner regressions",
           "run": "python3 -m unittest discover -s tests -p test_check_published_site.py -v\npython3 -m unittest discover -s tests -p test_stage_public_site.py -v"
+        },
+        {
+          "name": "Test live baseline parser without credentials",
+          "working-directory": ".github/federation-verifier-candidate",
+          "env": {
+            "PYTHONDONTWRITEBYTECODE": "1"
+          },
+          "run": "python3 -m unittest -v test_live_baseline"
         },
         {
           "name": "Verify clean checkout",

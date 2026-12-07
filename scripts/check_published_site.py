@@ -46,7 +46,7 @@ SENSITIVE_NAME_PATTERNS = (
 # only in the repository scan, never in a staged publication scan. Any byte
 # change must receive a fresh review; all content checks still apply.
 REVIEWED_INTERNAL_CONFIG = ".github/federation-verifier-candidate/wrangler.toml"
-REVIEWED_INTERNAL_CONFIG_SHA256 = "411b756f2e05b6075c1b2ca7a88bf73620f0757be28320f700b430dc4995c05e"
+REVIEWED_INTERNAL_CONFIG_SHA256 = "e3810661d3b48c071663e5f965f8f7d1eaa4f587dbef092baad6582411639899"
 SECRET_CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b")),

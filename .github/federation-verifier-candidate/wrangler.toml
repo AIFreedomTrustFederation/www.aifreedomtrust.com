@@ -1,4 +1,4 @@
-# Reviewed deployment candidate. Verify the actual live migration history before use.
+# Reviewed deployment candidate. Preserve the existing declarative SQLite namespace.
 name = "aift-federation-verifier"
 main = "src/index.js"
 compatibility_date = "2026-12-07"
@@ -18,10 +18,10 @@ binding = "DB"
 database_name = "aift-verification-receipts"
 database_id = "0812b1ae-1b1e-49c2-beae-ce01c37dccb7"
 
-# Reported by Grok; must be reconciled against live migration metadata.
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["VerifierReceipt"]
+# Existing live SQLite export; no legacy migration or lifecycle operation.
+[exports.VerifierReceipt]
+type = "durable-object"
+storage = "sqlite"
 
 [triggers]
 crons = ["0 * * * *"]
