@@ -1,0 +1,74 @@
+# Genuine GitHub OIDC acceptance workload for the Federation Verifier Worker.
+# Manual dispatch only; OIDC is the only credential (no stored secrets).
+# Tracking: issue #82. Never prints a token; tokens are masked as soon as minted.
+name: Federation Verifier Acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "Exact main commit pinned in OIDC_POLICY_JSON.workflow_sha"
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: federation-verifier-acceptance
+  cancel-in-progress: false
+jobs:
+  oidc-acceptance:
+    # No `environment:` on purpose: the OIDC sub stays repo:...:ref:refs/heads/main,
+    # which is what the policy pins.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERIFIER: https://aift-federation-verifier.aifreedomtrust.workers.dev
+      AUDIENCE: https://aift-federation-verifier.aifreedomtrust.workers.dev
+    steps:
+      - name: Check pinned revision
+        env:
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+          test "$EXPECTED" = "$GITHUB_SHA"
+      - name: Admission, concurrency, replay and expiry checks
+        run: |
+          set -euo pipefail
+          mint() {
+            local t
+            t="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -r .value)"
+            printf '%s' "$t"
+          }
+          claim() { local p; p="$(cut -d. -f2 <<<"$1" | tr '_-' '/+')"; while (( ${#p} % 4 )); do p="$p="; done; base64 -d <<<"$p" | jq -r ".$2"; }
+          # POST with no body at all (the Worker rejects any body with 400 body_not_allowed).
+          post() { curl -sS -o "$RUNNER_TEMP/$2.json" -w '%{http_code}' -X POST \
+                     -H "Authorization: Bearer $1" "$VERIFIER/evidence/oidc"; }
+          ID="ghrun-${GITHUB_REPOSITORY_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "execution_id=$ID" >> "$GITHUB_STEP_SUMMARY"
+          echo "run_id=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT sha=$GITHUB_SHA"
+          A="$(mint)"; echo "::add-mask::$A"
+          B="$(mint)"; echo "::add-mask::$B"
+          echo "token A iat=$(claim "$A" iat) exp=$(claim "$A" exp) jti-hash=$(claim "$A" jti | sha256sum | cut -c1-12)"
+          echo "token B iat=$(claim "$B" iat) exp=$(claim "$B" exp) jti-hash=$(claim "$B" jti | sha256sum | cut -c1-12)"
+          # 1+2: concurrent first admission -> exactly one 201 admitted + one 200 duplicate
+          post "$A" a > "$RUNNER_TEMP/a.code" &
+          codeB="$(post "$B" b)"; wait
+          codeA="$(cat "$RUNNER_TEMP/a.code")"
+          echo "A=$codeA $(jq -c '{state,execution_id,verification}' "$RUNNER_TEMP/a.json")"
+          echo "B=$codeB $(jq -c '{state,execution_id,verification}' "$RUNNER_TEMP/b.json")"
+          test "$(printf '%s\n%s\n' "$codeA" "$codeB" | sort | tr '\n' ' ')" = "200 201 "
+          for f in a b; do test "$(jq -r .execution_id "$RUNNER_TEMP/$f.json")" = "$ID"; done
+          # 3: replay of an already-consumed token -> 409 replayed
+          W="$A"; test "$(jq -r .state "$RUNNER_TEMP/a.json")" = admitted || W="$B"
+          code="$(post "$W" r)"; echo "replay=$code $(cat "$RUNNER_TEMP/r.json")"
+          test "$code" = 409; test "$(jq -r .error "$RUNNER_TEMP/r.json")" = replayed
+          # 4: fresh valid token, unused, presented only after its exp -> 401
+          C="$(mint)"; echo "::add-mask::$C"; EXP="$(claim "$C" exp)"; now="$(date +%s)"
+          echo "token C iat=$(claim "$C" iat) exp=$EXP now=$now; waiting until exp+15s before presenting"
+          sleep "$(( EXP - now + 15 ))"
+          code="$(post "$C" e)"; echo "expired=$code $(cat "$RUNNER_TEMP/e.json")"
+          test "$code" = 401; test "$(jq -r .error "$RUNNER_TEMP/e.json")" = unauthorized
+          echo "All in-run checks passed; post-expiration metadata verification is done by the Worker after this run completes." >> "$GITHUB_STEP_SUMMARY"
