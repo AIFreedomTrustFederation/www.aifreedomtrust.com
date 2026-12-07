@@ -59,7 +59,10 @@ jobs:
           echo "Production serves: ${commit:-unknown}; main is $(git rev-parse HEAD)"
           # A deploy in progress can switch the served release mid-check (false "wrong commit");
           # that deploy's own verify job checks it, so this hour's check stands down.
-          deploying="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloudflare-pages-deploy.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.status != "completed")] | length' || echo 0)"
+          # Only main runs started in the last 3 hours count: pull-request runs deploy previews
+          # (never production), and a run stuck in the queue must not silence the watch forever.
+          since="$(date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+          deploying="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloudflare-pages-deploy.yml/runs?branch=main&per_page=10" --jq "[.workflow_runs[] | select(.status != \"completed\" and .head_branch == \"main\" and .event != \"pull_request\" and .created_at >= \"${since}\")] | length" || echo 0)"
           echo "deploying=${deploying}" >> "$GITHUB_OUTPUT"
           if [ "$deploying" != "0" ]; then echo "::notice::A Cloudflare Pages deploy is running; its verify job checks production. Skipping this check."; fi
       - name: Stage the served release
