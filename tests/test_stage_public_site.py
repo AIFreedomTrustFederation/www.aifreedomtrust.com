@@ -26,6 +26,7 @@ class StagePublicSiteTests(unittest.TestCase):
             "docs/organization-map.html": "x", "scripts/tool.py": "x", "tests/t.py": "x",
             "source/build.py": "x", "release/r.json": "{}", "validation/v.json": "{}",
             ".github/workflows/w.yml": "x", ".aift/a.json": "{}", ".git/config": "x",
+            ".github/federation-verifier-candidate/wrangler.toml": "internal config",
         }
         for name, text in files.items():
             path = self.root / name

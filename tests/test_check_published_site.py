@@ -68,6 +68,32 @@ class PublishedSiteCheckTests(unittest.TestCase):
                 self.assertTrue(checker.check_publication(self.root, [name]))
         self.assertFalse(checker.check_publication(self.root, ["docs/security-and-privacy.md"]))
 
+    def test_reviewed_internal_config_is_exact_and_repository_only(self):
+        name = checker.REVIEWED_INTERNAL_CONFIG
+        original = (ROOT / name).read_bytes()
+        path = self.root / name
+        path.parent.mkdir(parents=True)
+        path.write_bytes(original)
+        self.assertTrue(checker.check_publication(self.root, [name]))
+        self.assertFalse(checker.check_publication(
+            self.root, [name], allow_reviewed_internal_config=True
+        ))
+        other = self.root / "wrangler.toml"
+        other.write_bytes(original)
+        self.assertTrue(checker.check_publication(
+            self.root, ["wrangler.toml"], allow_reviewed_internal_config=True
+        ))
+        path.write_bytes(original + b"\n# changed\n")
+        self.assertTrue(checker.check_publication(
+            self.root, [name], allow_reviewed_internal_config=True
+        ))
+        path.write_bytes(original + b"\n" + b"ghp_" + b"A" * 36)
+        errors = checker.check_publication(
+            self.root, [name], allow_reviewed_internal_config=True
+        )
+        self.assertTrue(any("GitHub token" in error for error in errors))
+        self.assertTrue(any("sensitive-looking" in error for error in errors))
+
     def test_secret_content_fails(self):
         token = "ghp_" + "A" * 36
         (self.root / "notes.md").write_text(f"token {token}", encoding="utf-8")

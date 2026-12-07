@@ -7,7 +7,10 @@
       ],
       "paths": [
         ".github/federation-verifier-candidate/**",
-        ".github/workflows/federation-verifier-review.yml"
+        ".github/workflows/federation-verifier-review.yml",
+        "scripts/check_published_site.py",
+        "tests/test_check_published_site.py",
+        "tests/test_stage_public_site.py"
       ]
     }
   },
@@ -58,6 +61,10 @@
             "WRANGLER_SEND_METRICS": "false"
           },
           "run": "set -euo pipefail\nnpx --yes wrangler@4.171.0 deploy --dry-run --outdir \"$RUNNER_TEMP/verifier-build\" --var \"SOURCE_COMMIT:$GITHUB_SHA\""
+        },
+        {
+          "name": "Verify public staging and secret scanner regressions",
+          "run": "python3 -m unittest discover -s tests -p test_check_published_site.py -v\npython3 -m unittest discover -s tests -p test_stage_public_site.py -v"
         },
         {
           "name": "Verify clean checkout",

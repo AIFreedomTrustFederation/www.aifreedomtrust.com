@@ -14,6 +14,7 @@ Pages publish:
 * sitemap.xml matches scripts/generate_sitemap.py output.
 """
 
+import hashlib
 import re
 import subprocess
 import sys
@@ -41,6 +42,11 @@ SENSITIVE_NAME_PATTERNS = (
     re.compile(r"(^|/)(credentials|secrets?)(\.[a-z]+)?$", re.I),
     re.compile(r"(^|/)wrangler\.(toml|json|jsonc)$"),
 )
+# Exact, reviewed non-secret internal configuration. This exception is permitted
+# only in the repository scan, never in a staged publication scan. Any byte
+# change must receive a fresh review; all content checks still apply.
+REVIEWED_INTERNAL_CONFIG = ".github/federation-verifier-candidate/wrangler.toml"
+REVIEWED_INTERNAL_CONFIG_SHA256 = "411b756f2e05b6075c1b2ca7a88bf73620f0757be28320f700b430dc4995c05e"
 SECRET_CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b")),
@@ -166,14 +172,25 @@ def tracked_files(root: Path) -> list[str]:
     ]
 
 
-def check_publication(root: Path, files: list[str]) -> list[str]:
+def check_publication(
+    root: Path, files: list[str], *, allow_reviewed_internal_config: bool = False
+) -> list[str]:
     failures: list[str] = []
     for name in files:
+        path = root / name
+        reviewed = (
+            allow_reviewed_internal_config
+            and name == REVIEWED_INTERNAL_CONFIG
+            and path.is_file()
+            and not path.is_symlink()
+            and path.resolve() == root.resolve() / name
+            and path.stat().st_size <= 4096
+            and hashlib.sha256(path.read_bytes()).hexdigest() == REVIEWED_INTERNAL_CONFIG_SHA256
+        )
         for pattern in SENSITIVE_NAME_PATTERNS:
-            if pattern.search(name):
+            if pattern.search(name) and not reviewed:
                 failures.append(f"sensitive-looking file would be published: {name}")
                 break
-        path = root / name
         if path.suffix.lower() not in TEXT_SUFFIXES or not path.is_file():
             continue
         if path.stat().st_size > 5_000_000:
@@ -234,7 +251,9 @@ LINK_CHECKED_UNLISTED = ("os/index.html", "gateway/index.html")
 def main(root: Path = ROOT) -> int:
     pages = public_pages(root) + [p for p in LINK_CHECKED_UNLISTED if (root / p).is_file()]
     failures, checked = check_links(root, pages)
-    failures += check_publication(root, tracked_files(root))
+    failures += check_publication(
+        root, tracked_files(root), allow_reviewed_internal_config=root.resolve() == ROOT.resolve()
+    )
     failures += check_headers(root)
     failures += check_sitemap(root)
     if failures:
