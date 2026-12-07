@@ -3,6 +3,7 @@ import { authorized, readBoundedJSON, normalize, digest, validId } from './polic
 import { LeaseStore, pageArgs, listPage, provenance } from './coordination.mjs';
 import { GitHubAdmission, readAdmissionPolicy, oidcBearer } from './admission.mjs';
 import { RunDispatcher } from './dispatch.mjs';
+import { MetadataOutbox, metadataPolicy } from './metadata-outbox.mjs';
 const SERVICE='aift-federation-verifier';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class VerifierReceipt extends DurableObject {
@@ -15,6 +16,7 @@ export class VerifierReceipt extends DurableObject {
     this.leases=new LeaseStore(ctx.storage);
     this.admission=new GitHubAdmission(ctx.storage);
     this.dispatcher=new RunDispatcher(ctx.storage,this.leases);
+    this.outbox=new MetadataOutbox(ctx.storage);
   }
   async admitGitHubRun(token){
     const policy=readAdmissionPolicy(this.env.OIDC_POLICY_JSON);
@@ -34,11 +36,12 @@ export class VerifierReceipt extends DurableObject {
       return {created:true,id};
     });
   }
-  get(id){return this.ctx.storage.sql.exec('SELECT id,execution_id,repository,commit_sha,workflow_run_id,job_id,environment,outcome,artifact_checksum,created_at FROM receipts WHERE execution_id=?',id).toArray()[0]??null;}
+  get(id){return this.ctx.storage.sql.exec('SELECT id,execution_id,repository,commit_sha,workflow_run_id,job_id,environment,outcome,artifact_checksum,verification_outcome,created_at FROM receipts WHERE execution_id=?',id).toArray()[0]??null;}
   list(limit,cursor){return listPage(this.ctx.storage.sql,limit,cursor);}
   dispatchConfig(){try{const policy=readAdmissionPolicy(this.env.OIDC_POLICY_JSON),token=this.env.GITHUB_READ_TOKEN;if(typeof token!=='string'||!token.trim()||/[\r\n]/.test(token))return null;return {policy,token};}catch{return null;}}
-  async armLeaseAlarm(){const times=[this.leases.nextExpiry()];if(this.dispatchConfig())times.push(this.dispatcher.nextWake());const due=times.filter(x=>Number.isSafeInteger(x));if(!due.length)return;const next=Math.max(Date.now()+1000,Math.min(...due));const current=await this.ctx.storage.getAlarm();if(current===null||current>next)await this.ctx.storage.setAlarm(next);}
-  async dispatchPending(){const config=this.dispatchConfig();return config?this.dispatcher.poll(config.policy,config.token):{state:'disabled'};}
+  async armLeaseAlarm(){const times=[this.leases.nextExpiry()];if(this.dispatchConfig())times.push(this.dispatcher.nextWake());const persistence=this.persistenceConfig();if(persistence)times.push(this.outbox.nextWake());const due=times.filter(x=>Number.isSafeInteger(x));if(!due.length)return;const next=Math.max(Date.now()+1000,Math.min(...due));const current=await this.ctx.storage.getAlarm();if(current===null||current>next)await this.ctx.storage.setAlarm(next);}
+  persistenceConfig(){try{const policy=metadataPolicy(readAdmissionPolicy(this.env.OIDC_POLICY_JSON));return policy&&this.env.DB?{policy,db:this.env.DB}:null;}catch{return null;}}
+  async dispatchPending(){const config=this.dispatchConfig();const dispatch=config?await this.dispatcher.poll(config.policy,config.token):{state:'disabled'};const persistence=this.persistenceConfig();const outbox=persistence?await this.outbox.poll(persistence.policy,persistence.db):{state:'disabled'};return {dispatch,outbox};}
   async acquireLease(id,ttl){const result=this.leases.acquire(id,ttl);await this.armLeaseAlarm();return result;}
   async changeLease(id,token,fence,operation,value){const result=this.leases.change(id,token,fence,operation,value);await this.armLeaseAlarm();return result;}
   async alarm(){try{this.leases.expire();await this.dispatchPending();}finally{await this.armLeaseAlarm();}}

@@ -5,7 +5,7 @@ export const FIELDS=["id","execution_id","repository","commit_sha","workflow_run
 function validateReceipt(r){
   if(!r||typeof r!=="object"||Array.isArray(r)||Object.keys(r).length!==FIELDS.length||FIELDS.some(k=>!Object.hasOwn(r,k)||typeof r[k]!=="string"))throw new Error("invalid_receipt");
   const id=/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-  if(!id.test(r.id)||!id.test(r.execution_id)||!/^AIFreedomTrustFederation\/[A-Za-z0-9_.-]{1,100}$/.test(r.repository)||!/^[a-f0-9]{40}$/.test(r.commit_sha)||!/^[1-9]\d{0,15}$/.test(r.workflow_run_id)||!Number.isSafeInteger(Number(r.workflow_run_id))||r.outcome!=="verified_success"||!/^[a-f0-9]{64}$/.test(r.evidence_hash)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.verified_at)||!Number.isFinite(Date.parse(r.verified_at))||new Date(r.verified_at).toISOString()!==r.verified_at)throw new Error("invalid_receipt");
+  if(!id.test(r.id)||!id.test(r.execution_id)||!/^AIFreedomTrustFederation\/[A-Za-z0-9_.-]{1,100}$/.test(r.repository)||!/^[a-f0-9]{40}$/.test(r.commit_sha)||!/^[1-9]\d{0,15}$/.test(r.workflow_run_id)||!Number.isSafeInteger(Number(r.workflow_run_id))||!["verified_success","verified_run_metadata"].includes(r.outcome)||!/^[a-f0-9]{64}$/.test(r.evidence_hash)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.verified_at)||!Number.isFinite(Date.parse(r.verified_at))||new Date(r.verified_at).toISOString()!==r.verified_at)throw new Error("invalid_receipt");
   return Object.fromEntries(FIELDS.map(k=>[k,r[k]]));
 }
 export async function persistReceipt(db,receipt){
