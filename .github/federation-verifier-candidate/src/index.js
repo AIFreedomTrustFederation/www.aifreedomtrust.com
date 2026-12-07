@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { authorized, readBoundedJSON, normalize, digest, validId } from './policy.mjs';
 import { LeaseStore, pageArgs, listPage, provenance } from './coordination.mjs';
+import { GitHubAdmission, readAdmissionPolicy, oidcBearer } from './admission.mjs';
 const SERVICE='aift-federation-verifier';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class VerifierReceipt extends DurableObject {
@@ -11,8 +12,14 @@ export class VerifierReceipt extends DurableObject {
     sql.exec('CREATE TABLE IF NOT EXISTS receipt_fingerprints (execution_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)');
     sql.exec('CREATE INDEX IF NOT EXISTS receipts_page_v1 ON receipts(created_at,id)');
     this.leases=new LeaseStore(ctx.storage);
+    this.admission=new GitHubAdmission(ctx.storage);
+  }
+  async admitGitHubRun(token){
+    const policy=readAdmissionPolicy(this.env.OIDC_POLICY_JSON);
+    return this.admission.admit(token,policy);
   }
   record(data,fingerprint){
+    if(data.execution_id.startsWith('ghrun-'))return {conflict:true};
     const sql=this.ctx.storage.sql;
     return this.ctx.storage.transactionSync(()=>{
       const old=sql.exec('SELECT id FROM receipts WHERE execution_id=?',data.execution_id).toArray()[0];
@@ -39,10 +46,16 @@ export default {
     const executionId=crypto.randomUUID();
     console.log(JSON.stringify({executionId,component:SERVICE,operation:route,sourceCommit:env.SOURCE_COMMIT||'unknown'}));
     if(route==='health'&&method==='GET'){const source=provenance(env);return json({status:source?'ok':'unbound',service:SERVICE,executionId,sourceCommit:source?.commit_sha??null,verification:'not-established'},source?200:503);}
+    if(path==='/evidence/oidc'&&method==='POST'){
+      const token=oidcBearer(request);if(!token)return json({error:'unauthorized'},401);
+      if(request.body!==null)return json({error:'body_not_allowed'},400);
+      try{const result=await stub(env).admitGitHubRun(token);if(result.state==='conflict'||result.state==='replayed')return json({error:result.state},409);return json({...result,verification:'pending'},result.state==='admitted'?201:200);}
+      catch(e){const code=e?.message;if(code==='oidc_policy_invalid'||code==='oidc_keys_unavailable'||code==='admission_disabled')return json({error:'admission_unavailable'},503);if(typeof code==='string'&&code.startsWith('oidc_'))return json({error:'unauthorized'},401);return json({error:'storage_unavailable'},503);}
+    }
     if(route==='evidence'&&method==='POST'){
       if(!await authorized(request,env.EVIDENCE_WRITE_TOKEN))return json({error:'unauthorized'},401);
       let data;
-      try{data=normalize(await readBoundedJSON(request));}catch(e){return json({error:e.message==='too_large'?'too_large':'invalid_body'},e.message==='too_large'?413:400);}
+      try{data=normalize(await readBoundedJSON(request));if(data.execution_id.startsWith('ghrun-'))throw new Error('invalid_body');}catch(e){return json({error:e.message==='too_large'?'too_large':'invalid_body'},e.message==='too_large'?413:400);}
       try{const hash=await digest(data);const result=await stub(env).record({...data,environment:'github-submission',outcome:'submitted',verification_outcome:'pending'},hash);return result.conflict?json({error:'execution_conflict'},409):json({...result,verification:'pending'},result.created?201:200);}catch{ return json({error:'storage_unavailable'},503);}
     }
     if(route==='receipts'&&method==='GET'){
