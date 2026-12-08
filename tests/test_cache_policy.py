@@ -125,6 +125,14 @@ class CachePolicyTests(unittest.TestCase):
             shutil.rmtree(tmp)
         self.assertEqual(hits, [], "service worker registration found; review docs/cache-policy.md first")
 
+    def test_identity_entry_has_strict_non_caching_policy(self):
+        for path in ("/login", "/login.html"):
+            h = headers_for(path, self.rules)
+            self.assertEqual(h["cache-control"], "no-store")
+            self.assertEqual(h["referrer-policy"], "no-referrer")
+            for directive in ("default-src 'none'", "form-action 'none'", "frame-ancestors 'none'"):
+                self.assertIn(directive, h["content-security-policy"])
+
     def test_detects_joined_cache_control(self):
         self.assertTrue(vp.cache_problems("/", "public, max-age=3600, public, max-age=0, must-revalidate"))
 
