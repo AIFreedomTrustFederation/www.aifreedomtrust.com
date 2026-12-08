@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { AccountsLogic } from '../src/accounts.mjs';
+import { TestEmailSender } from '../src/email.mjs';
 
 function makeStorage() {
   const db = new DatabaseSync(':memory:');
@@ -27,13 +28,31 @@ function makeStorage() {
 function setup() {
   let now = 1_700_000_000_000;
   let n = 0;
+  let emailN = 0;
   const clock = () => now;
   const uuid = () => `id-${String(++n).padStart(4, '0')}`;
-  const store = new AccountsLogic(makeStorage(), { clock, uuid, iterations: 100000, ttlMs: 12 * 3600 * 1000 });
+  const mail = new TestEmailSender();
+  const store = new AccountsLogic(makeStorage(), { clock, uuid, iterations: 100000, ttlMs: 12 * 3600000, emailSender: mail, emailBaseUrl: 'https://mail.example.test' });
+  // FIAM-03 registration requires a verified email. The test helper keeps the
+  // existing unit-test intent (account + login) by completing the verification
+  // step through the same test double; the adversarial flows are covered in
+  // tests/email-verification.test.mjs.
+  async function register(username, password, options = {}) {
+    const email = options.email || `user-${username}-${++emailN}@example.test`;
+    const result = await store.register({ username, password, email }, options.ip || '203.0.113.7');
+    if (options.verify !== false) {
+      const message = mail.latest(email);
+      assert.ok(message, 'expected a verification message');
+      const token = new URL(message.url).hash.split('=')[1];
+      await store.verifyEmail({ token });
+    }
+    const row = store.sql.exec('SELECT id FROM accounts_v1 WHERE username = ?', username).toArray()[0];
+    return { ...result, username, accountId: row?.id ?? null, email };
+  }
   return {
-    store, clock, uuid,
+    store, mail, clock, uuid,
     advance(ms) { now += ms; },
-    async register(username, password) { return store.register({ username, password }, '203.0.113.7'); },
+    register,
     async login(username, password) { return store.login({ username, password }); },
   };
 }
@@ -131,14 +150,14 @@ test('registration rate limited per ip per hour', async () => {
   const s = setup();
   for (let i = 0; i < 10; i++) await s.register(`user-${i}`, 'a-strong-password-7');
   await assert.rejects(
-    () => s.store.register({ username: 'user-11', password: 'a-strong-password-7' }, '203.0.113.7'),
+    () => s.store.register({ username: 'user-11', password: 'a-strong-password-7', email: 'user-11@example.test' }, '203.0.113.7'),
     (e) => e.code === 'rate_limited' && e.status === 429,
   );
   // A different address is unaffected.
-  const ok = await s.store.register({ username: 'other-ip', password: 'a-strong-password-7' }, '198.51.100.9');
-  assert.equal(ok.username, 'other-ip');
+  const ok = await s.store.register({ username: 'other-ip', password: 'a-strong-password-7', email: 'other-ip@example.test' }, '198.51.100.9');
+  assert.equal(ok.status, 'pending_verification');
   s.advance(61 * 60 * 1000);
-  const again = await s.store.register({ username: 'user-11', password: 'a-strong-password-7' }, '203.0.113.7');
+  const again = await s.register('user-11', 'a-strong-password-7');
   assert.equal(again.username, 'user-11');
 });
 

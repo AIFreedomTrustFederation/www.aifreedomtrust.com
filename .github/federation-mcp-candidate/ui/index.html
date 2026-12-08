@@ -96,6 +96,9 @@
       <form id="auth-form" autocomplete="on">
         <label for="username">Username</label>
         <input id="username" name="username" required minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{2,31}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. river-writer">
+        <label for="email" id="email-label" hidden>Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.test" hidden aria-describedby="email-help">
+        <p class="hint-line" id="email-help" hidden>Used to verify your address and to reset your password if you forget it.</p>
         <label for="password">Password</label>
         <div class="secret">
           <input id="password" name="password" type="password" required minlength="10" maxlength="1024" autocomplete="new-password" placeholder="at least 10 characters" aria-describedby="password-help">
@@ -105,34 +108,59 @@
           <p id="password-help" class="hint-line" role="status" aria-live="polite">Your device’s password manager can save and fill this.</p>
           <button type="button" id="password-generate" class="linkish">Suggest a strong password</button>
         </div>
-        <p class="consent" id="consent">Creating an account stores your username, a salted hash of your password and the work you save. No email address, cookies or tracking; sign-ups are counted per network address each hour to limit abuse. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a></p>
+        <p class="consent" id="consent">Creating an account stores your username, your email address, a salted hash of your password and the work you save. We use the email address only to send a verification link and password-reset link; we do not use it for marketing. No tracking cookies run in this app. Sign-ups are counted per network address each hour to limit abuse. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a></p>
         <button type="submit" id="auth-submit" class="primary">Create account</button>
         <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
-        <p class="alt-row" id="recover-row"><button type="button" class="linkish" id="recover-open">Forgot your password? Use your recovery key</button></p>
+        <div id="verify-pending" hidden>
+          <p class="hint-line" id="verify-pending-text">We sent a verification link to your email. It expires in 30 minutes.</p>
+          <button type="button" id="verify-resend" class="linkish">Resend verification email</button>
+        </div>
+        <p class="alt-row" id="recover-row"><button type="button" class="linkish" id="recover-open">Forgot your password? Use your recovery key or an email link</button></p>
       </form>
       <form id="recover-form" class="recover" hidden aria-labelledby="recover-title" autocomplete="off">
         <h2 id="recover-title" class="panel-title">Recover your account</h2>
-        <p class="hint-line">Enter the recovery key you saved when you set it up, then choose a new password. The key works once, and every device signed in to your account will be signed out.</p>
-        <label for="recover-key">Recovery key</label>
+        <p class="hint-line" id="recover-intro">Choose how you want to reset your password.</p>
+        <div class="tabs small-tabs" role="tablist" aria-label="Recovery method">
+          <button type="button" role="tab" id="recover-key-tab" aria-selected="true">Recovery key</button>
+          <button type="button" role="tab" id="recover-email-tab" aria-selected="false">Email link</button>
+        </div>
+
+        <div id="recover-key-panel">
+          <p class="hint-line">Enter the recovery key you saved when you set it up, then choose a new password. The key works once, and every device signed in to your account will be signed out.</p>
+          <label for="recover-key">Recovery key</label>
           <div class="secret">
             <input id="recover-key" name="recoveryKey" class="mono" type="password" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="recover-key-help">
             <button type="button" class="reveal" data-reveal="recover-key" data-reveal-label="recovery key" aria-pressed="false" aria-label="Show recovery key">Show</button>
           </div>
           <p class="hint-line" id="recover-key-help">43 letters, digits, hyphens and underscores.</p>
-        <label for="recover-password">New password</label>
-        <div class="secret">
-          <input id="recover-password" name="newPassword" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
-          <button type="button" class="reveal" data-reveal="recover-password" aria-pressed="false" aria-label="Show new password">Show</button>
         </div>
-        <label for="recover-confirm">Confirm new password</label>
-        <input id="recover-confirm" name="confirmation" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
+
+        <div id="recover-email-panel" hidden>
+          <p class="hint-line">If you have a verified email address, we can send a reset link. It expires in 30 minutes.</p>
+          <label for="recover-email">Email address</label>
+          <input id="recover-email" name="email" type="email" autocomplete="email" required maxlength="254">
+          <button type="button" id="recover-email-send" class="primary">Send reset link</button>
+          <p class="hint-line" id="recover-email-msg" role="status" aria-live="polite"></p>
+        </div>
+
+        <input id="reset-token" type="hidden">
+
+        <div id="recover-password-panel">
+          <label for="recover-password">New password</label>
+          <div class="secret">
+            <input id="recover-password" name="newPassword" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
+            <button type="button" class="reveal" data-reveal="recover-password" aria-pressed="false" aria-label="Show new password">Show</button>
+          </div>
+          <label for="recover-confirm">Confirm new password</label>
+          <input id="recover-confirm" name="confirmation" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
+        </div>
         <button type="submit" id="recover-submit" class="primary">Reset password</button>
         <p class="msg" id="recover-msg" role="status" aria-live="polite"></p>
         <p class="alt-row"><button type="button" class="linkish" id="recover-cancel">Back to sign in</button></p>
       </form>
       <p class="or"><span>or</span></p>
       <a class="guest" href="https://aifreedomtrust.com/">Continue as a guest</a>
-      <p class="fine">Username accounts work today. Passkeys, two-factor sign-in, verified email and email recovery are not yet available. If you forget your password, only a recovery key you set up beforehand can restore access.</p>
+      <p class="fine">Username accounts work today. Email verification and email-based password recovery are available when the gateway is configured with an email sender; the production email provider, config and owner are the live prerequisite. Passkeys, two-factor sign-in and recovery codes are not yet available. If you forget your password, use the email link or a recovery key you set up beforehand.</p>
     </div>
   </section>
 
@@ -160,6 +188,21 @@
       </form>
     </section>
 
+    <section class="sec" aria-labelledby="sec-email">
+      <h3 id="sec-email">Email <span class="state" id="email-state">Checking…</span></h3>
+      <p class="sec-lede">Email verification and recovery links are sent by the gateway’s email sender. The account email stays the current one until you confirm a change.</p>
+      <p class="hint-line" id="email-status"></p>
+      <form id="email-change-form" class="sec-form">
+        <label>New email address <input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.test"></label>
+        <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <div class="sec-actions">
+          <button type="submit">Send confirmation link</button>
+          <button type="submit" id="email-resend" name="action" value="resend" class="linkish" hidden>Resend verification email</button>
+        </div>
+      </form>
+      <p class="hint-line" id="email-change-msg" role="status" aria-live="polite"></p>
+    </section>
+
     <section class="sec" aria-labelledby="sec-password">
       <h3 id="sec-password">Password</h3>
       <p class="sec-lede">Changing your password signs out every session, including this one.</p>
@@ -183,7 +226,7 @@
       </form>
       <div id="recovery-reveal" class="key-reveal" hidden>
         <p><b>Save this recovery key now.</b> It will not be shown again. Keep it in your password manager or on paper, somewhere only you can reach. Anyone holding it can reset your password.</p>
-        <p id="recovery-key" class="key" tabindex="0" aria-label="Your recovery key, shown once"></p>
+        <output id="recovery-key" class="key" aria-label="Your recovery key"></output>
         <div class="sec-actions">
           <button type="button" id="recovery-copy">Copy</button>
           <button type="button" id="recovery-done" class="primary">I have saved it</button>
@@ -202,7 +245,6 @@
       <ul class="later">
         <li><b>Passkeys and device sign-in</b><span class="state">Not yet available</span></li>
         <li><b>Two-factor authentication</b><span class="state">Not yet available</span></li>
-        <li><b>Verified email and email recovery</b><span class="state">Not yet available</span></li>
         <li><b>Account activity history</b><span class="state">Not yet available</span></li>
         <li><b>Whole-account export</b><span class="state">Not yet available</span></li>
       </ul>

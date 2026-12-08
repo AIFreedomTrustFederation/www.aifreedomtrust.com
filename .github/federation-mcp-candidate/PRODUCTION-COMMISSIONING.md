@@ -55,7 +55,9 @@ gh api repos/AIFreedomTrustFederation/www.aifreedomtrust.com/commits/$SHA/check-
    choice: keep a reviewer for the first commissioning; routine releases are
    meant to run without manual approval once `MCP_AUTO_DEPLOY` is enabled.
 3. **Environment secret** `MCP_CLOUDFLARE_DEPLOY_TOKEN` = the token from step 1.
-4. **Variables** (environment or repository level):
+4. **FIAM-03 email sender (owner; not configured by this branch)** — see
+   “FIAM-03 email prerequisite” below. Do not set a test double in production.
+5. **Variables** (environment or repository level):
    - `MCP_CONFIRMED_LIFECYCLE=declarative-sqlite` (the worker declares only the
      two SQLite Durable Object classes `AccountStore` and `WorkspaceStore`; no
      legacy migration, no other bindings, no secrets at runtime);
@@ -71,13 +73,19 @@ Before the first deploy confirm there is no existing worker named
 gh workflow run federation-mcp-deploy.yml --ref main -f sha="$SHA" -f confirm=DEPLOY
 ```
 
-The run: regression tests + Wrangler dry-run → (environment protection) →
-records the currently deployed version as the recovery version → deploys with
-`SOURCE_COMMIT=$SHA` → requires `/health` to report exactly `$SHA` → runs the
-live two-account acceptance (`scripts/mcp_acceptance.py`, 62 checks) → runs the
-Playwright browser end-to-end of the public web app (sign-up, book, chapter,
-edit/save, illustration upload, Aetherion, PDF/DOCX/EPUB/Markdown downloads,
-persistence, second-author isolation) → uploads the evidence artifact.
+The run: regression tests + Wrangler dry-run → (environment protection) → records the currently deployed version as the recovery version → deploys with `SOURCE_COMMIT=$SHA` → requires `/health` to report exactly `$SHA` → runs the live two-account acceptance (`scripts/mcp_acceptance.py`, including the FIAM-03 verification/recovery checks when the email sender is configured and links can be observed) → runs the Playwright browser end-to-end of the public web app (sign-up, book, chapter, edit/save, illustration upload, Aetherion, PDF/DOCX/EPUB/Markdown downloads, persistence, second-author isolation) → uploads the evidence artifact.
+
+## FIAM-03 email prerequisite (exact; not satisfied by this branch)
+
+The gateway can send only through a configured sender; with no sender it fails closed with `email_sender_unavailable` (or `email_base_url_missing` if the public origin is unset) rather than pretending delivery happened. To support live verification/recovery, the owner must provide and record:
+
+1. **Provider** (for example Postmark, Resend, SES or Mailgun) with a verified sending domain and a verified sender address, plus bounce/complaint handling and delivery monitoring. The provider owns the inbox; the gateway does not.
+2. **HTTPS webhook URL** the gateway can POST to (`EMAIL_WEBHOOK_URL`), using the provider's email/webhook API. Plain HTTP is rejected by the sender unless the explicit local-only `EMAIL_WEBHOOK_ALLOW_HTTP=1` is set; do not use that in production.
+3. **Credential**: a shared signing secret stored as a Worker secret (`EMAIL_WEBHOOK_SECRET`, HMAC-SHA256 in `X-AIFT-Signature`) or a bearer token (`EMAIL_WEBHOOK_TOKEN`). Use `wrangler secret put EMAIL_WEBHOOK_SECRET`; never commit it. A webhook URL without either credential is misconfigured and fails closed.
+4. **Public link origin**: `EMAIL_PUBLIC_BASE_URL` set to the canonical public origin (for example `https://booksmith.aifreedomtrust.com`) so `#verify-email=`, `#reset-password=` and `#confirm-email=` links are absolute. `EMAIL_FROM` must be a sender the domain has verified.
+5. **Owner/acceptance**: the named provider account owner, the secret-handling owner, and a live acceptance run against the deployed SHA that captures or observes one verification and one reset link, proves single-use/expiry/replay behavior, and records the exact SHA. Until that run exists, no production email delivery or verified-email availability is claimed.
+
+`/health` reports `email.delivery` as `configured` only when a sender with a credential is present; it is `not_configured` otherwise. The `TestEmailSender` is selected only by `EMAIL_SENDER=test` plus `EMAIL_TEST_DOUBLES=1` and must never be set in a production environment.
 
 ## Routine releases (no manual intervention)
 
@@ -126,6 +134,7 @@ acceptance and browser runs are the operational evidence.
 ## Not claimed
 
 - No custom-domain route (`/mcp/*` on aifreedomtrust.com) — a separate owner act.
+- No email provider, verified sending domain, webhook credential or production email delivery is commissioned by this source change; the FIAM-03 sender is a candidate seam and `/health` reports `not_configured` until the owner configures it.
 - Hosted Aetherion drafting uses only the Worker's Workers AI binding
   (`[ai] binding = "AI"`, no key or secret); commands stay deterministic. Live
   acceptance runs with `--require-hosted-ai`.

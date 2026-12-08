@@ -4,7 +4,7 @@
 // The token lives in sessionStorage (this tab only); all rendering uses
 // textContent and DOM nodes only (no HTML string injection).
 const $ = (id) => document.getElementById(id);
-const state = { token: sessionStorage.getItem('bs.token'), user: sessionStorage.getItem('bs.user'), book: null, chapter: null, mode: 'signup', rpc: 0, chatCtx: {} };
+const state = { token: sessionStorage.getItem('bs.token'), user: sessionStorage.getItem('bs.user'), book: null, chapter: null, mode: 'signup', recoverMode: 'key', pendingEmail: null, rpc: 0, chatCtx: {} };
 
 class ApiError extends Error { constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); } }
 
@@ -14,7 +14,7 @@ async function api(path, { method = 'GET', body } = {}) {
   const requestToken = state.token;
   if (requestToken) headers.authorization = `Bearer ${requestToken}`;
   const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', cache: 'no-store' });
-  const data = res.status === 202 ? null : await res.json().catch(() => null);
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && requestToken && state.token === requestToken && !['invalid_password', 'invalid_credentials'].includes(data?.code)) signOut(true);
     throw new ApiError(data?.code || data?.error?.code || `http_${res.status}`, data?.error?.message || data?.error || data?.message || `request failed (${res.status})`);
@@ -75,12 +75,13 @@ function setMode(mode) {
   $('auth-form').hidden = recovering; $('recover-form').hidden = !recovering;
   document.querySelector('#auth .tabs').hidden = recovering;
   $('consent').hidden = mode !== 'signup'; $('recover-row').hidden = mode !== 'signin';
+  $('email-label').hidden = mode !== 'signup'; $('email').hidden = mode !== 'signup'; $('email-help').hidden = mode !== 'signup';
+  $('email').required = mode === 'signup';
+  $('verify-pending').hidden = true;
+  state.pendingEmail = null;
   if (!recovering) $('recover-form').reset();
   $('tab-signup').setAttribute('aria-selected', String(mode === 'signup'));
   $('tab-signin').setAttribute('aria-selected', String(mode === 'signin'));
-  // Roving tabindex: only the selected tab is in the Tab order; arrows move between tabs.
-  $('tab-signup').tabIndex = mode === 'signup' ? 0 : -1;
-  $('tab-signin').tabIndex = mode === 'signup' ? -1 : 0;
   $('auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   $('password-generate').hidden = mode !== 'signup';
@@ -116,18 +117,49 @@ function resetReveals() {
   for (const b of document.querySelectorAll('[data-reveal]')) applyReveal(b, false);
 }
 
-// Recovery: the key goes straight from the field into one POST body. It is never
-// stored, logged, put in a URL or kept in state, and the form is cleared at once.
+function setRecoverMode(mode) {
+  state.recoverMode = mode;
+  $('recover-key-panel').hidden = mode !== 'key';
+  $('recover-email-panel').hidden = mode !== 'email';
+  $('recover-password-panel').hidden = mode === 'email';
+  $('recover-submit').hidden = mode === 'email';
+  $('recover-key-tab').setAttribute('aria-selected', String(mode === 'key'));
+  $('recover-email-tab').setAttribute('aria-selected', String(mode === 'email'));
+  $('recover-intro').textContent = mode === 'email'
+    ? 'We will send a reset link if the address is verified.'
+    : mode === 'token'
+      ? 'Choose a new password using the link we emailed.'
+      : 'Enter the recovery key you saved when you set it up, then choose a new password.';
+  $('recover-key').required = mode === 'key';
+  if (mode !== 'token') $('reset-token').value = '';
+  if (mode === 'token') { $('recover-key').value = ''; $('recover-email').value = ''; $('recover-password').focus(); }
+}
+
+// Recovery: the key or the emailed token goes straight from the field into one
+// POST body. It is never stored, logged, put in a URL or kept in state, and the
+// form is cleared at once.
 async function onRecover(e) {
   e.preventDefault();
+  if (state.recoverMode === 'email') return;
   const form = $('recover-form');
-  const key = $('recover-key').value.replace(/\s+/g, '');
   const next = $('recover-password').value;
-  if (!/^[A-Za-z0-9_-]{43}$/.test(key)) { msg($('recover-msg'), 'A recovery key is 43 letters, digits, hyphens and underscores. Check for a missing or extra character.', 'err'); $('recover-key').focus(); return; }
   if (next !== $('recover-confirm').value) { msg($('recover-msg'), 'The new passwords do not match.', 'err'); $('recover-confirm').focus(); return; }
   const btn = $('recover-submit'); btn.disabled = true;
   msg($('recover-msg'), 'Resetting your password…');
   try {
+    if (state.recoverMode === 'token') {
+      const token = $('reset-token').value;
+      if (!token) { msg($('recover-msg'), 'That reset link is missing or incomplete. Open the link from the latest email.', 'err'); return; }
+      await api('/accounts/v1/reset-password', { method: 'POST', body: { token, newPassword: next } });
+      form.reset();
+      history.replaceState(null, '', location.pathname);
+      setMode('signin');
+      msg($('auth-msg'), 'Your password has been reset and every device was signed out. Sign in with your new password.', 'ok');
+      $('username').focus();
+      return;
+    }
+    const key = $('recover-key').value.replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(key)) { msg($('recover-msg'), 'A recovery key is 43 letters, digits, hyphens and underscores. Check for a missing or extra character.', 'err'); $('recover-key').focus(); return; }
     await api('/accounts/v1/recover-password', { method: 'POST', body: { recoveryKey: key, newPassword: next } });
     form.reset();
     history.replaceState(null, '', location.pathname);
@@ -135,10 +167,25 @@ async function onRecover(e) {
     msg($('auth-msg'), 'Your password has been reset and every device was signed out. Sign in with your new password. Your recovery key has now been used; create a new one in Account security.', 'ok');
     $('username').focus();
   } catch (err) {
-    $('recover-key').value = '';
+    if (state.recoverMode === 'key') $('recover-key').value = '';
     const text = err.code === 'invalid_recovery_key' ? 'That recovery key is not valid or has already been used.'
+      : err.code === 'token_invalid' ? 'That link is invalid, expired or has already been used.'
       : err.code === 'not_found' || err.code === 'http_404' ? 'Account recovery is not available on this server yet.' : err.message;
     msg($('recover-msg'), text, 'err');
+  } finally { btn.disabled = false; }
+}
+
+async function onRecoverEmail(e) {
+  e.preventDefault();
+  const email = $('recover-email').value.trim();
+  if (!email) { msg($('recover-email-msg'), 'Enter the email address on the account.', 'err'); $('recover-email').focus(); return; }
+  const btn = $('recover-email-send'); btn.disabled = true;
+  msg($('recover-email-msg'), 'Sending…');
+  try {
+    await api('/accounts/v1/forgot-password', { method: 'POST', body: { email } });
+    msg($('recover-email-msg'), 'If an account with a verified email exists, we have sent a reset link. It expires in 30 minutes.', 'ok');
+  } catch (err) {
+    msg($('recover-email-msg'), err.message, 'err');
   } finally { btn.disabled = false; }
 }
 
@@ -150,7 +197,19 @@ async function onAuth(e) {
   btn.disabled = true;
   msg($('auth-msg'), state.mode === 'signup' ? 'Creating your account…' : 'Signing in…');
   try {
-    if (state.mode === 'signup') await api('/accounts/v1/register', { method: 'POST', body: { username, password } });
+    if (state.mode === 'signup') {
+      const email = $('email').value.trim();
+      if (!email) { msg($('auth-msg'), 'Enter an email address so we can verify your account and send a reset link.', 'err'); $('email').focus(); return; }
+      const reg = await api('/accounts/v1/register', { method: 'POST', body: { username, password, email } });
+      if (reg && reg.status === 'pending_verification') {
+        state.pendingEmail = email;
+        $('verify-pending-text').textContent = `We sent a verification link to ${email}. It expires in 30 minutes.`;
+        $('verify-pending').hidden = false;
+        msg($('auth-msg'), 'Check your email to finish creating your account. The link expires in 30 minutes.', 'ok');
+        $('verify-resend').focus();
+        return;
+      }
+    }
     const s = await api('/accounts/v1/login', { method: 'POST', body: { username, password } });
     state.token = s.token; state.user = s.username;
     sessionStorage.setItem('bs.token', s.token); sessionStorage.setItem('bs.user', s.username);
@@ -210,6 +269,13 @@ async function refreshAccount() {
   apps.append(el('li', {}, el('b', { textContent: 'Booksmith AI' }),
     el('span', { textContent: (me.scopes || []).map((x) => SCOPE_TEXT[x] || x).join(' · ') || 'No permissions' })));
   showRecoveryStatus(me.recoveryKey);
+  const email = me.email || { status: 'not_set', masked: null };
+  const echip = $('email-state');
+  echip.textContent = email.status === 'verified' ? 'Verified' : email.status === 'unverified' ? 'Unverified' : 'Not set';
+  echip.className = 'state ' + (email.status === 'verified' ? 'on' : 'warn');
+  $('email-status').textContent = email.masked ? `Current address: ${email.masked}` : 'No email address yet. Add one to verify your account and recover access.';
+  $('email-resend').hidden = email.status !== 'unverified';
+  $('email-change-form').querySelector('button[type="submit"]').textContent = email.status === 'verified' ? 'Change email' : 'Add email';
 }
 function showRecoveryStatus(rk) {
   const chip = $('recovery-state');
@@ -249,6 +315,34 @@ async function onRecoveryKey(e) {
     msg($('security-message'), err.code === 'http_404' || err.code === 'not_found' ? 'Recovery keys are not available on this server yet.' : err.message, 'err');
   } finally { securityPending = false; }
 }
+async function onEmailChange(e) {
+  e.preventDefault();
+  if (securityPending || signingOut) return;
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  const email = String(data.get('email') || '').trim();
+  if (!email) { msg($('security-message'), 'Enter an email address.', 'err'); return; }
+  securityPending = true;
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach((b) => { b.disabled = true; });
+  try {
+    if (data.get('action') === 'resend') {
+      await api('/accounts/v1/resend-verification', { method: 'POST', body: { email } });
+      msg($('security-message'), 'Verification email sent if the address can receive it.', 'ok');
+    } else {
+      await api('/accounts/v1/email-change', { method: 'POST', body: { email, password: data.get('password') } });
+      form.reset();
+      msg($('security-message'), 'Check the new address to confirm the change. You will be signed out when you confirm it.', 'ok');
+    }
+    await refreshAccount();
+  } catch (err) {
+    msg($('security-message'), err.message, 'err');
+  } finally {
+    securityPending = false;
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+
 async function onDeleteAccount(e) {
   e.preventDefault();
   if (securityPending || signingOut) return;
@@ -542,12 +636,6 @@ async function sendChat(text) {
 async function boot() {
   $('tab-signup').addEventListener('click', () => setMode('signup'));
   $('tab-signin').addEventListener('click', () => setMode('signin'));
-  document.querySelector('#auth .tabs').addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const next = e.key === 'Home' ? 'signin' : e.key === 'End' ? 'signup' : (state.mode === 'signin' ? 'signup' : 'signin');
-    setMode(next); $(next === 'signin' ? 'tab-signin' : 'tab-signup').focus();
-  });
   $('auth-form').addEventListener('submit', onAuth);
   $('password-visibility').addEventListener('click', () => setReveal($('password').type === 'password'));
   $('password-generate').addEventListener('click', () => {
@@ -567,15 +655,30 @@ async function boot() {
   });
   setMode('signup');
   if ((location.pathname.replace(/\/+$/, '') || '/') === '/login') setMode('signin');
-  // Fragments only choose a panel; they never carry credentials.
+  // Fragments only choose a panel or carry a one-time link; they never carry
+  // credentials. The token is removed from the address bar as the first action.
   const panelFromHash = () => {
     if ($('auth').hidden) return;
-    if (location.hash === '#recover') setMode('recover');
+    if (location.hash === '#recover') { setMode('recover'); setRecoverMode('key'); }
     else if (location.hash === '#create') setMode('signup');
     else if (location.hash === '#signin') setMode('signin');
+    else {
+      const reset = location.hash.match(/^#reset-password=([A-Za-z0-9_-]+)$/);
+      if (reset) { setMode('recover'); setRecoverMode('token'); $('reset-token').value = reset[1]; msg($('recover-msg'), 'Choose a new password using the link we emailed.', 'ok'); }
+    }
   };
   panelFromHash();
   addEventListener('hashchange', panelFromHash);
+  const verifyHash = location.hash.match(/^#verify-email=([A-Za-z0-9_-]+)$/);
+  const confirmHash = location.hash.match(/^#confirm-email=([A-Za-z0-9_-]+)$/);
+  if (verifyHash || confirmHash) {
+    const token = (verifyHash || confirmHash)[1];
+    const isVerify = !!verifyHash;
+    api(isVerify ? '/accounts/v1/verify-email' : '/accounts/v1/confirm-email-change', { method: 'POST', body: { token } })
+      .then(() => msg($('auth-msg'), isVerify ? 'Your email is verified. You can sign in.' : 'Your email has been changed. You were signed out for security; sign in again.', 'ok'))
+      .catch(() => msg($('auth-msg'), isVerify ? 'That verification link is invalid, expired or has already been used.' : 'That confirmation link is invalid, expired or has already been used.', 'err'))
+      .finally(() => history.replaceState(null, '', location.pathname));
+  }
   const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
   if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
   $('security-open').addEventListener('click', openSecurity);
@@ -598,13 +701,17 @@ async function boot() {
   });
   $('recovery-done').addEventListener('click', () => { clearRecoveryReveal(); $('recovery-form').hidden = false; msg($('security-message'), 'Recovery key set up. Keep it somewhere safe.', 'ok'); });
   $('recover-form').addEventListener('submit', onRecover);
-  $('recover-open').addEventListener('click', () => { setMode('recover'); msg($('auth-msg'), ''); $('recover-key').focus(); });
+  $('recover-key-tab').addEventListener('click', () => setRecoverMode('key'));
+  $('recover-email-tab').addEventListener('click', () => setRecoverMode('email'));
+  $('recover-email-send').addEventListener('click', onRecoverEmail);
+  $('recover-open').addEventListener('click', () => { setMode('recover'); setRecoverMode('key'); msg($('auth-msg'), ''); $('recover-key').focus(); });
   $('recover-cancel').addEventListener('click', () => { history.replaceState(null, '', location.pathname); setMode('signin'); $('username').focus(); });
   for (const b of document.querySelectorAll('[data-reveal]')) b.addEventListener('click', () => {
     applyReveal(b, $(b.dataset.reveal).type === 'password');
   });
   $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
   $('security-password').addEventListener('submit', e => securitySubmit(e, true));
+  $('email-change-form').addEventListener('submit', onEmailChange);
   $('signout').addEventListener('click', () => {
     if (isDirty() && !confirm('Your manuscript has unsaved edits. Sign out anyway?')) return;
     signOut(false);

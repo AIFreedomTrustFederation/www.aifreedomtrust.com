@@ -30,6 +30,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
+import { buildEmailSender } from './email.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
 import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
@@ -141,11 +142,13 @@ async function route(request, env) {
   }
 
   if (path === '/health' && method === 'GET') {
+    const emailSender = buildEmailSender(env);
     return json({
       status: 'ok', service: SERVICE, protocol: PROTOCOL,
       sourceCommit: isGitCommit(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
       provenance: provenance(env),
       mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
+      email: { verification: 'single-use-link', recovery: 'verified-email-link', delivery: emailSender.configured ? 'configured' : 'not_configured' },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
   }
@@ -164,9 +167,29 @@ async function route(request, env) {
     const body = await readBoundedJSON(request, action === 'change-password' ? 16384 : 8192);
     if (action === 'register') {
       const r = await callAccounts(env, 'register', { ...body, ip: clientIp(request) });
-      return json(r, 201);
+      return json(r, 202);
     }
     if (action === 'login') return json(await callAccounts(env, 'login', body));
+    if (action === 'resend-verification') {
+      return json(await callAccounts(env, 'resendVerification', { email: body.email, ip: clientIp(request) }), 202);
+    }
+    if (action === 'forgot-password') {
+      return json(await callAccounts(env, 'forgotPassword', { email: body.email, ip: clientIp(request) }), 202);
+    }
+    if (action === 'verify-email') {
+      return json(await callAccounts(env, 'verifyEmail', { token: body.token }));
+    }
+    if (action === 'reset-password') {
+      return json(await callAccounts(env, 'resetPassword', { token: body.token, newPassword: body.newPassword }));
+    }
+    if (action === 'email-change') {
+      return json(await callAccounts(env, 'requestEmailChange', {
+        bearer: bearerFrom(request), email: body.email, password: body.password, ip: clientIp(request),
+      }), 202);
+    }
+    if (action === 'confirm-email-change') {
+      return json(await callAccounts(env, 'confirmEmailChange', { token: body.token }));
+    }
     if (action === 'logout') {
       const bearer = bearerFrom(request);
       return json(await callAccounts(env, 'logout', { bearer }));
@@ -250,7 +273,12 @@ export default {
 export class AccountStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.logic = new AccountsLogic(ctx.storage, { iterations: Number(env.PBKDF2_ITERATIONS) || undefined, ttlMs: Number(env.TOKEN_TTL_MS) || undefined });
+    this.logic = new AccountsLogic(ctx.storage, {
+      iterations: Number(env.PBKDF2_ITERATIONS) || undefined,
+      ttlMs: Number(env.TOKEN_TTL_MS) || undefined,
+      emailSender: buildEmailSender(env),
+      emailBaseUrl: env.EMAIL_PUBLIC_BASE_URL || '',
+    });
   }
 
   async fetch(req) {
@@ -260,6 +288,12 @@ export class AccountStore extends DurableObject {
       switch (method) {
         case 'register': return json(await this.logic.register(args, args?.ip));
         case 'login': return json(await this.logic.login(args));
+        case 'resendVerification': return json(await this.logic.resendVerification(args, args?.ip));
+        case 'forgotPassword': return json(await this.logic.forgotPassword(args, args?.ip));
+        case 'verifyEmail': return json(await this.logic.verifyEmail(args));
+        case 'resetPassword': return json(await this.logic.resetPassword(args));
+        case 'requestEmailChange': return json(await this.logic.requestEmailChange(args.bearer, { email: args.email, password: args.password }, args.ip));
+        case 'confirmEmailChange': return json(await this.logic.confirmEmailChange(args));
         case 'logout': return json(await this.logic.logout(args.bearer));
         case 'me': return json(await this.logic.me(args.bearer));
         case 'sessions': return json(await this.logic.sessions(args.bearer));
