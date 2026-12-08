@@ -273,7 +273,17 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
         result.problems.append(f"{url}: HTTP {got.status} {got.error or ''}".strip())
         return result
     result.problems += cache_problems(path, got.headers.get("cache-control"))
+    login_entry = path in ("/login", "/login.html")
+    if login_entry:
+        if "no-store" not in directives(got.headers.get("cache-control")):
+            result.problems.append(f"{url}: identity entry must not be cached")
+        csp = got.headers.get("content-security-policy", "")
+        for required in ("default-src 'none'", "form-action 'none'", "frame-ancestors 'none'"):
+            if required not in csp:
+                result.problems.append(f"{url}: identity CSP missing {required}")
     for name, value in SECURITY_HEADERS.items():
+        if login_entry and name == "referrer-policy":
+            value = "no-referrer"
         if PREVIEW_MODE and name == "strict-transport-security":
             continue  # production-zone HSTS is not expected on a pages.dev preview
         have = got.headers.get(name)
