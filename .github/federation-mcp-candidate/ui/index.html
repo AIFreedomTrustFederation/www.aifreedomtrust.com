@@ -38,7 +38,7 @@
   <div class="tools">
     <button type="button" class="ghost" id="focus-toggle" data-focus-toggle aria-pressed="false" hidden title="Hide the library and Aetherion while you write (Esc to leave)">Focus</button>
     <button type="button" class="ghost" id="appearance-toggle" data-appearance-toggle>Paper</button>
-    <div class="who" id="who" hidden><span id="who-name"></span> <button type="button" id="signout" class="ghost">Sign out</button></div>
+    <div class="who" id="who" hidden><span id="who-name"></span> <button type="button" id="security-open" class="ghost">Account security</button> <button type="button" id="signout" class="ghost">Sign out</button></div>
   </div>
 </header>
 
@@ -77,6 +77,27 @@
       <p class="fine"><a href="https://aifreedomtrust.com/">Continue as a guest — explore the Federation</a></p>
     </div>
   </section>
+
+  <dialog id="security-dialog" aria-labelledby="security-title">
+    <h2 id="security-title">Federation account security</h2>
+    <p>Manage access to your account. Changing your password signs out all sessions.</p>
+    <h3>Active sessions</h3>
+    <ul id="security-sessions"></ul>
+    <form id="security-revoke">
+      <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <button type="submit" class="ghost">Sign out other sessions</button>
+      <button type="submit" class="ghost" name="all" value="yes">Sign out everywhere</button>
+    </form>
+    <h3>Change password</h3>
+    <form id="security-password">
+      <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <label>New password <input name="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
+      <label>Confirm new password <input name="confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
+      <button type="submit" class="primary">Change password and sign out</button>
+    </form>
+    <p id="security-message" class="msg" role="status" aria-live="polite"></p>
+    <button type="button" id="security-close" class="ghost">Close</button>
+  </dialog>
 
   <section id="studio" class="studio" data-room="desk" hidden>
     <nav class="room-tabs" aria-label="Studio rooms">
