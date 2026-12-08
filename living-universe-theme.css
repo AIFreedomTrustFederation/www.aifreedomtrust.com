@@ -44,6 +44,17 @@ main h2#lu-guide-title{font:600 15px/1.4 var(--lu-text)!important;color:var(--lu
 /* Controls */
 :is(main,body>section:not(#world-panel)) :is(input,select){background:var(--lu-panel2)!important;color:var(--lu-ink)!important;border:1px solid var(--lu-line)!important;border-radius:12px;font:500 15px/1.3 var(--lu-text);min-height:44px}
 :is(main,body>section:not(#world-panel)) button{font-family:var(--lu-text);min-height:44px}
+/* Buttons a module leaves unstyled get readable text and the calm surface instead of the
+   browser's grey 13px default. :where() keeps this below every module's own button rules. */
+:where(main,body>section:not(#world-panel)) button{font-size:15px}
+:where(main,body>section:not(#world-panel)) button:not([class]):not([style]){background:var(--lu-panel2);color:var(--lu-ink);border:1px solid var(--lu-line);border-radius:12px;padding:8px 14px;cursor:pointer}
+:where(main,body>section:not(#world-panel)) button:not([class]):not([style]):hover{border-color:var(--lu-accent)}
+
+/* One sub-heading scale across the modules (they ranged from 16px to 48px). */
+:is(main,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio) h3:not(.lu-guide__group h3){
+ font-size:clamp(1.08rem,1.6vw,1.25rem)!important;font-weight:600!important;line-height:1.3!important;letter-spacing:0!important}
+:is(main,#genesis-bridge,#evidence-garden,#lineage-observatory,#federation-flightdeck,#world-evolution,#world-constellation,#world-evidence-atlas,#world-evidence-studio) h4{
+ font-size:1.02rem!important;font-weight:600!important;line-height:1.35!important;letter-spacing:0!important}
 :is(.garden-item,.flight-route,.flight-metric)[aria-pressed=true]{background:#0d2a1c!important;border-color:var(--lu-accent)!important;box-shadow:inset 0 0 0 1px var(--lu-accent)!important}
 
 /* Related pages (replaces the old second header). */

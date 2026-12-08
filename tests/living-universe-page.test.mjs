@@ -20,6 +20,12 @@ test('living universe has one site header, a description and the theme loaded la
   assert.doesNotMatch(theme, /(^|[,{\s])body>section\s*\{/, 'never restyle the shared world panel by accident');
 });
 
+test('living universe gives module sub-headings one scale and unstyled buttons a readable default', () => {
+  assert.match(theme, /h3:not\(\.lu-guide__group h3\)\{\s*font-size:clamp\([^)]*\)!important/, 'one h3 scale outside the guide');
+  assert.match(theme, /:where\(main,body>section:not\(#world-panel\)\) button\{font-size:15px\}/, 'button text never falls back to 13px');
+  assert.match(theme, /:where\(main,body>section:not\(#world-panel\)\) button:not\(\[class\]\):not\(\[style\]\)\{background:var\(--lu-panel2\)/, 'classless buttons get the calm surface');
+});
+
 test('living universe keeps its modules in order and every caveat', () => {
   const mods = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(src => !src.includes('assets/world/'));
   assert.deepEqual(mods, ['evidence-odyssey.mjs', 'world-lineage-theatre.mjs', 'genesis-bridge.js', 'provenance-lab.mjs',
