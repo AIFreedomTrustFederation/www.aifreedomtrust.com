@@ -1,9 +1,25 @@
 name: Federation MCP Deploy
-# Manual, exact-SHA deployment of the aift-mcp-gateway Worker.
-# Mirror of federation-verifier-deploy.yml: protected environment + commissioning
-# variables + live health/provenance check. Deployment is owner-owned: this
-# workflow is provided for the owner to dispatch, never by the engineering agent.
+# Exact-SHA deployment of the aift-mcp-gateway Worker (Booksmith AI + Aetherion).
+#
+# Two entry points, one pipeline:
+#   * workflow_dispatch (commissioning / manual): sha must equal the main HEAD
+#     being run AND vars.MCP_APPROVED_SHA, with the typed DEPLOY confirmation.
+#   * push to main touching the gateway (routine releases): runs only after the
+#     owner has commissioned the worker and set vars.MCP_AUTO_DEPLOY=enabled.
+#     main is already gated by the "Protect main" ruleset checks.
+# Every run: regression tests + Wrangler dry-run -> protected environment
+# federation-mcp-production -> deploy with SOURCE_COMMIT=<sha> -> exact-SHA
+# health -> live two-account acceptance -> browser end-to-end of the public web
+# app. If any post-deploy verification fails and a previous version exists,
+# the workflow rolls the Worker back to that version and re-verifies health.
+# Tracking: issue #82.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/federation-mcp-candidate/**'
+      - 'scripts/mcp_acceptance.py'
+      - '.github/workflows/federation-mcp-deploy.yml'
   workflow_dispatch:
     inputs:
       sha:
@@ -19,23 +35,41 @@ permissions:
 concurrency:
   group: federation-mcp-production
   cancel-in-progress: false
+env:
+  GATEWAY_URL: https://aift-mcp-gateway.aifreedomtrust.workers.dev
+  WRANGLER: wrangler@4.171.0
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm == 'DEPLOY')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Check exact approved revision
+      - name: Check exact revision and release gate
+        id: gate
         env:
+          EVENT: ${{ github.event_name }}
           APPROVED_SHA: ${{ inputs.sha }}
+          COMMISSIONED_SHA: ${{ vars.MCP_APPROVED_SHA }}
+          AUTO_DEPLOY: ${{ vars.MCP_AUTO_DEPLOY }}
+          LIFECYCLE: ${{ vars.MCP_CONFIRMED_LIFECYCLE }}
         run: |
           set -euo pipefail
-          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$APPROVED_SHA" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+            test "$APPROVED_SHA" = "$GITHUB_SHA"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif [ "$AUTO_DEPLOY" = "enabled" ] && [ "$LIFECYCLE" = "declarative-sqlite" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Routine auto-deploy is not enabled (vars.MCP_AUTO_DEPLOY != enabled); regression checks only." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -43,19 +77,22 @@ jobs:
         working-directory: .github/federation-mcp-candidate
         run: |
           set -euo pipefail
-          for f in src/*.js src/*.mjs; do node --check "$f"; done
+          for f in src/*.js src/*.mjs ui/*.js e2e/*.mjs; do node --check "$f"; done
           npm test
           test -z "$(git status --porcelain)"
       - name: Validate Wrangler build without deployment
         working-directory: .github/federation-mcp-candidate
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.171.0 deploy --dry-run --outdir "$RUNNER_TEMP/mcp-build" --var "SOURCE_COMMIT:$GITHUB_SHA"
+          npx --yes "$WRANGLER" deploy --dry-run --outdir "$RUNNER_TEMP/mcp-build" --var "SOURCE_COMMIT:$GITHUB_SHA"
   deploy:
     needs: verify
+    if: needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: federation-mcp-production
+    timeout-minutes: 25
+    environment:
+      name: federation-mcp-production
+      url: https://aift-mcp-gateway.aifreedomtrust.workers.dev/
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -63,18 +100,25 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
       - name: Verify production commissioning approval
         env:
+          EVENT: ${{ github.event_name }}
           APPROVED_SHA: ${{ inputs.sha }}
           COMMISSIONED_SHA: ${{ vars.MCP_APPROVED_SHA }}
           LIFECYCLE: ${{ vars.MCP_CONFIRMED_LIFECYCLE }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$APPROVED_SHA" = "$GITHUB_SHA"
-          test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
           test "$LIFECYCLE" = "declarative-sqlite"
-      - name: Deploy approved Worker revision
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            test "$APPROVED_SHA" = "$GITHUB_SHA"
+            test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
+          fi
+      - name: Record recovery version (previous deployment)
+        id: prev
         working-directory: .github/federation-mcp-candidate
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MCP_CLOUDFLARE_DEPLOY_TOKEN }}
@@ -82,17 +126,87 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
-          npx --yes wrangler@4.171.0 deploy --var "SOURCE_COMMIT:$GITHUB_SHA" --keep-vars --message "GitHub $GITHUB_SHA"
-      - name: Verify public health and exact claimed provenance
+          if npx --yes "$WRANGLER" deployments status --json > "$RUNNER_TEMP/prev.json" 2> "$RUNNER_TEMP/prev.err"; then
+            PREV=$(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const v=(j.versions||[]).slice().sort((a,b)=>b.percentage-a.percentage)[0];process.stdout.write(v?.version_id||"")' "$RUNNER_TEMP/prev.json")
+          else
+            PREV=""
+          fi
+          [[ -z "$PREV" || "$PREV" =~ ^[0-9a-f-]{36}$ ]]
+          echo "version=$PREV" >> "$GITHUB_OUTPUT"
+          echo "Recovery version before deploy: ${PREV:-none (first deployment)}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy approved Worker revision
+        working-directory: .github/federation-mcp-candidate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MCP_CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '3f55422f6f8c7dd8b74c8d938597dade'
         run: |
           set -euo pipefail
-          for attempt in 1 2 3 4 5 6; do
-            if curl --fail --silent --show-error --max-time 15 https://aift-mcp-gateway.aifreedomtrust.workers.dev/health -o "$RUNNER_TEMP/mcp-health.json" &&
+          npx --yes "$WRANGLER" deploy --var "SOURCE_COMMIT:$GITHUB_SHA" --keep-vars --message "GitHub $GITHUB_SHA"
+      - name: Verify public health and exact claimed provenance
+        id: health
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" -o "$RUNNER_TEMP/mcp-health.json" &&
               node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(h.status!=="ok"||h.service!=="aift-mcp-gateway"||h.sourceCommit!==process.env.GITHUB_SHA)process.exit(1)' "$RUNNER_TEMP/mcp-health.json"; then
-              echo "Health and reported source SHA matched. Independent runtime acceptance remains required." >> "$GITHUB_STEP_SUMMARY"
+              echo "Health and reported source SHA matched ($GITHUB_SHA)." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 5
           done
-          echo "::error::Deployment health/provenance unconfirmed; inspect the recovery version before taking further action."
+          echo "::error::Deployment health/provenance unconfirmed."
+          exit 1
+      - name: Live two-account acceptance
+        id: acceptance
+        run: |
+          set -euo pipefail
+          python3 scripts/mcp_acceptance.py --base "$GATEWAY_URL" --expect-commit "$GITHUB_SHA" | tee "$RUNNER_TEMP/mcp-acceptance.txt"
+          tail -n 1 "$RUNNER_TEMP/mcp-acceptance.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Browser end-to-end of the public web app
+        id: e2e
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
+          npx playwright install --with-deps chromium-headless-shell > /dev/null
+          node "$GITHUB_WORKSPACE/.github/federation-mcp-candidate/e2e/web.e2e.mjs" "$GATEWAY_URL" "$RUNNER_TEMP/web-e2e" | tee "$RUNNER_TEMP/web-e2e.txt"
+          tail -n 1 "$RUNNER_TEMP/web-e2e.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mcp-release-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/mcp-health.json
+            ${{ runner.temp }}/mcp-acceptance.txt
+            ${{ runner.temp }}/web-e2e.txt
+            ${{ runner.temp }}/web-e2e
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Automatic rollback to the recovery version
+        if: failure() && steps.prev.outputs.version != ''
+        working-directory: .github/federation-mcp-candidate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MCP_CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '3f55422f6f8c7dd8b74c8d938597dade'
+          PREV: ${{ steps.prev.outputs.version }}
+        run: |
+          set -euo pipefail
+          npx --yes "$WRANGLER" rollback "$PREV" --message "Automatic rollback: post-deploy verification of $GITHUB_SHA failed" -y
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --max-time 15 "$GATEWAY_URL/health" -o "$RUNNER_TEMP/rollback-health.json" &&
+              node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(h.status!=="ok"||h.sourceCommit===process.env.GITHUB_SHA)process.exit(1)' "$RUNNER_TEMP/rollback-health.json"; then
+              echo "::warning::Rolled back to $PREV; serving $(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).sourceCommit' "$RUNNER_TEMP/rollback-health.json")."
+              echo "Rolled back to recovery version $PREV after failed verification." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Rollback to $PREV did not verify; manual recovery required."
+          exit 1
+      - name: First deployment failed (no recovery version)
+        if: failure() && steps.prev.outputs.version == ''
+        run: |
+          echo "::error::First deployment failed verification; there is no previous version to roll back to. Inspect the worker before retrying."
           exit 1

@@ -262,12 +262,14 @@ Booksmith" section.
   Booksmith Runtime: accept requires the base hash, and a stale revision returns
   `409 BOOKSMITH_CONFLICT` with the fresh `current` record (the desktop client
   carries `current` through the Durable-Object hop and the MCP error payload).
-* **Tools (16).** `booksmith.list_books … download_export`: books/chapters with
-  optimistic revisions, sources/citations/figures, allowlisted async job
-  records, deterministic markdown/EPUB/DOCX exports (verified sha256 + ZIP
-  structure), and a tool budget per author. PDF export returns
-  `status: "blocked"` with the exact reason — the hosted gateway does not fake
-  a rendering backend.
+* **Tools (20).** `booksmith.list_books … download_export`: books/chapters with
+  optimistic revisions and direct `save_chapter` (expected-hash, Runtime save
+  semantics), sources/citations, figures with author-supplied JPEG
+  illustrations (`attach_figure_image`, `list_figures`, `get_figure`),
+  allowlisted job records, deterministic markdown/EPUB/DOCX/PDF exports with
+  the illustrations embedded (verified sha256 + structure), and a tool budget
+  per author. The PDF is a portable reading PDF written in-worker; LaTeX
+  typesetting remains the canonical Booksmith Runtime pipeline.
 * **Boundaries (never crossed).** No shell, git, filesystem paths, arbitrary
   fetching, cookie sessions, or access to Federation-owned manuscripts; exports
   are author-owned artifacts and nothing is published. The gateway never
@@ -283,17 +285,18 @@ Booksmith" section.
   change. A desktop refusal (undeclared permission) is shown as *Blocked by the
   desktop*, never as "unavailable".
 * **Manifest and builder.** `federation/manifests/org.aift.booksmith-library.aift.app.json`
-  carries the `mcp` block (16 tools, scopes, endpoint) with
+  carries the `mcp` block (20 tools, scopes, endpoint) with
   `identity.required: "participant"` and `storage.kind: "server"`; the registry
   builder validates the block (endpoint pattern, scope allowlist, unique
   well-formed tools, and identity `participant` or stronger) and passes it
   through to `os/data/registry.json`. The Aetherion manifest declares the
   same-origin permission and `network.origins: ["self", "http://127.0.0.1:8796"]`.
-* **Evidence today.** Local unit tests (29 gateway + 10 client) and a
-  two-account workerd acceptance run (48/48, including cross-tenant negatives,
-  revocation, deletion, artifact hashes and the PDF-blocked assertion) are
-  recorded in the integration ledger. Neither is hosted CI, deployment or
-  production acceptance.
+* **Evidence today.** Local unit tests (37 gateway + 10 client), a two-account
+  workerd acceptance run (62/62, including illustrations, all four exports,
+  Aetherion, the web app CSP, cross-tenant negatives, revocation and deletion),
+  an official MCP SDK client handshake, epubcheck and a Playwright web
+  end-to-end are recorded in the integration ledger (Entry 6). Live production
+  acceptance is recorded there only once the worker is commissioned.
 
 ## 6. Hosting boundary
 
