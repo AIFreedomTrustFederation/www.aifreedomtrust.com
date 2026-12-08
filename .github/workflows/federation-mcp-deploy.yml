@@ -13,7 +13,7 @@ name: Federation MCP Deploy
 # federation-mcp-production -> deploy with SOURCE_COMMIT=<sha> -> exact-SHA
 # health -> live two-account acceptance -> browser end-to-end of the public web
 # app. If any post-deploy verification fails and a previous version exists,
-# the workflow rolls the Worker back to that version and re-verifies health.
+# the workflow rolls the Worker back to that version and verifies exact version and source SHA.
 # Tracking: issue #82.
 on:
   push:
@@ -155,7 +155,7 @@ jobs:
             test "$APPROVED_SHA" = "$GITHUB_SHA"
             test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
           fi
-      - name: Record recovery version (previous deployment)
+      - name: Record and verify recovery baseline (commissioned Worker)
         id: prev
         working-directory: .github/federation-mcp-candidate
         env:
@@ -164,15 +164,17 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
-          if npx --yes "$WRANGLER" deployments status --json > "$RUNNER_TEMP/prev.json" 2> "$RUNNER_TEMP/prev.err"; then
-            PREV=$(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const v=(j.versions||[]).slice().sort((a,b)=>b.percentage-a.percentage)[0];process.stdout.write(v?.version_id||"")' "$RUNNER_TEMP/prev.json")
-          else
-            PREV=""
-          fi
-          [[ -z "$PREV" || "$PREV" =~ ^[0-9a-f-]{36}$ ]]
+          npx --yes "$WRANGLER" deployments status --json > "$RUNNER_TEMP/prev.json"
+          curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" -o "$RUNNER_TEMP/prev-health.json"
+          node scripts/recovery-receipt.mjs capture "$RUNNER_TEMP/prev.json" "$RUNNER_TEMP/prev-health.json" > "$RUNNER_TEMP/recovery-receipt.json"
+          # Refuse deployment if the active version changed while collecting the receipt.
+          npx --yes "$WRANGLER" deployments status --json > "$RUNNER_TEMP/prev-confirm.json"
+          node scripts/recovery-receipt.mjs verify "$RUNNER_TEMP/prev-confirm.json" "$RUNNER_TEMP/prev-health.json" "$RUNNER_TEMP/recovery-receipt.json"
+          PREV=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).version' "$RUNNER_TEMP/recovery-receipt.json")
           echo "version=$PREV" >> "$GITHUB_OUTPUT"
-          echo "Recovery version before deploy: ${PREV:-none (first deployment)}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Recovery baseline: $(cat "$RUNNER_TEMP/recovery-receipt.json")" >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy approved Worker revision
+        id: publish
         working-directory: .github/federation-mcp-candidate
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MCP_CLOUDFLARE_DEPLOY_TOKEN }}
@@ -210,7 +212,29 @@ jobs:
           npx playwright install --with-deps chromium-headless-shell > /dev/null
           node "$GITHUB_WORKSPACE/.github/federation-mcp-candidate/e2e/web.e2e.mjs" "$GATEWAY_URL" "$RUNNER_TEMP/web-e2e" | tee "$RUNNER_TEMP/web-e2e.txt"
           tail -n 1 "$RUNNER_TEMP/web-e2e.txt" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload verification evidence
+      - name: Automatic rollback to the exact recovery version
+        if: failure() && steps.prev.outcome == 'success' && steps.publish.outcome != 'skipped' && steps.publish.outcome != ''
+        working-directory: .github/federation-mcp-candidate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MCP_CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '3f55422f6f8c7dd8b74c8d938597dade'
+          PREV: ${{ steps.prev.outputs.version }}
+        run: |
+          set -euo pipefail
+          npx --yes "$WRANGLER" rollback "$PREV" --message "Automatic rollback: deployment or verification of $GITHUB_SHA failed" -y
+          for attempt in $(seq 1 12); do
+            if npx --yes "$WRANGLER" deployments status --json > "$RUNNER_TEMP/rollback-deployment.json" &&
+              curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" -o "$RUNNER_TEMP/rollback-health.json" &&
+              node scripts/recovery-receipt.mjs verify "$RUNNER_TEMP/rollback-deployment.json" "$RUNNER_TEMP/rollback-health.json" "$RUNNER_TEMP/recovery-receipt.json" > "$RUNNER_TEMP/rollback-receipt.json"; then
+              echo "::warning::Exact recovery version and source commit verified."
+              echo "Rollback verified: $(cat "$RUNNER_TEMP/rollback-receipt.json")" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Rollback to $PREV did not verify; manual recovery required."
+          exit 1
+      - name: Upload verification and recovery evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -220,31 +244,8 @@ jobs:
             ${{ runner.temp }}/mcp-acceptance.txt
             ${{ runner.temp }}/web-e2e.txt
             ${{ runner.temp }}/web-e2e
+            ${{ runner.temp }}/recovery-receipt.json
+            ${{ runner.temp }}/rollback-health.json
+            ${{ runner.temp }}/rollback-receipt.json
           if-no-files-found: ignore
           retention-days: 90
-      - name: Automatic rollback to the recovery version
-        if: failure() && steps.prev.outputs.version != ''
-        working-directory: .github/federation-mcp-candidate
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.MCP_CLOUDFLARE_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: '3f55422f6f8c7dd8b74c8d938597dade'
-          PREV: ${{ steps.prev.outputs.version }}
-        run: |
-          set -euo pipefail
-          npx --yes "$WRANGLER" rollback "$PREV" --message "Automatic rollback: post-deploy verification of $GITHUB_SHA failed" -y
-          for attempt in $(seq 1 12); do
-            if curl --fail --silent --max-time 15 "$GATEWAY_URL/health" -o "$RUNNER_TEMP/rollback-health.json" &&
-              node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(h.status!=="ok"||h.sourceCommit===process.env.GITHUB_SHA)process.exit(1)' "$RUNNER_TEMP/rollback-health.json"; then
-              echo "::warning::Rolled back to $PREV; serving $(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).sourceCommit' "$RUNNER_TEMP/rollback-health.json")."
-              echo "Rolled back to recovery version $PREV after failed verification." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::Rollback to $PREV did not verify; manual recovery required."
-          exit 1
-      - name: First deployment failed (no recovery version)
-        if: failure() && steps.prev.outputs.version == ''
-        run: |
-          echo "::error::First deployment failed verification; there is no previous version to roll back to. Inspect the worker before retrying."
-          exit 1
