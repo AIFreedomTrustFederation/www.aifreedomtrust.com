@@ -13,7 +13,7 @@ here changes the homepage or the other published pages.
 | App capabilities | Declared + implemented + (for loopback) granted by you; `financial`/`admin`/`device.actuators` never granted | `createBroker` |
 | Network | Origin must be in the manifest and in CSP `connect-src`; cross-origin requests omit credentials and refuse redirects; loopback uses `targetAddressSpace:'loopback'` | `broker.fetch` |
 | Local AI | Nothing contacts 127.0.0.1 until you allow it; the 8796 gateway uses a device-confirmed pairing code and an origin-bound, revocable bearer token; errors matched on `code`; inference ONLY through the 8796 gateway — the legacy 8794 companion / 8080 server fallbacks were removed from the client (the services on the device are untouched), and the broker, registry builder and CSP refuse every other loopback origin; the gateway's key-protected model server is never called; no API keys | `os/js/apps/aetherion.mjs`, `os/js/gateway.mjs`, `os/js/broker.mjs` |
-| Federation MCP | Same-origin only (relative `/mcp/` base, no absolute/third-party option); bearer token re-proven on every request, no cookies; token in broker-namespaced app storage; tool results shown verbatim including tool-level `isError`; three honest states (`unavailable`/`auth-required`/`ready`), never over-claimed; PDF export honestly blocked; the gateway has no shell/git/fs/fetch and cannot reach Federation manuscripts | `os/js/mcp.mjs`, `os/js/apps/aetherion.mjs`, manifest `mcp` block, `.github/federation-mcp-candidate/` |
+| Federation MCP | Same-origin only (relative `/mcp/` base, no absolute/third-party option); bearer token re-proven on every request, no cookies; token in broker-namespaced app storage; tool results shown verbatim including tool-level `isError`; three honest states (`unavailable`/`auth-required`/`ready`), never over-claimed; exports (PDF/DOCX/EPUB/Markdown) are deterministic sha256-recorded jobs, no generated images are claimed; the gateway has no shell/git/fs/fetch and cannot reach Federation manuscripts | `os/js/mcp.mjs`, `os/js/apps/aetherion.mjs`, manifest `mcp` block, `.github/federation-mcp-candidate/` |
 | Storage | Per-app namespaced keys `aift-os.app.<id>.*`; virtual folder `aift-os.vfs.v1` (256 KiB/file, 2 MiB, 500 entries, `..` refused); *Reset desktop* clears all `aift-os.*` | `broker`, `vfs.mjs`, `session.mjs` |
 | Pinned content | Every document and data file is checked against its SHA-256 pin before display; mismatches are shown as failures | `integrity.mjs`, `collection.mjs` |
 | Code execution | The only dynamic `import()` is the AetherCoin policy module, after its SHA-256 matches the pin; nothing from other repositories is executed | `os/js/apps/aethercoin.mjs` |
@@ -88,8 +88,16 @@ routes `/mcp/*`.
   second author structurally cannot read or accept another author's revisions.
 * **Tool surface limits**: no shell, git, filesystem paths, arbitrary HTTP
   fetching, no access to Federation-owned manuscripts; exports are deterministic
-  author-owned artifacts; PDF returns `blocked` with its exact reason rather
-  than a fake render; nothing is published.
+  author-owned artifacts (markdown/EPUB/DOCX/PDF, the PDF written in-worker by
+  `src/pdf.mjs`); illustrations are author-supplied JPEGs validated by header
+  parsing (no image generation is claimed); nothing is published.
+* **Public web app**: served same-origin by the gateway (`/`, `/app.js`,
+  `/app.css`) under `default-src 'none'; script-src 'self'; connect-src 'self';
+  frame-ancestors 'none'`; DOM built with `textContent` only; bearer token in
+  `sessionStorage` (tab-scoped), no cookies, no CORS.
+* **Aetherion conversation** (`POST /aetherion/v1/message`): a deterministic
+  intent engine that executes only through the caller's scoped Booksmith tools
+  in the caller's own workspace; `engine.llm` is always reported `false`.
 * **Client honesty**: `unavailable` / `auth-required` / `ready` reflect observed
   responses (404 vs 401 vs initialize success); a malformed response or a desktop
   capability refusal is surfaced as such, never as a silent success or a false

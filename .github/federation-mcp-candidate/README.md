@@ -1,11 +1,13 @@
-# Federation MCP gateway candidate — `aift-mcp-gateway` (NOT DEPLOYED)
+# Federation MCP gateway — `aift-mcp-gateway` (Booksmith AI + Aetherion)
 
 A Cloudflare Worker implementing the Federation MCP layer (`aift-mcp/0.1`) with
-Booksmith as the first application: authenticated, per-author-isolated tools for
-the Booksmith library (books, chapters with optimistic revisions, sources,
-citations, figures, exports). This is a candidate source tree, not a deployed
-service. Nothing here is routed on `aifreedomtrust.com`; commissioning and
-routing are owner acts (see `PRODUCTION-COMMISSIONING.md`).
+Booksmith as the first application and a public web app: authenticated,
+per-author-isolated authoring (books, chapters, saves and revisions, sources,
+citations, illustrated figures, PDF/DOCX/EPUB/Markdown exports), the Aetherion
+conversation endpoint, and a standard MCP Streamable HTTP endpoint. Deployment,
+verification and rollback run through `.github/workflows/federation-mcp-deploy.yml`;
+commissioning is described in `PRODUCTION-COMMISSIONING.md`. Served on
+workers.dev only; no zone route.
 
 ## What it is
 
@@ -22,13 +24,22 @@ routing are owner acts (see `PRODUCTION-COMMISSIONING.md`).
   (`idFromName("author:<id>")`). Every tool executes inside the caller's own
   workspace DO, so cross-tenant access is structural, not a check. Scope is
   validated before arguments before execution.
-- **Tools (16)**: list/create/get books, read/create chapters, propose/review/
-  accept/reject revisions (accept re-verifies the base hash; a stale revision
+- **Tools (20)**: list/create/get books, read/create chapters, `save_chapter`
+  (expected-hash save) and propose/review/accept/reject revisions (a stale hash
   returns `409 BOOKSMITH_CONFLICT` with a fresh `current` record, matching the
-  canonical Booksmith Runtime), search/add sources, manage citations, prepare
-  figure briefs, request/get/download exports. Exports are deterministic
-  markdown/EPUB/DOCX in-worker (pure-JS STORE zip, CRC32 verified); PDF returns
-  `status: "blocked"` with the exact reason — no fake rendering.
+  canonical Booksmith Runtime), search/add sources, manage citations, figures
+  with author-supplied JPEG illustrations (`prepare_figure`,
+  `attach_figure_image`, `list_figures`, `get_figure`), request/get/download
+  exports. Exports are deterministic in-worker serializations — Markdown (inline
+  images), EPUB 3 (epubcheck clean), DOCX (inline pictures) and PDF 1.4
+  (`src/pdf.mjs`: Helvetica, US Letter, DCTDecode images) — each with sha256.
+- **Web app** (`ui/` → `src/ui-assets.mjs` via `npm run build:ui`): sign-up /
+  sign-in, library, chapter editor with conflict-safe saves, illustration
+  upload (browser converts to JPEG), Aetherion chat, one-click exports. Strict
+  CSP, same origin, token in `sessionStorage`. It is itself an MCP client.
+- **Aetherion** (`POST /aetherion/v1/message`, `src/aetherion.mjs`): a
+  deterministic intent engine (`aetherion-intent/0.1`, `llm: false`) that acts
+  only through the caller's scoped tools.
 - **Boundaries**: no shell, git, filesystem paths, arbitrary fetching, cookie
   sessions, Federation-owned manuscripts, or publication. The gateway never
   contacts the local Aetherion gateway (127.0.0.1:8796).
@@ -40,41 +51,49 @@ src/policy.mjs     shared policy: hashing, bounded JSON, schema-subset validator
 src/accounts.mjs   AccountsLogic: register/login/logout/me/delete/authorize
 src/workspace.mjs  WorkspaceLogic: books, chapters, revisions, sources, citations,
                   figures, jobs, provenance, purge, tool budget
-src/exports.mjs    deterministic markdown/EPUB/DOCX + STORE zip; pdf blocked honestly
-src/tools.mjs      the 16 typed, scoped tools
+src/exports.mjs    deterministic markdown/EPUB/DOCX/PDF with embedded illustrations
+src/pdf.mjs        dependency-free PDF 1.4 writer
+src/images.mjs     JPEG header validation and size caps
+src/aetherion.mjs  Aetherion intent engine over the scoped tools
+src/ui-assets.mjs  GENERATED from ui/ (web app)
+e2e/web.e2e.mjs    Playwright browser end-to-end (local or live)
+src/tools.mjs      the 20 typed, scoped tools
 src/mcp.mjs        JSON-RPC 2.0 / Streamable HTTP layer
 src/index.js       Worker entry + AccountStore/WorkspaceStore DOs; tool execution in the caller's DO
 wrangler.toml      pinned account, DO classes, observability (no legacy migrations block)
-tests/*.test.mjs   29 unit tests with a node:sqlite mock (house pattern)
-scripts/mcp_acceptance.py  stdlib two-account live acceptance (48 checks)
+tests/*.test.mjs   37 unit tests with a node:sqlite mock (house pattern)
+scripts/mcp_acceptance.py  stdlib two-account live acceptance (62 checks)
 ```
 
 ## Local verification
 
 ```bash
 cd .github/federation-mcp-candidate
-npm test                                   # 29/29 unit tests
+npm test                                   # 37/37 unit tests
 node --check src/index.js                  # syntax
 # live workerd acceptance (start the worker, then):
 WRANGLER_SEND_METRICS=false CI=1 npx wrangler@4.171.0 dev --port 8787 --ip 127.0.0.1
-python3 scripts/mcp_acceptance.py --base http://127.0.0.1:8787   # 48/48
+python3 scripts/mcp_acceptance.py --base http://127.0.0.1:8787   # 62/62
+node e2e/web.e2e.mjs http://127.0.0.1:8787   # 19/19 (run where playwright is installed)
 ```
 
 The acceptance run exercises: health/provenance, anonymous and malformed-token
 rejection, two accounts, wrong-password rejection, initialize negotiation, ping,
-the 16-tool list, unknown-tool `-32602`, unsupported-method `-32601`, the full
+the 20-tool list, unknown-tool `-32602`, unsupported-method `-32601`, the full
 authoring lifecycle, conflict with fresh `current`, review/`baseChanged`,
-re-accept with the fresh hash, sources/citations/figures, all three export
-formats (sha256/size/ZIP/epub mimetype-first), the honest PDF block, cross-tenant
-negatives, revocation, deletion, and cleanup. It is stdlib-only.
+re-accept with the fresh hash, sources/citations, illustration attach/reject,
+expected-hash saves and stale-save conflicts, all four export formats
+(sha256/size, ZIP/epub mimetype-first, PDF xref/DCTDecode, the illustration's
+exact bytes embedded), Aetherion (auth, book creation, chapter write, PDF
+export, tenant isolation), the web app's CSP, cross-tenant negatives,
+revocation, deletion, and cleanup. It is stdlib-only.
 
 ## Honest status
 
-- Unit tests: pass (29/29). Live workerd acceptance: pass (48/48) against
-  `wrangler dev`, not a deployed URL.
-- Not deployed, not pushed by the owner's deploy workflow, not commissioned,
-  not routed, no hosted CI yet. A green local suite is not hosted CI, and a
-  health check is self-reported provenance, not independent deployment evidence.
-- No secrets or commissioning variables are set here. Do not deploy without the
-  protected environment and exact-SHA variables described in
-  `PRODUCTION-COMMISSIONING.md`.
+- Unit tests 37/37; local workerd acceptance 62/62; official MCP SDK
+  (`@modelcontextprotocol/sdk` 1.32.2) handshake + tool calls; exported files
+  validated (pypdf, python-docx, epubcheck 0 errors); Playwright web e2e 19/19 —
+  all against `wrangler dev`, recorded in `docs/integration-ledger.md` Entry 6.
+- Live status is recorded on issue #82 only from real deploy/acceptance runs.
+  Deployment needs the owner's one-time setup in `PRODUCTION-COMMISSIONING.md`
+  (deploy token secret, environment, variables).

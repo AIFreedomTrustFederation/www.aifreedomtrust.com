@@ -45,7 +45,7 @@ export async function mount(body, ctx) {
       <button type="button" class="ae-os-check">Check local automation</button>
       <p class="ae-os-result small" role="status">Not checked in this session.</p></details>
     <details class="ae-mcp"><summary>Federation MCP — Booksmith</summary>
-      <p class="small muted">The Federation's MCP interoperability layer. Sign in with an MCP account to call the Booksmith tools; the gateway re-proves your token on every call, the endpoint is same-origin, and nothing here publishes anything. PDF export stays blocked until a commissioned Booksmith execution backend exists.</p>
+      <p class="small muted">The Federation's MCP interoperability layer. Sign in with an MCP account to call the Booksmith tools; the gateway re-proves your token on every call, the endpoint is same-origin, and nothing here publishes anything. Exports (PDF, DOCX, EPUB, Markdown) are verifiable jobs with your own illustrations embedded.</p>
       <p class="ae-mcp-status small" role="status">Not checked yet — open this section to test the endpoint.</p>
       <div class="ae-mcp-auth small" hidden>
         <label class="small" for="ae-mcp-user-${ctx.winId}">Username</label>

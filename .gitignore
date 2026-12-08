@@ -19,3 +19,7 @@ _site/
 # Python bytecode caches (machine-specific; regenerated automatically)
 __pycache__/
 *.py[cod]
+
+# Local dependency installs and Wrangler/Miniflare dev state (never commit)
+node_modules/
+.wrangler/

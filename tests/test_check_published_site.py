@@ -94,6 +94,18 @@ class PublishedSiteCheckTests(unittest.TestCase):
         self.assertTrue(any("GitHub token" in error for error in errors))
         self.assertTrue(any("sensitive-looking" in error for error in errors))
 
+    def test_every_reviewed_internal_config_is_exact(self):
+        for name in checker.REVIEWED_INTERNAL_CONFIGS:
+            with self.subTest(name=name):
+                original = (ROOT / name).read_bytes()
+                path = self.root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(original)
+                self.assertFalse(checker.check_publication(self.root, [name], allow_reviewed_internal_config=True))
+                self.assertTrue(checker.check_publication(self.root, [name]))
+                path.write_bytes(original + b"\n# changed\n")
+                self.assertTrue(checker.check_publication(self.root, [name], allow_reviewed_internal_config=True))
+
     def test_secret_content_fails(self):
         token = "ghp_" + "A" * 36
         (self.root / "notes.md").write_text(f"token {token}", encoding="utf-8")
