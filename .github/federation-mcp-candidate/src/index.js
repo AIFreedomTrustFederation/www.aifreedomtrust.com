@@ -107,9 +107,19 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method;
 
-  if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, path)) {
-    const asset = UI_ASSETS[path];
-    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...UI_HEADERS } });
+  // /login is a stable, same-origin entry point to the existing account UI.
+  // Never process credentials on plaintext transport outside local development.
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    if (method === 'GET' && (path === '/login' || path === '/') &&
+        ['aift-mcp-gateway.aifreedomtrust.workers.dev', 'login.aifreedomtrust.com'].includes(url.hostname)) {
+      return Response.redirect(`https://${url.hostname}${path}`, 308);
+    }
+    return json(errBody('https_required', 'HTTPS is required'), 400);
+  }
+  const assetPath = path === '/login' ? '/' : path;
+  if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
+    const asset = UI_ASSETS[assetPath];
+    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...UI_HEADERS, ...(assetPath === '/' ? { 'cache-control': 'no-store' } : {}), ...(url.protocol === 'https:' ? { 'strict-transport-security': 'max-age=31536000' } : {}) } });
   }
 
   if (path === '/aetherion/v1/message') {
