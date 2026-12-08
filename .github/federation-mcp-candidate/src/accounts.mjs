@@ -41,6 +41,8 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS session_containment_attempts_v1 (
     token_hash TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS session_containment_window_v1 ON session_containment_attempts_v1(window_start_ms)`,
+  `CREATE TABLE IF NOT EXISTS recovery_keys_v1 (
+    account_id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS register_windows_v1 (
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
 ];
@@ -300,6 +302,57 @@ export class AccountsLogic {
       this.sql.exec('UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL',
         nowIso(this.clock()), auth.accountId);
       this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', auth.username);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
+      return { changed: true, reauthenticationRequired: true };
+    });
+  }
+
+  // A recovery key is a 256-bit bearer secret, displayed once, never stored raw.
+  // Enrollment/rotation requires an active session and current password.
+  async enrollRecoveryKey(bearer, { password }) {
+    const proof = await this._passwordProof(bearer, password);
+    const recoveryKey = randomToken(32);
+    const hash = await sha256Hex(recoveryKey);
+    return this.storage.transactionSync(() => {
+      const auth = this._recheckPasswordProof(proof);
+      this.sql.exec('INSERT INTO recovery_keys_v1(account_id, key_hash, created_at) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET key_hash = excluded.key_hash, created_at = excluded.created_at',
+        auth.accountId, hash, nowIso(this.clock()));
+      return { recoveryKey };
+    });
+  }
+
+  async revokeRecoveryKey(bearer, { password }) {
+    const proof = await this._passwordProof(bearer, password);
+    return this.storage.transactionSync(() => {
+      const auth = this._recheckPasswordProof(proof);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
+      return { revoked: true };
+    });
+  }
+
+  // Recovery is opt-in. No username lookup, email claim, or low-entropy PIN.
+  // Unknown keys never cause expensive password hashing or account lockout.
+  // Recheck and consume the key atomically after hashing; concurrent requests
+  // cannot both succeed. Do not mint a session after resetting credentials.
+  async recoverPassword({ recoveryKey, newPassword }) {
+    validatePassword(newPassword);
+    const invalid = () => new PolicyError(401, 'invalid_recovery_key', 'Recovery key is invalid or no longer available.');
+    if (typeof recoveryKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(recoveryKey)) throw invalid();
+    const keyHash = await sha256Hex(recoveryKey);
+    const lookup = () => this.sql.exec('SELECT r.account_id, a.username, a.password_hash, a.salt, a.iterations FROM recovery_keys_v1 r JOIN accounts_v1 a ON a.id = r.account_id WHERE r.key_hash = ? AND a.deleted_at IS NULL', keyHash).toArray()[0];
+    const account = lookup();
+    if (!account) throw invalid();
+    const salt = randomToken(16);
+    const hash = await passwordHash(newPassword, salt, this.iterations);
+    return this.storage.transactionSync(() => {
+      const current = lookup();
+      if (!current || current.account_id !== account.account_id || current.password_hash !== account.password_hash || current.salt !== account.salt || current.iterations !== account.iterations) throw invalid();
+      const now = nowIso(this.clock());
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', current.account_id);
+      this.sql.exec('UPDATE accounts_v1 SET password_hash = ?, salt = ?, iterations = ? WHERE id = ?', hash, salt, this.iterations, current.account_id);
+      this.sql.exec('UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL', now, current.account_id);
+      this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', current.username);
+      this.sql.exec('DELETE FROM security_attempts_v1 WHERE account_id = ?', current.account_id);
       return { changed: true, reauthenticationRequired: true };
     });
   }
@@ -313,6 +366,7 @@ export class AccountsLogic {
       const deletedAt = nowIso(this.clock());
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
       return { deleted: true, accountId: auth.accountId, deletedAt };
     });
   }
