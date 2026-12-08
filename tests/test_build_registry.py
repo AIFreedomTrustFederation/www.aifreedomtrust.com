@@ -278,8 +278,8 @@ class McpManifestTests(unittest.TestCase):
         self.assertEqual(m["mcp"]["transport"], "streamable-http")
         self.assertEqual(m["storage"]["kind"], "server")
         names = [t["name"] for t in m["mcp"]["tools"]]
-        self.assertEqual(len(names), 20)
-        self.assertEqual(len(set(names)), 20)
+        self.assertEqual(len(names), 16)
+        self.assertEqual(len(set(names)), 16)
         self.assertTrue(all(n.startswith("booksmith.") for n in names))
         self.assertTrue(set(m["mcp"]["authScopes"]) <= br.MCP_SCOPES)
         # the committed registry must carry the block through unchanged
@@ -288,7 +288,7 @@ class McpManifestTests(unittest.TestCase):
         entry = next(a for a in registry["apps"] if a["id"] == "org.aift.booksmith-library")
         self.assertEqual(entry["mcp"]["endpoint"], "/mcp/booksmith")
         self.assertEqual(entry["identity"]["required"], "participant")
-        self.assertEqual(len(entry["mcp"]["tools"]), 20)
+        self.assertEqual(len(entry["mcp"]["tools"]), 16)
 
     def test_mcp_requires_a_real_identity(self):
         for identity in ("guest", "none"):

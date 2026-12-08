@@ -203,8 +203,8 @@ test('manifest: the mcp block validates against the app schema; malformed blocks
   assert.deepEqual(validate(aetherion, schema), []);
   assert.equal(books.mcp.server, 'aift-mcp-gateway');
   assert.equal(books.mcp.endpoint, '/mcp/booksmith');
-  assert.equal(books.mcp.tools.length, 20);
-  assert.equal(new Set(books.mcp.tools.map((t) => t.name)).size, 20);
+  assert.equal(books.mcp.tools.length, 16);
+  assert.equal(new Set(books.mcp.tools.map((t) => t.name)).size, 16);
   assert.ok(books.identity.required !== 'none' && books.identity.required !== 'guest', 'mcp requires a real identity');
 
   const sameOrigin = aetherion.permissions.some((p) => p.id === 'network.same-origin');

@@ -69,10 +69,15 @@ class PublishedSiteCheckTests(unittest.TestCase):
         self.assertFalse(checker.check_publication(self.root, ["docs/security-and-privacy.md"]))
 
     def test_reviewed_internal_config_is_exact_and_repository_only(self):
-        name = checker.REVIEWED_INTERNAL_CONFIG
+        self.assertIn(checker.REVIEWED_INTERNAL_CONFIG, checker.REVIEWED_INTERNAL_CONFIGS)
+        for name in checker.REVIEWED_INTERNAL_CONFIGS:
+            with self.subTest(name=name):
+                self._assert_reviewed_config_exact(name)
+
+    def _assert_reviewed_config_exact(self, name):
         original = (ROOT / name).read_bytes()
         path = self.root / name
-        path.parent.mkdir(parents=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(original)
         self.assertTrue(checker.check_publication(self.root, [name]))
         self.assertFalse(checker.check_publication(

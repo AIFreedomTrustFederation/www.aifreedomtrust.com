@@ -106,18 +106,14 @@
       { "name": "booksmith.get_chapter", "title": "Read a chapter", "description": "Read a chapter's text, hash and word count." },
       { "name": "booksmith.create_chapter", "title": "Create a chapter", "description": "Create a chapter inside one of the author's own books." },
       { "name": "booksmith.propose_revision", "title": "Propose a chapter revision", "description": "Propose a revision against a chapter; nothing is applied until accepted." },
-      { "name": "booksmith.save_chapter", "title": "Save a chapter (author edit)", "description": "Save edited chapter text with the expected hash; a stale hash returns BOOKSMITH_CONFLICT with the fresh current record." },
       { "name": "booksmith.review_revision", "title": "Review a proposed revision", "description": "Show diff statistics and whether the chapter changed since the proposal." },
       { "name": "booksmith.accept_revision", "title": "Accept a revision (author consent)", "description": "Apply a revision after re-verifying the base hash (author sovereignty). Conflicts return BOOKSMITH_CONFLICT with the fresh current record." },
       { "name": "booksmith.reject_revision", "title": "Reject a proposed revision", "description": "Reject a proposed revision without applying it." },
       { "name": "booksmith.search_sources", "title": "Search your sources", "description": "Search the author's own sources." },
       { "name": "booksmith.add_source", "title": "Add a source", "description": "Add a reference source (text and optional URL; never fetched)." },
       { "name": "booksmith.manage_citations", "title": "Manage citations", "description": "Add or list citations bound to the author's sources and books." },
-      { "name": "booksmith.prepare_figure", "title": "Prepare a figure (illustration brief)", "description": "Store an illustration brief with the book, optionally placed after a chapter." },
-      { "name": "booksmith.attach_figure_image", "title": "Attach an illustration image", "description": "Attach the author's own JPEG illustration to a figure; it is embedded in every export format." },
-      { "name": "booksmith.list_figures", "title": "List a book's figures", "description": "List a book's figures with placement, status and image metadata." },
-      { "name": "booksmith.get_figure", "title": "Get one figure with its image", "description": "Read one figure including its attached JPEG (base64)." },
-      { "name": "booksmith.request_export", "title": "Export a book", "description": "Export as markdown, epub, docx or pdf: deterministic, verifiable jobs with the author's illustrations embedded." },
+      { "name": "booksmith.prepare_figure", "title": "Prepare a figure brief", "description": "Prepare a figure brief; rendering stays pending-provider until a commissioned backend exists." },
+      { "name": "booksmith.request_export", "title": "Request an export job", "description": "Request a deterministic markdown, epub or docx export; pdf is blocked until a backend exists." },
       { "name": "booksmith.get_job_status", "title": "Get a job's status", "description": "Check an export job's status and artifact metadata." },
       { "name": "booksmith.download_export", "title": "Download an export artifact", "description": "Download an authored export artifact, verified against its recorded sha256 and size." }
     ]
@@ -126,13 +122,13 @@
     "evidence": [
       {
         "kind": "local-test",
-        "ref": ".github/federation-mcp-candidate: node --test tests/*.test.mjs — 37/37 pass (accounts, cross-tenant isolation, conflict-with-current, scope enforcement, illustrations, save_chapter, PDF/EPUB/DOCX/Markdown exports, Aetherion, web-app CSP, budget, validation)",
+        "ref": ".github/federation-mcp-candidate: node --test tests/*.test.mjs — 29/29 pass (accounts, cross-tenant isolation, conflict-with-current, scope enforcement, exports, budget, validation)",
         "result": "pass",
         "date": "2026-12-08"
       },
       {
         "kind": "local-test",
-        "ref": "scripts/mcp_acceptance.py — 62/62 checks pass against local workerd (wrangler dev): lifecycle, conflict with fresh current, illustrations, saves, all four exports with embedded illustration, Aetherion, web-app CSP, cross-tenant negatives, revocation, deletion; plus official MCP SDK client handshake, epubcheck 0 errors and Playwright web end-to-end",
+        "ref": "scripts/mcp_acceptance.py — 48/48 checks pass against local workerd (wrangler dev): lifecycle, conflict with fresh current, cross-tenant negatives, revocation, deletion, sha256/zip artifact checks, pdf-blocked",
         "result": "pass",
         "date": "2026-12-08"
       }

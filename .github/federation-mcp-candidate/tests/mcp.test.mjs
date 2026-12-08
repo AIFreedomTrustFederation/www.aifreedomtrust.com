@@ -80,11 +80,11 @@ test('protocol violations: batches, non-objects, bad jsonrpc, bad ids', async ()
   assert.equal(badId.body.error.code, -32600);
 });
 
-test('tools/list exposes all 20 typed tools with scopes', async () => {
+test('tools/list exposes all 16 typed tools with scopes', async () => {
   const s = setup();
   const out = await s.send({ jsonrpc: '2.0', id: 10, method: 'tools/list' });
-  assert.equal(out.body.result.tools.length, 20);
-  assert.equal(MCP_SERVER.tools, 20);
+  assert.equal(out.body.result.tools.length, 16);
+  assert.equal(MCP_SERVER.tools, 16);
   const names = out.body.result.tools.map((t) => t.name);
   assert.ok(names.includes('booksmith.accept_revision'));
   for (const t of out.body.result.tools) {

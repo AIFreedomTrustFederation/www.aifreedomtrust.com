@@ -3,15 +3,13 @@
 // dependencies. All bytes are deterministic (fixed zip timestamps), so a
 // given manuscript always produces the same artifact and sha256.
 //
-// Capability statement (docs/aift-os/security.md §MCP):
-// * markdown / epub / docx / pdf are real, verifiable serializations produced
-//   here, each embedding the author's own JPEG illustrations.
-// * pdf is a portable reading/printing PDF (Helvetica, US Letter) written by
-//   pdf.mjs; professional LaTeX typesetting remains the canonical Booksmith
-//   Runtime pipeline and is not claimed by the gateway.
+// Honest capability statement (docs/aift-os/security.md §MCP):
+// * markdown / epub / docx are real, verifiable serializations produced here.
+// * pdf is NOT produced by the gateway: professional PDF rendering belongs to
+//   the canonical Booksmith Runtime pipeline (LaTeX) on a commissioned,
+//   isolated execution backend. request_export('pdf') returns a job with
+//   status "blocked" and the exact reason — never a fake success.
 import { PolicyError } from './policy.mjs';
-import { buildPdfFromBlocks } from './pdf.mjs';
-import { encodeBase64 } from './images.mjs';
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -108,68 +106,24 @@ function paragraphsToXhtml(text) {
   return paras.map((p) => `    <p>${xmlEscape(p).replace(/\n/g, ' ')}</p>`).join('\n');
 }
 
-function paragraphs(text) {
-  return String(text).split(/\n{2,}/).map((p) => p.trim().replace(/\n/g, ' ')).filter(Boolean);
-}
-
-// figures: [{id, caption, chapterSlug|null, width, height, components, bytes:Uint8Array}]
-// Figures attached to a chapter follow that chapter's text; unattached
-// figures are collected in a closing "Illustrations" section.
-function layout(chapters, figures = []) {
-  const known = new Set(chapters.map((c) => c.chapterSlug ?? c.slug));
-  const byChapter = new Map();
-  const loose = [];
-  for (const f of figures) {
-    if (f.chapterSlug && known.has(f.chapterSlug)) {
-      if (!byChapter.has(f.chapterSlug)) byChapter.set(f.chapterSlug, []);
-      byChapter.get(f.chapterSlug).push(f);
-    } else loose.push(f);
-  }
-  const sections = chapters.map((c) => ({ title: c.title, text: c.text, figures: byChapter.get(c.chapterSlug ?? c.slug) ?? [] }));
-  if (loose.length) sections.push({ title: 'Illustrations', text: '', figures: loose });
-  return sections;
-}
-
-export function buildMarkdown(book, chapters, figures = []) {
+export function buildMarkdown(book, chapters) {
   const lines = [`# ${book.title}`, ''];
   if (book.description) lines.push(`> ${book.description}`, '');
-  lines.push(`- Book slug: ${book.slug}`, `- Chapters: ${chapters.length}`, `- Illustrations: ${figures.length}`, `- Exported by: AIFT Federation MCP gateway (aift-mcp/0.1)`, '');
-  for (const s of layout(chapters, figures)) {
-    lines.push(`## ${s.title}`, '');
-    if (s.text) lines.push(s.text, '');
-    for (const f of s.figures) {
-      lines.push(`![${f.caption.replace(/[\[\]]/g, '')}](data:image/jpeg;base64,${encodeBase64(f.bytes)})`, '', `*${f.caption}*`, '');
-    }
+  lines.push(`- Book slug: ${book.slug}`, `- Chapters: ${chapters.length}`, `- Exported by: AIFT Federation MCP gateway (aift-mcp/0.1)`, '');
+  for (const c of chapters) {
+    lines.push(`## ${c.title}`, '', c.text, '');
   }
   return new TextEncoder().encode(lines.join('\n'));
 }
 
-function epubModified(book) {
-  const t = String(book.updated_at || book.updatedAt || book.created_at || '2026-01-01T00:00:00Z');
-  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})/.exec(t);
-  return (m ? m[1] : '2026-01-01T00:00:00') + 'Z';
-}
-
-export function buildEpub(book, chapters, figures = []) {
+export function buildEpub(book, chapters) {
   const enc = new TextEncoder();
   const bookId = `urn:aift-mcp:book:${book.slug}`;
-  const sections = layout(chapters, figures);
-  let figNo = 0;
-  const imageItems = [];
-  const imageEntries = [];
-  const sectionFigures = sections.map((s) => s.figures.map((f) => {
-    figNo += 1;
-    const href = `images/figure-${figNo}.jpg`;
-    imageItems.push(`<item id="img${figNo}" href="${href}" media-type="image/jpeg"/>`);
-    imageEntries.push({ name: `OEBPS/${href}`, data: f.bytes });
-    return { href, caption: f.caption };
-  }));
   const items = [
     '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
-    ...sections.map((c, i) => `<item id="ch${i + 1}" href="ch-${i + 1}.xhtml" media-type="application/xhtml+xml"/>`),
-    ...imageItems,
+    ...chapters.map((c, i) => `<item id="ch${i + 1}" href="ch-${i + 1}.xhtml" media-type="application/xhtml+xml"/>`),
   ].join('\n    ');
-  const spine = sections.map((_, i) => `<itemref idref="ch${i + 1}"/>`).join('\n    ');
+  const spine = chapters.map((_, i) => `<itemref idref="ch${i + 1}"/>`).join('\n    ');
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -177,7 +131,6 @@ export function buildEpub(book, chapters, figures = []) {
     <dc:title>${xmlEscape(book.title)}</dc:title>
     <dc:language>en</dc:language>
     <dc:creator>AIFT Federation author</dc:creator>
-    <meta property="dcterms:modified">${epubModified(book)}</meta>
   </metadata>
   <manifest>
     ${items}
@@ -187,26 +140,23 @@ export function buildEpub(book, chapters, figures = []) {
   </spine>
 </package>`;
   const nav = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
   <head><title>Contents</title></head>
   <body>
-    <nav epub:type="toc" id="toc">
+    <nav epub:type="toc">
       <h1>Contents</h1>
       <ol>
-${sections.map((c, i) => `        <li><a href="ch-${i + 1}.xhtml">${xmlEscape(c.title)}</a></li>`).join('\n')}
+${chapters.map((c) => `        <li><a href="ch-${chapters.indexOf(c) + 1}.xhtml">${xmlEscape(c.title)}</a></li>`).join('\n')}
       </ol>
     </nav>
   </body>
 </html>`;
-  const chapterXhtml = (c, figs) => `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+  const chapterXhtml = (c) => `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
   <head><title>${xmlEscape(c.title)}</title></head>
   <body>
     <h1>${xmlEscape(c.title)}</h1>
 ${paragraphsToXhtml(c.text)}
-${figs.map((f) => `    <figure><img src="${f.href}" alt="${xmlEscape(f.caption)}"/><figcaption>${xmlEscape(f.caption)}</figcaption></figure>`).join('\n')}
   </body>
 </html>`;
   const container = `<?xml version="1.0" encoding="UTF-8"?>
@@ -220,39 +170,25 @@ ${figs.map((f) => `    <figure><img src="${f.href}" alt="${xmlEscape(f.caption)}
     { name: 'META-INF/container.xml', data: enc.encode(container) },
     { name: 'OEBPS/content.opf', data: enc.encode(opf) },
     { name: 'OEBPS/nav.xhtml', data: enc.encode(nav) },
-    ...sections.map((c, i) => ({ name: `OEBPS/ch-${i + 1}.xhtml`, data: enc.encode(chapterXhtml(c, sectionFigures[i])) })),
-    ...imageEntries,
+    ...chapters.map((c, i) => ({ name: `OEBPS/ch-${i + 1}.xhtml`, data: enc.encode(chapterXhtml(c)) })),
   ];
   return buildZip(entries);
 }
 
-const EMU_PER_PX = 9525;
-const MAX_EMU_W = 5486400; // 6 inches
-
-export function buildDocx(book, chapters, figures = []) {
+export function buildDocx(book, chapters) {
   const enc = new TextEncoder();
   const heading = (t, lvl) => `<w:p><w:pPr><w:pStyle w:val="Heading${lvl}"/></w:pPr><w:r><w:t xml:space="preserve">${xmlEscape(t)}</w:t></w:r></w:p>`;
   const para = (t) => `<w:p><w:r><w:t xml:space="preserve">${xmlEscape(t)}</w:t></w:r></w:p>`;
-  const media = [];
-  const picture = (f) => {
-    const n = media.length + 1;
-    const rid = `rIdImg${n}`;
-    media.push({ name: `word/media/image${n}.jpeg`, data: f.bytes, rid, target: `media/image${n}.jpeg` });
-    let cx = f.width * EMU_PER_PX;
-    let cy = f.height * EMU_PER_PX;
-    if (cx > MAX_EMU_W) { cy = Math.round((cy * MAX_EMU_W) / cx); cx = MAX_EMU_W; }
-    return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Figure ${n}" descr="${xmlEscape(f.caption)}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="image${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`
-      + `<w:p><w:pPr><w:pStyle w:val="Caption"/><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${xmlEscape(f.caption)}</w:t></w:r></w:p>`;
-  };
   const bodyParts = [heading(book.title, 1)];
   if (book.description) bodyParts.push(para(book.description));
-  for (const s of layout(chapters, figures)) {
-    bodyParts.push(heading(s.title, 2));
-    for (const p of paragraphs(s.text)) bodyParts.push(para(p));
-    for (const f of s.figures) bodyParts.push(picture(f));
+  for (const c of chapters) {
+    bodyParts.push(heading(c.title, 2));
+    for (const p of String(c.text).split(/\n{2,}/).map((x) => x.trim()).filter(Boolean)) {
+      bodyParts.push(para(p.replace(/\n/g, ' ')));
+    }
   }
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
 ${bodyParts.join('\n')}
     <w:sectPr/>
@@ -262,13 +198,11 @@ ${bodyParts.join('\n')}
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>
   <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/></w:style>
-  <w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/></w:style>
 </w:styles>`;
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="xml" ContentType="application/xml"/>
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="jpeg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
 </Types>`;
@@ -279,7 +213,6 @@ ${bodyParts.join('\n')}
   const relsDoc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-${media.map((m) => `  <Relationship Id="${m.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${m.target}"/>`).join('\n')}
 </Relationships>`;
   return buildZip([
     { name: '[Content_Types].xml', data: enc.encode(contentTypes) },
@@ -287,35 +220,20 @@ ${media.map((m) => `  <Relationship Id="${m.rid}" Type="http://schemas.openxmlfo
     { name: 'word/document.xml', data: enc.encode(document) },
     { name: 'word/_rels/document.xml.rels', data: enc.encode(relsDoc) },
     { name: 'word/styles.xml', data: enc.encode(styles) },
-    ...media.map((m) => ({ name: m.name, data: m.data })),
   ]);
 }
 
-export function buildPdf(book, chapters, figures = []) {
-  const blocks = [{ type: 'title', text: book.title }];
-  if (book.description) blocks.push({ type: 'subtitle', text: book.description });
-  blocks.push({ type: 'subtitle', text: `${chapters.length} chapter${chapters.length === 1 ? '' : 's'} \u2022 ${figures.length} illustration${figures.length === 1 ? '' : 's'}` });
-  for (const s of layout(chapters, figures)) {
-    blocks.push({ type: 'pagebreak' }, { type: 'h1', text: s.title });
-    for (const p of paragraphs(s.text)) blocks.push({ type: 'p', text: p });
-    for (const f of s.figures) {
-      blocks.push({ type: 'image', image: { width: f.width, height: f.height, components: f.components ?? 3, bytes: f.bytes } });
-      blocks.push({ type: 'caption', text: f.caption });
-    }
-  }
-  return buildPdfFromBlocks(blocks, { title: book.title }).bytes;
-}
+export const EXPORT_REASONS = {
+  pdf: 'Professional PDF rendering runs the canonical Booksmith Runtime pipeline (LaTeX) and requires a commissioned, isolated Booksmith execution backend. The hosted gateway does not fake one: this job stays blocked until that backend exists. Export markdown/epub/docx today, or run the local Booksmith Runtime for PDF.',
+};
 
-export function exportArtifact(format, book, chapters, figures = []) {
+export function exportArtifact(format, book, chapters) {
   switch (format) {
-    case 'markdown': return { bytes: buildMarkdown(book, chapters, figures), filename: `${book.slug}.md`, mimeType: 'text/markdown', kind: 'export-markdown' };
-    case 'epub': return { bytes: buildEpub(book, chapters, figures), filename: `${book.slug}.epub`, mimeType: 'application/epub+zip', kind: 'export-epub' };
-    case 'docx': return { bytes: buildDocx(book, chapters, figures), filename: `${book.slug}.docx`, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'export-docx' };
-    case 'pdf': return { bytes: buildPdf(book, chapters, figures), filename: `${book.slug}.pdf`, mimeType: 'application/pdf', kind: 'export-pdf' };
+    case 'markdown': return { bytes: buildMarkdown(book, chapters), filename: `${book.slug}.md`, mimeType: 'text/markdown', kind: 'export-markdown' };
+    case 'epub': return { bytes: buildEpub(book, chapters), filename: `${book.slug}.epub`, mimeType: 'application/epub+zip', kind: 'export-epub' };
+    case 'docx': return { bytes: buildDocx(book, chapters), filename: `${book.slug}.docx`, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'export-docx' };
     default: throw new PolicyError(400, 'invalid_format', 'format must be markdown, epub, docx or pdf');
   }
 }
-
-export const EXPORT_KINDS_DOWNLOADABLE = new Set(['export-markdown', 'export-epub', 'export-docx', 'export-pdf']);
 
 export { crc32 };

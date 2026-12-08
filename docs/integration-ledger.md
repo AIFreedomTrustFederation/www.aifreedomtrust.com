@@ -290,55 +290,8 @@ AIFT-Runtime #22 now can report runtime `state: "idle"` (commit `edfed3d`); `os/
 
 ### Follow-up
 
-> **Superseded (Entry 6, 2026-12-08):** the SHA below was a branch commit that never reached `main`, so it can never pass the deploy workflow's exact-SHA gate. The approved SHA is the verified `main` HEAD at dispatch; see `.github/federation-mcp-candidate/PRODUCTION-COMMISSIONING.md` and issue #82.
-
 Owner commissioning, exactly: create secret `MCP_CLOUDFLARE_DEPLOY_TOKEN` (or consciously reuse the verifier token); set repo vars `MCP_APPROVED_SHA` and `MCP_CONFIRMED_LIFECYCLE=declarative-sqlite`; `gh workflow run federation-mcp-deploy.yml -f sha=53553c37a56d48820dee8df58ab48fdf65ea4e24 -f confirm=DEPLOY`; then `python3 scripts/mcp_acceptance.py --base https://aift-mcp-gateway.aifreedomtrust.workers.dev --expect-commit <sha>`; then dispatch `federation-mcp-acceptance.yml`; only then route `/mcp/*` on the zone (owner act). After a live deployment: browser-e2e the MCP panel (open section, sign in, `booksmith.list_books`, conflict re-accept) and run the directive's two-user release gate; decide the PDF backend separately.
 
 ### Rollback
 
 `git revert --no-edit c4401f0 53553c3` (no force-push) removes the feature and the lazy-probe fix; manifests, registry and docs revert with them. The candidate directory is inert if deleted. No production state existed to roll back before deployment.
-
----
-
-## Entry 6 — Booksmith AI public app: illustrations, PDF, Aetherion, web app, automated deploy/verify/rollback; integration into `main`
-
-| Field | Value |
-| --- | --- |
-| PR | none (standing rule: no new PRs). Continued on `feat/aetherion-mcp-booksmith` from `18d3e66`; integrated into `main` by fast-forward only after `validate`, `acceptance` and `Build and stage release` passed on the exact head (no bypass, no force-push). |
-| Author | Grok Engineering (Chief of Staff executor), 2026-12-08 PT |
-| Exact SHAs | Recorded on issue #82 (a file cannot name the commit that contains it). |
-
-### What changed
-
-- **Repository hygiene:** `53553c3` had committed `node_modules/playwright-core` and the gateway's local `.wrangler/` Miniflare state (dev SQLite). Untracked and ignored in a normal commit (history not rewritten).
-- **Illustrations:** `prepare_figure` (optional chapter placement), `attach_figure_image` (author JPEG, header-parsed, 400 KiB per image / 900 KiB per book), `list_figures`, `get_figure`. No image generation is claimed.
-- **Editing:** `save_chapter` — direct author save with the Runtime's expected-hash check (`BOOKSMITH_CONFLICT` + fresh `current`).
-- **Exports:** PDF is now real (`src/pdf.mjs`, dependency-free PDF 1.4, Helvetica/WinAnsi, pagination, JPEG DCTDecode images); EPUB gained `dcterms:modified` (epubcheck clean) and images; DOCX inline pictures; Markdown inline data-URI images. All deterministic with sha256.
-- **Aetherion:** `POST /aetherion/v1/message`, deterministic intent engine over the caller's scoped tools (`llm: false`).
-- **Public web app:** `/`, `/app.js`, `/app.css` served by the gateway with a strict CSP; sign-up/sign-in, library, editor, illustration upload, Aetherion chat, exports; itself an MCP client.
-- **Defect fixed:** `/health` used a 64-hex check for `SOURCE_COMMIT`, so a real 40-hex git SHA reported `UNSET` and the deploy workflow's exact-SHA health gate could never pass. Now `isGitCommit` (40 or 64 hex).
-- **Defect fixed:** `federation-mcp-acceptance.yml` passed a SHA to `--expect-commit`, which was a boolean flag (argparse would reject it). It now takes the exact expected commit.
-- **Defect fixed:** the gateway's `wrangler.toml` failed the repository publication scan (`validate`). Added to the exact-hash reviewed-internal-config allowlist (repository scan only; staged publication scan unchanged).
-- **Automation:** `federation-mcp-deploy.yml` — dispatch (commissioning, exact `main` SHA) or push-to-`main` once `MCP_AUTO_DEPLOY=enabled`; regression tests + dry-run → protected environment → deploy → exact-SHA health → live acceptance → browser e2e → evidence artifact → automatic `wrangler rollback` to the recorded recovery version on failure. `federation-mcp-acceptance.yml` adds the browser e2e.
-- **Commissioning SHA correction:** `PRODUCTION-COMMISSIONING.md` now defines the approved SHA as the verified `main` HEAD at dispatch (`inputs.sha == GITHUB_SHA == vars.MCP_APPROVED_SHA`), with the exact commands; Entry 5's `53553c3` command is marked superseded.
-
-### Evidence (local workerd via `wrangler dev`, this head's code)
-
-| Check | Result |
-| --- | --- |
-| Gateway unit tests | **37/37** |
-| `scripts/mcp_acceptance.py` (two accounts) | **62/62** |
-| Official MCP SDK client (`@modelcontextprotocol/sdk` 1.32.2, Streamable HTTP) | `initialize` (2025-06-18), `tools/list` (20), `tools/call` create/chapter/figure/attach/export ×4 |
-| Export validation | PDF: pypdf strict parse, 5 pages, 1 image, text extractable; DOCX: python-docx opens, 1 inline picture; EPUB: **epubcheck 5 — 0 errors / 0 warnings**; Markdown: UTF-8 with inline image |
-| Playwright web e2e (`e2e/web.e2e.mjs`) | **19/19** — sign-up, book, chapter, save, illustration upload, Aetherion edit/status, PDF/DOCX/EPUB/MD downloads, persistence, second-author isolation, no console errors |
-| Repository suites | `python -m unittest` 114 OK; validate node suites 54/54; AIFT-OS core/phase2/mcp node suites pass; registry/sitemap/published-site/staged-site checks pass |
-
-### Not claimed
-
-- **Live operation is not claimed here.** The worker cannot deploy until the owner creates `MCP_CLOUDFLARE_DEPLOY_TOKEN`, the `federation-mcp-production` environment and the commissioning variables (see `PRODUCTION-COMMISSIONING.md`). Live results are recorded on #82 only from real runs.
-- No custom-domain route; no LLM; no hosted image generation; PDF is not LaTeX typesetting.
-
-### Rollback
-
-Code: `git revert` of this entry's commits (no force-push). Worker: automatic `wrangler rollback` in the deploy workflow, or manually per `PRODUCTION-COMMISSIONING.md`. Storage is additive (`CREATE TABLE IF NOT EXISTS`), so code rollback needs no data migration.
-

@@ -20,6 +20,6 @@ _site/
 __pycache__/
 *.py[cod]
 
-# Local dependency installs and Wrangler/Miniflare dev state (never commit)
+# Local tool installs and Wrangler/miniflare dev state (never commit)
 node_modules/
 .wrangler/

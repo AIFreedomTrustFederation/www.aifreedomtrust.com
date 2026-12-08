@@ -72,11 +72,6 @@ export function randomToken(bytes = 32) {
 
 export function isHex64(s) { return typeof s === 'string' && HEX_RE.test(s) && s.length === 64; }
 
-// Git commit ids are 40-hex (SHA-1) or 64-hex (SHA-256 object format).
-// SOURCE_COMMIT carries GITHUB_SHA, so /health must accept 40 hex; the
-// original isHex64 check made every real deploy report UNSET.
-export function isGitCommit(s) { return typeof s === 'string' && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(s); }
-
 export function constantTimeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let r = 0;

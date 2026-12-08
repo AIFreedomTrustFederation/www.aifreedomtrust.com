@@ -47,10 +47,9 @@ SENSITIVE_NAME_PATTERNS = (
 # change must receive a fresh review; all content checks still apply.
 REVIEWED_INTERNAL_CONFIG = ".github/federation-verifier-candidate/wrangler.toml"
 REVIEWED_INTERNAL_CONFIG_SHA256 = "e3810661d3b48c071663e5f965f8f7d1eaa4f587dbef092baad6582411639899"
-# Every reviewed internal config, by exact path and exact sha256. The MCP
-# gateway config (reviewed 2026-12-08, Grok Engineering) declares only the
-# account id, worker name, two SQLite Durable Object classes, two plain vars
-# (SOURCE_COMMIT placeholder, SOURCE_REPOSITORY) and observability; no secrets.
+# Every reviewed internal config, each pinned to the exact bytes reviewed.
+# The MCP gateway config (reviewed 2026-12-08, #82) holds no secrets: Worker
+# name, pinned public account id, DO bindings, provenance vars, observability.
 REVIEWED_INTERNAL_CONFIGS = {
     REVIEWED_INTERNAL_CONFIG: REVIEWED_INTERNAL_CONFIG_SHA256,
     ".github/federation-mcp-candidate/wrangler.toml": "e09c435f5d7dc57d1dd891028e0772d5876601fc43235dd6f3e9c10025e20387",

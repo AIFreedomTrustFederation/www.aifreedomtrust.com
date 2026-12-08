@@ -14,14 +14,12 @@
 // * Exports are recorded as jobs with allowlisted kinds, like the Runtime's
 //   POST /v1/jobs; the difference is stated honestly in exports.mjs: the hosted
 //   gateway performs deterministic in-process serializations (markdown, epub,
-//   docx, pdf) with the author's illustrations embedded; LaTeX typesetting
-//   remains the canonical Runtime's job.
+//   docx) and reports pdf as blocked until a commissioned Booksmith execution
+//   backend exists.
 import {
   PolicyError, sha256Hex, nowIso, slugify, validateBookSlug, validateChapterSlug,
   boundedText, boundedOptional, countWords, diffStats,
 } from './policy.mjs';
-import { decodeBase64, encodeBase64, inspectJpeg, MAX_BOOK_IMAGE_BYTES } from './images.mjs';
-import { EXPORT_KINDS_DOWNLOADABLE } from './exports.mjs';
 
 export const TOOL_CALLS_PER_WINDOW = 1000;
 export const TOOL_WINDOW_MS = 10 * 60 * 1000;
@@ -52,10 +50,6 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS figures_v1 (
     id TEXT PRIMARY KEY, book_id TEXT NOT NULL, caption TEXT NOT NULL,
     description TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS figure_meta_v1 (
-    figure_id TEXT PRIMARY KEY, book_id TEXT NOT NULL, chapter_slug TEXT,
-    mime TEXT, width INTEGER, height INTEGER, components INTEGER, size INTEGER,
-    sha256 TEXT, b64 TEXT, updated_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS jobs_v1 (
     id TEXT PRIMARY KEY, book_id TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
     detail TEXT, artifact_name TEXT, artifact_type TEXT, artifact_sha256 TEXT,
@@ -362,130 +356,23 @@ export class WorkspaceLogic {
     throw new PolicyError(400, 'invalid_action', 'action must be "list", "add" or "remove"');
   }
 
-  prepareFigure({ bookSlug, caption, description, chapterSlug = null }) {
+  prepareFigure({ bookSlug, caption, description }) {
     const book = this._bookOr404(validateBookSlug(bookSlug));
     const cap = boundedText(caption, 'caption', 300);
     const desc = boundedText(description, 'description', 2000);
-    if (chapterSlug != null) this._chapterOr404(book.id, validateChapterSlug(chapterSlug));
     const id = this.uuid();
     const now = nowIso(this.clock());
-    // The brief is stored with the book; the author attaches the illustration
-    // itself with attach_figure_image (no hosted image-generation provider is
-    // commissioned, and the gateway never fakes one).
-    this.storage.transactionSync(() => {
-      this.sql.exec("INSERT INTO figures_v1(id, book_id, caption, description, status, created_at) VALUES(?,?,?,?, 'awaiting-image', ?)",
-        id, book.id, cap, desc, now);
-      this.sql.exec('INSERT INTO figure_meta_v1(figure_id, book_id, chapter_slug, updated_at) VALUES(?,?,?,?)', id, book.id, chapterSlug, now);
-    });
+    // Honest status: no hosted illustration provider is commissioned yet.
+    this.sql.exec("INSERT INTO figures_v1(id, book_id, caption, description, status, created_at) VALUES(?,?,?,?, 'pending-provider', ?)",
+      id, book.id, cap, desc, now);
     this._log('figure.prepared', { book: book.slug, figure: id });
     return {
       figure: {
-        id, bookSlug: book.slug, caption: cap, brief: desc, chapterSlug, status: 'awaiting-image',
+        id, bookSlug: book.slug, caption: cap, brief: desc, status: 'pending-provider',
         createdAt: now,
-        note: 'The figure brief is stored with your book. Attach your illustration (JPEG) with booksmith.attach_figure_image; no hosted image-generation provider is commissioned.',
+        note: 'The figure brief is stored with your book. No hosted illustration provider is commissioned yet; generation remains a local Booksmith Studio capability today.',
       },
     };
-  }
-
-  _figure(book, figureId) {
-    if (typeof figureId !== 'string' || !/^[0-9a-f-]{16,64}$/i.test(figureId)) {
-      throw new PolicyError(400, 'invalid_figure_id', 'figureId must be an id returned by prepare_figure');
-    }
-    const f = this.sql.exec(
-      `SELECT f.id, f.caption, f.description, f.status, f.created_at, m.chapter_slug, m.mime, m.width, m.height, m.components, m.size, m.sha256, m.updated_at
-       FROM figures_v1 f LEFT JOIN figure_meta_v1 m ON m.figure_id = f.id WHERE f.id = ? AND f.book_id = ?`, figureId, book.id).toArray()[0];
-    if (!f) throw new PolicyError(404, 'figure_not_found', 'no such figure for this book in your workspace');
-    return f;
-  }
-
-  _figureView(book, f) {
-    return {
-      id: f.id, bookSlug: book.slug, caption: f.caption, brief: f.description, status: f.status,
-      chapterSlug: f.chapter_slug ?? null,
-      image: f.sha256 ? { mimeType: f.mime, width: f.width, height: f.height, sizeBytes: f.size, sha256: f.sha256 } : null,
-      createdAt: f.created_at,
-    };
-  }
-
-  async attachFigureImage({ bookSlug, figureId, imageBase64, chapterSlug = undefined }) {
-    const book = this._bookOr404(validateBookSlug(bookSlug));
-    const f = this._figure(book, figureId);
-    let chapter = f.chapter_slug ?? null;
-    if (chapterSlug !== undefined) {
-      if (chapterSlug !== null) this._chapterOr404(book.id, validateChapterSlug(chapterSlug));
-      chapter = chapterSlug;
-    }
-    const bytes = decodeBase64(imageBase64);
-    const info = inspectJpeg(bytes);
-    const others = this.sql.exec('SELECT COALESCE(SUM(size), 0) AS n FROM figure_meta_v1 WHERE book_id = ? AND figure_id != ?', book.id, f.id).toArray()[0]?.n ?? 0;
-    if (others + bytes.length > MAX_BOOK_IMAGE_BYTES) {
-      throw new PolicyError(413, 'book_images_full', `illustrations for one book may total at most ${MAX_BOOK_IMAGE_BYTES} bytes`);
-    }
-    const sha = await sha256Hex(bytes);
-    const now = nowIso(this.clock());
-    this.storage.transactionSync(() => {
-      this.sql.exec(
-        `INSERT INTO figure_meta_v1(figure_id, book_id, chapter_slug, mime, width, height, components, size, sha256, b64, updated_at)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?)
-         ON CONFLICT(figure_id) DO UPDATE SET chapter_slug = excluded.chapter_slug, mime = excluded.mime, width = excluded.width,
-           height = excluded.height, components = excluded.components, size = excluded.size, sha256 = excluded.sha256,
-           b64 = excluded.b64, updated_at = excluded.updated_at`,
-        f.id, book.id, chapter, info.mimeType, info.width, info.height, info.components, bytes.length, sha, encodeBase64(bytes), now);
-      this.sql.exec("UPDATE figures_v1 SET status = 'illustrated' WHERE id = ?", f.id);
-      this.sql.exec('UPDATE books_v1 SET updated_at = ? WHERE id = ?', now, book.id);
-    });
-    this._log('figure.image_attached', { book: book.slug, figure: f.id, sha256: sha, bytes: bytes.length });
-    return { figure: this._figureView(book, this._figure(book, f.id)) };
-  }
-
-  listFigures({ bookSlug }) {
-    const book = this._bookOr404(validateBookSlug(bookSlug));
-    const rows = this.sql.exec(
-      `SELECT f.id, f.caption, f.description, f.status, f.created_at, m.chapter_slug, m.mime, m.width, m.height, m.components, m.size, m.sha256
-       FROM figures_v1 f LEFT JOIN figure_meta_v1 m ON m.figure_id = f.id WHERE f.book_id = ? ORDER BY f.created_at, f.id`, book.id).toArray();
-    return { figures: rows.map((f) => this._figureView(book, f)) };
-  }
-
-  getFigure({ bookSlug, figureId }) {
-    const book = this._bookOr404(validateBookSlug(bookSlug));
-    const f = this._figure(book, figureId);
-    const b64 = f.sha256 ? this.sql.exec('SELECT b64 FROM figure_meta_v1 WHERE figure_id = ?', f.id).toArray()[0]?.b64 ?? null : null;
-    return { figure: { ...this._figureView(book, f), base64: b64 } };
-  }
-
-  // Illustrations with image bytes, in creation order, for the exporters.
-  figuresForExport(book) {
-    const rows = this.sql.exec(
-      `SELECT f.id, f.caption, m.chapter_slug, m.width, m.height, m.components, m.b64
-       FROM figures_v1 f JOIN figure_meta_v1 m ON m.figure_id = f.id WHERE f.book_id = ? AND m.b64 IS NOT NULL ORDER BY f.created_at, f.id`, book.id).toArray();
-    return rows.map((r) => ({ id: r.id, caption: r.caption, chapterSlug: r.chapter_slug, width: r.width, height: r.height, components: r.components, bytes: decodeBase64(r.b64) }));
-  }
-
-  // Direct author save with the Runtime's optimistic expectedHash check
-  // (POST /v1/manuscript/save semantics): a stale hash is a 409
-  // BOOKSMITH_CONFLICT carrying the fresh current record.
-  async saveChapter({ bookSlug, chapterSlug, text, expectedHash, title = null }) {
-    const book = this._bookOr404(validateBookSlug(bookSlug));
-    const c = this._chapterOr404(book.id, validateChapterSlug(chapterSlug));
-    if (typeof expectedHash !== 'string' || !/^[0-9a-f]{64}$/.test(expectedHash)) {
-      throw new PolicyError(400, 'invalid_hash', 'expectedHash must be the 64-hex sha256 of the chapter you edited');
-    }
-    const body = typeof text === 'string' && text.length ? boundedText(text, 'text') : '';
-    const newTitle = title == null ? c.title : boundedText(title, 'title', 200);
-    if (expectedHash !== c.hash) {
-      const e = new PolicyError(409, 'BOOKSMITH_CONFLICT', 'the chapter changed since you loaded it; merge with the current text and save again');
-      e.current = { bookSlug: book.slug, chapterSlug: c.slug, title: c.title, text: c.text, hash: c.hash, words: c.words, updatedAt: c.updated_at };
-      throw e;
-    }
-    const now = nowIso(this.clock());
-    const newHash = await sha256Hex(body);
-    const words = countWords(body);
-    this.storage.transactionSync(() => {
-      this.sql.exec('UPDATE chapters_v1 SET text = ?, title = ?, hash = ?, words = ?, updated_at = ? WHERE id = ?', body, newTitle, newHash, words, now, c.id);
-      this.sql.exec('UPDATE books_v1 SET updated_at = ? WHERE id = ?', now, book.id);
-      this._log('chapter.saved', { book: book.slug, chapter: c.slug, previousHash: c.hash, newHash, words, authority: 'author-save' });
-    });
-    return { chapter: { bookSlug: book.slug, chapterSlug: c.slug, title: newTitle, hash: newHash, previousHash: c.hash, words, updatedAt: now } };
   }
 
   _job(id) {
@@ -527,7 +414,7 @@ export class WorkspaceLogic {
     }
     const row = this.sql.exec('SELECT id, book_id, kind, status, artifact_name, artifact_type, artifact_sha256, artifact_bytes, artifact_b64 FROM jobs_v1 WHERE id = ?', jobId).toArray()[0];
     if (!row) throw new PolicyError(404, 'job_not_found', 'no such job in your workspace');
-    if (!EXPORT_KINDS_DOWNLOADABLE.has(row.kind)) {
+    if (row.kind !== 'export-markdown' && row.kind !== 'export-epub' && row.kind !== 'export-docx') {
       throw new PolicyError(409, 'not_an_export', 'this job is not a downloadable export');
     }
     if (row.status !== 'succeeded') throw new PolicyError(409, 'export_not_ready', `export job status is "${row.status}"`);

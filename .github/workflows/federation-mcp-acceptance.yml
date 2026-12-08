@@ -1,5 +1,5 @@
 name: Federation MCP Acceptance
-# Live two-account acceptance + browser end-to-end against a deployed aift-mcp-gateway.
+# Live two-account acceptance against a deployed aift-mcp-gateway.
 # Manual dispatch only: base URL + the exact commit the worker reports.
 # Tracking: issue #82. Does not deploy; acceptance only.
 on:
@@ -39,28 +39,3 @@ jobs:
           [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
           python3 scripts/mcp_acceptance.py --base "$BASE" --expect-commit "$EXPECTED" | tee /tmp/mcp-acceptance.txt
           tail -n 3 /tmp/mcp-acceptance.txt >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Browser end-to-end of the public web app
-        env:
-          BASE: ${{ inputs.base_url }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
-          npm init -y > /dev/null
-          npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
-          npx playwright install --with-deps chromium-headless-shell > /dev/null
-          node "$GITHUB_WORKSPACE/.github/federation-mcp-candidate/e2e/web.e2e.mjs" "$BASE" "$RUNNER_TEMP/web-e2e" | tee "$RUNNER_TEMP/web-e2e.txt"
-          tail -n 1 "$RUNNER_TEMP/web-e2e.txt" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload acceptance evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: mcp-acceptance-${{ inputs.expected_sha }}
-          path: |
-            /tmp/mcp-acceptance.txt
-            ${{ runner.temp }}/web-e2e.txt
-            ${{ runner.temp }}/web-e2e
-          if-no-files-found: ignore
-          retention-days: 90
