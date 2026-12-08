@@ -74,6 +74,12 @@ function setMode(mode) {
   $('tab-signin').setAttribute('aria-selected', String(mode === 'signin'));
   $('auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  $('password-generate').hidden = mode !== 'signup';
+  $('password').value = '';
+  $('password').type = 'password';
+  $('password-visibility').textContent = 'Show password';
+  $('password-visibility').setAttribute('aria-pressed', 'false');
+  $('password-help').textContent = 'You can use your device’s password manager to save or autofill your password.';
 }
 
 async function onAuth(e) {
@@ -319,6 +325,31 @@ async function boot() {
   $('tab-signup').addEventListener('click', () => setMode('signup'));
   $('tab-signin').addEventListener('click', () => setMode('signin'));
   $('auth-form').addEventListener('submit', onAuth);
+  $('password-visibility').addEventListener('click', () => {
+    const field = $('password');
+    const show = field.type === 'password';
+    field.type = show ? 'text' : 'password';
+    $('password-visibility').textContent = show ? 'Hide password' : 'Show password';
+    $('password-visibility').setAttribute('aria-pressed', String(show));
+  });
+  $('password-generate').addEventListener('click', () => {
+    if (state.mode !== 'signup') return;
+    try {
+      // 24 random bytes = 192 bits of entropy; no network or persistent storage.
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      const field = $('password');
+      field.value = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_');
+      field.type = 'password';
+      $('password-visibility').textContent = 'Show password';
+      $('password-visibility').setAttribute('aria-pressed', 'false');
+      $('password-help').textContent = 'Secure password generated. Save it in your password manager before signing up.';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.focus();
+    } catch {
+      $('password-help').textContent = 'Secure password generation is unavailable. Use your password manager instead.';
+    }
+  });
+  if (location.pathname.replace(/\\/+$/, '') === '/login') setMode('signin');
   $('signout').addEventListener('click', () => signOut(false));
   $('new-book').addEventListener('submit', async (e) => {
     e.preventDefault();
