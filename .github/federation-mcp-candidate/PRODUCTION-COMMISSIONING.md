@@ -8,6 +8,13 @@ approved SHA, with the typed `DEPLOY` confirmation. GitHub requires
 version to preserve — the first deploy creates the worker and its SQLite DO
 namespaces, and later deploys use the previous successful version as recovery.
 
+**Verified `main` revision.** The gateway source was integrated and verified on
+`main` at `b0c7fd50ea5abbc011bb412357bdc37c795aaeb9` (docs/integration-ledger.md
+Entry 6). Feature-branch SHAs such as `53553c3` are not on `main` and cannot be
+deployed. Approve the `main` head at dispatch time, and only if
+`git diff --stat b0c7fd50ea5abbc011bb412357bdc37c795aaeb9 <head> -- src wrangler.toml package.json ../workflows/federation-mcp-deploy.yml`
+(run from this directory) prints nothing; any change there needs a fresh review.
+
 Configure the protected environment `federation-mcp-production` with required
 reviewers and main-only deployment restrictions **before** enabling deployment.
 Naming an environment does not establish protection. The workflow requires:
