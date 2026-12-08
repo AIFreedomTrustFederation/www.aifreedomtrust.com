@@ -34,6 +34,7 @@ import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
 import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
 import { converse, AETHERION_ENGINE } from './aetherion.mjs';
+import { generateText, hostedEngine, hostedStatus, AI_CALLS_PER_HOUR, AI_WINDOW_MS } from './inference.mjs';
 import { UI_ASSETS } from './ui-assets.mjs';
 
 const UI_HEADERS = {
@@ -120,7 +121,13 @@ async function route(request, env) {
       const r = await callWorkspace(env, auth.accountId, 'invoke', { tool: name, arguments: args, scopes: auth.scopes });
       return r.structuredContent;
     };
-    return json(await converse({ message: body.message, context: body.context ?? {} }, callTool));
+    // Hosted drafting: only for an authorized author, after spending that
+    // author's hourly budget in their own Durable Object.
+    const generate = hostedStatus(env).available ? async (messages) => {
+      await callWorkspace(env, auth.accountId, 'ai_budget', {});
+      return generateText(env, messages);
+    } : null;
+    return json(await converse({ message: body.message, context: body.context ?? {} }, callTool, { generate, engine: hostedEngine(env) }));
   }
 
   if (path === '/health' && method === 'GET') {
@@ -129,7 +136,7 @@ async function route(request, env) {
       sourceCommit: isGitCommit(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
       provenance: provenance(env),
       mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
-      app: { web: '/', aetherion: AETHERION_ENGINE, exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
+      app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
   }
 
@@ -250,6 +257,9 @@ export class WorkspaceStore extends DurableObject {
           if (!tool) return json(errBody('unknown_tool', `unknown tool ${args.tool}`), 404);
           const result = await executeTool(tool, this.logic, args.arguments ?? {}, args.scopes ?? []);
           return json(result);
+        }
+        case 'ai_budget': {
+          return json(this.logic.spendAiBudget(AI_CALLS_PER_HOUR, AI_WINDOW_MS));
         }
         case 'purge': {
           const summary = this.logic.purgeSummary();

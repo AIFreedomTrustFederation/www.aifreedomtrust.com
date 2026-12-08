@@ -95,9 +95,14 @@ routes `/mcp/*`.
   `/app.css`) under `default-src 'none'; script-src 'self'; connect-src 'self';
   frame-ancestors 'none'`; DOM built with `textContent` only; bearer token in
   `sessionStorage` (tab-scoped), no cookies, no CORS.
-* **Aetherion conversation** (`POST /aetherion/v1/message`): a deterministic
-  intent engine that executes only through the caller's scoped Booksmith tools
-  in the caller's own workspace; `engine.llm` is always reported `false`.
+* **Aetherion conversation** (`POST /aetherion/v1/message`): commands run
+  through a deterministic intent engine that executes only through the
+  caller's scoped Booksmith tools in the caller's own workspace (`engine.llm:
+  false`). Drafting and open questions use the Worker's Workers AI binding
+  (no key; `engine.llm: true` with provider/model), only for an authorized
+  author, within a 20-per-hour budget kept in that author's Durable Object;
+  model output is staged as a revision proposal and never written without the
+  author's "accept the draft". Fallback is the scripted path.
 * **Client honesty**: `unavailable` / `auth-required` / `ready` reflect observed
   responses (404 vs 401 vs initialize success); a malformed response or a desktop
   capability refusal is surfaced as such, never as a silent success or a false

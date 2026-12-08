@@ -37,9 +37,16 @@ workers.dev only; no zone route.
   sign-in, library, chapter editor with conflict-safe saves, illustration
   upload (browser converts to JPEG), Aetherion chat, one-click exports. Strict
   CSP, same origin, token in `sessionStorage`. It is itself an MCP client.
-- **Aetherion** (`POST /aetherion/v1/message`, `src/aetherion.mjs`): a
-  deterministic intent engine (`aetherion-intent/0.1`, `llm: false`) that acts
-  only through the caller's scoped tools.
+- **Aetherion** (`POST /aetherion/v1/message`, `src/aetherion.mjs`): commands
+  run through a deterministic intent engine (`aetherion-intent/0.1`,
+  `llm: false`) that acts only through the caller's scoped tools. Drafting
+  (`develop <chapter>: …`) and open questions use hosted inference on the
+  Worker's Workers AI binding (`src/inference.mjs`, no API key; `llm: true`
+  with provider and model reported). Bearer required, 20 hosted calls per
+  author per hour (budget kept in the author's own Durable Object), and a
+  draft is only a `propose_revision` until the author says "accept the draft".
+  Without the binding, or when the budget is spent, it falls back to the
+  scripted path. The local Aetherion model in AIFT-OS is unaffected.
 - **Boundaries**: no shell, git, filesystem paths, arbitrary fetching, cookie
   sessions, Federation-owned manuscripts, or publication. The gateway never
   contacts the local Aetherion gateway (127.0.0.1:8796).

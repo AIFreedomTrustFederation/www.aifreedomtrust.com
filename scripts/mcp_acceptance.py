@@ -57,6 +57,29 @@ class Check:
         return sum(1 for r in self.results if not r["ok"])
 
 
+class Abort(Exception):
+    """A step the rest of the run depends on failed; stop with a diagnostic."""
+
+    def __init__(self, step, status, body):
+        super().__init__(step)
+        self.step, self.status, self.body = step, status, body
+
+
+def excerpt(body, limit=160):
+    """Short, single-line response excerpt for diagnostics (never a token)."""
+    if isinstance(body, dict):
+        body = {k: ("<redacted>" if k in ("token", "password") else v) for k, v in body.items()}
+    text = body if isinstance(body, str) else json.dumps(body, default=str)
+    text = " ".join(str(text).split())
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
+def require_session(step, status, body):
+    if status != 200 or not isinstance(body, dict) or not isinstance(body.get("token"), str):
+        raise Abort(step, status, body)
+    return body["token"]
+
+
 USER_AGENT = "aift-mcp-acceptance/1.0 (+https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com)"
 
 
@@ -106,17 +129,58 @@ def main():
     ap.add_argument("--base", required=True)
     ap.add_argument("--expect-commit", nargs="?", const=True, default=None,
                     help="require /health to report a 40-hex commit; with a value, require exactly that commit")
+    ap.add_argument("--require-hosted-ai", action="store_true",
+                    help="require hosted Aetherion drafting (Workers AI) to be available and to work end to end")
     ap.add_argument("--keep-accounts", action="store_true", help="do not delete the test accounts at the end")
     args = ap.parse_args()
 
     c = Client(args.base)
     checks = Check()
+    state = {}
+    try:
+        run(c, checks, args, state)
+    except Abort as a:
+        checks.record(f"stopped: {a.step} failed", False, f"status={a.status} body={excerpt(a.body)}")
+    except (KeyError, TypeError, IndexError, AttributeError, ValueError) as e:
+        last = checks.results[-1]["name"] if checks.results else "start"
+        checks.record("stopped: unexpected response shape", False, f"after '{last}': {type(e).__name__}: {e}")
+    if not args.keep_accounts:
+        best_effort_cleanup(c, state)
+    return summarize(checks, args)
+
+
+def best_effort_cleanup(c, state):
+    """After an early stop, delete any test account this run created and can still reach."""
+    for who in ("b", "a"):
+        if state.get(f"cleaned_{who}") or not state.get(f"pw_{who}"):
+            continue
+        token = state.get(f"token_{who}")
+        if not token:
+            status, body = c.request("POST", "/accounts/v1/login", {"username": state[f"user_{who}"], "password": state[f"pw_{who}"]})
+            token = body.get("token") if status == 200 and isinstance(body, dict) else None
+        if token:
+            status, _ = c.request("POST", "/accounts/v1/delete", {"password": state[f"pw_{who}"]}, token=token)
+            print(f"[INFO] cleanup of test account {who.upper()} after early stop: status={status}")
+
+
+def summarize(checks, args):
+    total = len(checks.results)
+    print(json.dumps({"passed": checks.passed, "failed": checks.failed, "total": total,
+                      "base": args.base, "checks": checks.results}, indent=1))
+    if checks.failed:
+        print(f"ACCEPTANCE FAILED: {checks.failed}/{total} checks failed", file=sys.stderr)
+        return 1
+    print(f"ACCEPTANCE PASSED: {checks.passed}/{total} checks passed")
+    return 0
+
+
+def run(c, checks, args, state):
     run_tag = f"acc-{int(time.time())}-{secrets.token_hex(3)}"
 
     # --- 1. Health and provenance ------------------------------------------
     status, health = c.request("GET", "/health")
-    checks.record("health endpoint answers", status == 200 and health.get("status") == "ok"
-                  and health.get("service") == "aift-mcp-gateway", f"status={status} body={health}")
+    checks.record("health endpoint answers", status == 200 and (health or {}).get("status") == "ok"
+                  and (health or {}).get("service") == "aift-mcp-gateway", f"status={status} body={excerpt(health)}")
     if args.expect_commit:
         commit = (health or {}).get("sourceCommit", "")
         checks.record("health reports the deployed commit", len(commit) == 40 and all(ch in "0123456789abcdef" for ch in commit), commit)
@@ -129,24 +193,27 @@ def main():
     status, body = c.rpc(None, "ping")
     checks.record("anonymous JSON-RPC is rejected (401)", status == 401, f"status={status}")
     status, body = c.request("POST", "/mcp/booksmith", {"jsonrpc": "2.0", "id": "x", "method": "ping"}, token="not-a-real-token-at-all-1234567890")
-    checks.record("malformed bearer token is rejected (401)", status == 401, f"status={status} body={body}")
+    checks.record("malformed bearer token is rejected (401)", status == 401, f"status={status} body={excerpt(body)}")
 
     # --- 3. Two independent accounts ----------------------------------------
     pw_a = secrets.token_urlsafe(12)
     pw_b = secrets.token_urlsafe(12)
     user_a, user_b = f"{run_tag}-a", f"{run_tag}-b"
     status, body = c.request("POST", "/accounts/v1/register", {"username": user_a, "password": pw_a})
-    checks.record("account A registers", status == 201 and body.get("username") == user_a, f"status={status}")
+    if checks.record("account A registers", status == 201 and (body or {}).get("username") == user_a, f"status={status} body={excerpt(body)}"):
+        state.update(user_a=user_a, pw_a=pw_a)
     status, body = c.request("POST", "/accounts/v1/register", {"username": user_b, "password": pw_b})
-    checks.record("account B registers", status == 201 and body.get("username") == user_b, f"status={status}")
+    if checks.record("account B registers", status == 201 and (body or {}).get("username") == user_b, f"status={status} body={excerpt(body)}"):
+        state.update(user_b=user_b, pw_b=pw_b)
     status, body = c.request("POST", "/accounts/v1/login", {"username": user_a, "password": "wrong-password-!!"})
-    checks.record("wrong password is rejected", status == 401, f"status={status}")
+    checks.record("wrong password is rejected", status == 401, f"status={status} body={excerpt(body)}")
 
     status, session_a = c.request("POST", "/accounts/v1/login", {"username": user_a, "password": pw_a})
-    checks.record("account A logs in", status == 200 and session_a.get("audience") == "aift-mcp" and "booksmith:write" in session_a.get("scopes", []), f"status={status}")
+    checks.record("account A logs in", status == 200 and (session_a or {}).get("audience") == "aift-mcp" and "booksmith:write" in (session_a or {}).get("scopes", []), f"status={status} body={excerpt(session_a)}")
+    token_a = state["token_a"] = require_session("account A login", status, session_a)
     status, session_b = c.request("POST", "/accounts/v1/login", {"username": user_b, "password": pw_b})
-    checks.record("account B logs in", status == 200 and session_b.get("audience") == "aift-mcp", f"status={status}")
-    token_a, token_b = session_a["token"], session_b["token"]
+    checks.record("account B logs in", status == 200 and (session_b or {}).get("audience") == "aift-mcp", f"status={status} body={excerpt(session_b)}")
+    token_b = state["token_b"] = require_session("account B login", status, session_b)
 
     # --- 4. MCP protocol -----------------------------------------------------
     status, body = c.rpc(token_a, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "aift-acceptance"}})
@@ -279,6 +346,31 @@ def main():
     checks.record("Aetherion writes into a chapter (expected-hash save)", status == 200 and "now has 7 words" in (r or {}).get("reply", ""), f"r={r}")
     status, r = converse(token_a, "export as pdf", ctx)
     checks.record("Aetherion exports a PDF job", status == 200 and (r or {}).get("jobId"), f"r={r}")
+
+    # Hosted drafting (Workers AI): a draft is only a proposal until the author accepts it.
+    hosted = ((health or {}).get("app") or {}).get("aetherionHosted") or {}
+    if hosted.get("available"):
+        status, before, _ = c.call_tool(token_a, "booksmith.get_chapter", {"bookSlug": ctx.get("bookSlug"), "chapterSlug": "opening"})
+        status, r = converse(token_a, "develop opening: continue with two short sentences about a lantern", ctx)
+        engine = (r or {}).get("engine") or {}
+        drafted = status == 200 and engine.get("llm") is True and engine.get("provider") == "cloudflare-workers-ai" and (r or {}).get("revisionId")
+        checks.record("Aetherion drafts with the hosted model (Workers AI) as a proposal", drafted,
+                      f"status={status} engine={engine} fallback={(r or {}).get('fallback')} reply={excerpt((r or {}).get('reply'))}")
+        if drafted:
+            ctx = r.get("context", ctx)
+            status, mid, _ = c.call_tool(token_a, "booksmith.get_chapter", {"bookSlug": ctx.get("bookSlug"), "chapterSlug": "opening"})
+            checks.record("hosted draft leaves the chapter unchanged until accepted", (mid or {}).get("hash") == (before or {}).get("hash"), f"before={(before or {}).get('hash')} after={(mid or {}).get('hash')}")
+            status, r = converse(token_a, "accept the draft", ctx)
+            ctx = (r or {}).get("context", ctx)
+            status, after, _ = c.call_tool(token_a, "booksmith.get_chapter", {"bookSlug": ctx.get("bookSlug"), "chapterSlug": "opening"})
+            checks.record("author accepts the hosted draft", status == 200 and "Accepted" in (r or {}).get("reply", "")
+                          and (after or {}).get("hash") != (before or {}).get("hash"), f"reply={excerpt((r or {}).get('reply'))}")
+    elif args.require_hosted_ai:
+        checks.record("hosted drafting is available (required)", False, f"health.app.aetherionHosted={hosted}")
+    else:
+        status, r = converse(token_a, "develop opening", ctx)
+        checks.record("without hosted drafting Aetherion falls back to the scripted path", status == 200 and (r or {}).get("fallback") == "ai_unavailable"
+                      and ((r or {}).get("engine") or {}).get("llm") is False, f"status={status} r={excerpt(r)}")
     status, html = None, None
     try:
         with urllib.request.urlopen(urllib.request.Request(c.base + "/", headers={"user-agent": USER_AGENT}), timeout=30) as res:
@@ -306,31 +398,25 @@ def main():
 
     # --- 8. Token lifecycle: revoke, re-login, delete ---------------------------
     status, body = c.request("POST", "/accounts/v1/logout", {}, token=token_a)
-    checks.record("A logs out (token revoked)", status == 200 and body.get("revoked") is True, f"status={status}")
+    checks.record("A logs out (token revoked)", status == 200 and (body or {}).get("revoked") is True, f"status={status} body={excerpt(body)}")
     status, body = c.rpc(token_a, "ping")
     checks.record("revoked token is rejected", status == 401 and (body or {}).get("code") == "token_revoked", f"status={status} body={body}")
     status, session_a2 = c.request("POST", "/accounts/v1/login", {"username": user_a, "password": pw_a})
-    token_a2 = session_a2["token"] if status == 200 else None
-    checks.record("A logs in again with a fresh token", status == 200 and token_a2, f"status={status}")
+    token_a2 = (session_a2 or {}).get("token") if status == 200 else None
+    checks.record("A logs in again with a fresh token", status == 200 and token_a2, f"status={status} body={excerpt(session_a2)}")
+    state["token_a"] = token_a2
 
     if not args.keep_accounts:
         status, body = c.request("POST", "/accounts/v1/delete", {"password": pw_b}, token=token_b)
-        checks.record("B deletes their account (password confirmed)", status == 200 and body.get("deleted") is True, f"status={status} body={body}")
+        if checks.record("B deletes their account (password confirmed)", status == 200 and (body or {}).get("deleted") is True, f"status={status} body={excerpt(body)}"):
+            state["cleaned_b"] = True
         status, body = c.rpc(token_b, "ping")
         checks.record("deleted account's token no longer works", status == 401, f"status={status}")
         status, body = c.request("POST", "/accounts/v1/login", {"username": user_b, "password": pw_b})
         checks.record("deleted account cannot log in", status == 401, f"status={status}")
         status, body = c.request("POST", "/accounts/v1/delete", {"password": pw_a}, token=token_a2)
-        checks.record("A deletes their account (cleanup)", status == 200 and body.get("deleted") is True, f"status={status} body={body}")
-
-    total = len(checks.results)
-    print(json.dumps({"passed": checks.passed, "failed": checks.failed, "total": total,
-                      "base": args.base, "checks": checks.results}, indent=1))
-    if checks.failed:
-        print(f"ACCEPTANCE FAILED: {checks.failed}/{total} checks failed", file=sys.stderr)
-        return 1
-    print(f"ACCEPTANCE PASSED: {checks.passed}/{total} checks passed")
-    return 0
+        if checks.record("A deletes their account (cleanup)", status == 200 and (body or {}).get("deleted") is True, f"status={status} body={excerpt(body)}"):
+            state["cleaned_a"] = True
 
 
 if __name__ == "__main__":

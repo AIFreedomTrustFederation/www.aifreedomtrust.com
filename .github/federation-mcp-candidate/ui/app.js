@@ -232,12 +232,12 @@ async function onChat(e) {
   say('me', text);
   try {
     const r = await api('/aetherion/v1/message', { method: 'POST', body: { message: text, context: state.chatCtx } });
-    say('ai', r.reply);
+    say('ai', r.engine?.llm ? `${r.reply}\n\n(drafted by ${r.engine.model || 'a hosted model'} on Cloudflare Workers AI)` : r.reply);
     const prev = state.chatCtx.bookSlug;
     state.chatCtx = r.context || {};
     if (r.jobId) await download(r.jobId);
     if (r.actions?.some((a) => a.ok) || state.chatCtx.bookSlug !== prev) await loadBooks(state.chatCtx.bookSlug);
-    if (state.chapter && state.book && r.actions?.some((a) => a.tool === 'booksmith.save_chapter' && a.ok)) await selectChapter(state.chapter.chapterSlug);
+    if (state.chapter && state.book && r.actions?.some((a) => (a.tool === 'booksmith.save_chapter' || a.tool === 'booksmith.accept_revision') && a.ok)) await selectChapter(state.chapter.chapterSlug);
   } catch (err) { say('ai', `Error: ${err.message}`); }
 }
 

@@ -49,10 +49,11 @@ REVIEWED_INTERNAL_CONFIG = ".github/federation-verifier-candidate/wrangler.toml"
 REVIEWED_INTERNAL_CONFIG_SHA256 = "e3810661d3b48c071663e5f965f8f7d1eaa4f587dbef092baad6582411639899"
 # Every reviewed internal config, each pinned to the exact bytes reviewed.
 # The MCP gateway config (reviewed 2026-12-08, #82) holds no secrets: Worker
-# name, pinned public account id, DO bindings, provenance vars, observability.
+# name, pinned public account id, DO bindings, the Workers AI binding (no key),
+# provenance vars, observability.
 REVIEWED_INTERNAL_CONFIGS = {
     REVIEWED_INTERNAL_CONFIG: REVIEWED_INTERNAL_CONFIG_SHA256,
-    ".github/federation-mcp-candidate/wrangler.toml": "e09c435f5d7dc57d1dd891028e0772d5876601fc43235dd6f3e9c10025e20387",
+    ".github/federation-mcp-candidate/wrangler.toml": "c4eb17bc7a0b4bb5cd4561b8a05fae3a61903323e1a90765e681ddd1191659d6",
 }
 SECRET_CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),

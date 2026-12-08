@@ -83,7 +83,7 @@
 
     <section class="card chat" aria-labelledby="chat-title">
       <h2 id="chat-title">Aetherion</h2>
-      <p class="muted small">A deterministic writing assistant: it acts on your books through the same tools as any MCP client. It is not a language model and does not generate images.</p>
+      <p class="muted small">Aetherion acts on your books through the same tools as any MCP client. Commands run deterministically; drafting (“develop &lt;chapter&gt;: …”) and open questions use a hosted model on Cloudflare Workers AI, and every draft is a proposal you accept or reject. It does not generate images.</p>
       <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
       <form id="chat-form" class="inline">
         <input id="chat-input" maxlength="4000" placeholder="Try: help" aria-label="Message to Aetherion" autocomplete="off">

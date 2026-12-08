@@ -6,11 +6,19 @@
 // workspace Durable Object), so the conversation can never do more than the
 // author's token allows.
 //
-// Honest engine statement: this is a deterministic intent engine
-// ("aetherion-intent/0.1"), not a large language model. No model provider is
-// commissioned for the hosted gateway and none is faked; `engine.llm` is
-// reported as false on every reply.
+// Honest engine statement: commands ("create a book", "write in", "export")
+// are handled by a deterministic intent engine ("aetherion-intent/0.1") and
+// report `engine.llm: false`. Drafting ("develop <chapter>") and open-ended
+// questions use the hosted model (Cloudflare Workers AI, see inference.mjs)
+// when the gateway passes a `generate` function, and those replies report the
+// hosted engine (`llm: true`, provider and model). A model draft is NEVER
+// written directly: it is staged with booksmith.propose_revision and changes
+// nothing until the author says "accept the draft". Without hosted inference
+// (or when the author's hourly budget is spent) Aetherion falls back to the
+// scripted path and says so.
 export const AETHERION_ENGINE = Object.freeze({ id: 'aetherion-intent/0.1', llm: false });
+export const MAX_DRAFT_CONTEXT_CHARS = 16000;
+const REVISION_ID = /^[0-9a-f-]{16,64}$/i;
 
 const HELP = [
   'I can work on your books with you. Try:',
@@ -23,10 +31,27 @@ const HELP = [
   '• "illustrate morning: a heron standing in mist" (then attach your picture in the Illustrations panel)',
   '• "how many words" or "outline"',
   '• "export as pdf" (or docx, epub, markdown)',
+  '• "develop morning: make the river scene more vivid" (hosted drafting; I propose a revision and you "accept the draft" or "reject the draft")',
 ].join('\n');
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const unquote = (s) => String(s).trim().replace(/^["'“‘]+|["'”’]+$/g, '').trim();
+const countWords = (s) => (String(s).match(/\S+/g) || []).length;
+const fallbackNote = (code) => ({
+  ai_unavailable: 'hosted drafting is not available on this server',
+  ai_rate_limited: 'your hourly drafting budget is used up',
+  ai_timeout: 'the hosted model did not answer in time',
+}[code] ?? 'the hosted model is unavailable right now');
+
+// Strip a code fence or a "Here is…" preface a model may wrap around a draft.
+export function cleanDraft(text) {
+  let t = String(text ?? '').trim();
+  const fence = /^```[a-z]*\n([\s\S]*?)\n```$/i.exec(t);
+  if (fence) t = fence[1].trim();
+  t = t.replace(/^(?:here(?:'s| is)[^\n]{0,120}:\s*\n)/i, '').trim();
+  return t;
+}
+
 const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
 
 function resolveChapter(book, ref) {
@@ -37,9 +62,14 @@ function resolveChapter(book, ref) {
 }
 
 // callTool(name, args) -> structuredContent (throws PolicyError-like errors with .code/.message)
-export async function converse({ message, context = {} }, callTool) {
+// generate(messages) -> Promise<string> (optional, hosted inference; may throw {code})
+export async function converse({ message, context = {} }, callTool, { generate = null, engine = null } = {}) {
   const text = String(message ?? '').trim();
-  const ctx = { bookSlug: typeof context.bookSlug === 'string' && SLUG.test(context.bookSlug) ? context.bookSlug : null };
+  const ctx = {
+    bookSlug: typeof context.bookSlug === 'string' && SLUG.test(context.bookSlug) ? context.bookSlug : null,
+    revisionId: typeof context.revisionId === 'string' && REVISION_ID.test(context.revisionId) ? context.revisionId : null,
+  };
+  const hosted = engine && engine.llm ? engine : { id: 'aetherion-hosted/0.1', llm: true };
   const actions = [];
   const run = async (tool, args) => {
     try {
@@ -122,6 +152,51 @@ export async function converse({ message, context = {} }, callTool) {
       return reply(`I stored the illustration brief for “${ch.title}”. Attach your picture in the Illustrations panel (figure ${f.figure.id.slice(0, 8)}); it will appear after that chapter in every export. I do not generate images myself.`, { figureId: f.figure.id });
     }
 
+    if ((m = /^(accept|apply|keep|reject|discard|drop)\s+(?:the\s+)?(?:draft|revision|proposal)\b/i.exec(text))) {
+      if (!ctx.bookSlug) return needBook();
+      if (!ctx.revisionId) return reply('There is no pending draft. Say "develop <chapter>" first.');
+      const accept = /^(accept|apply|keep)$/i.test(m[1]);
+      const id = ctx.revisionId;
+      ctx.revisionId = null;
+      if (!accept) {
+        await run('booksmith.reject_revision', { bookSlug: ctx.bookSlug, revisionId: id });
+        return reply('Discarded the draft. The chapter is unchanged.');
+      }
+      const r = await run('booksmith.accept_revision', { bookSlug: ctx.bookSlug, revisionId: id });
+      return reply(`Accepted. “${r.revision.chapterSlug}” now holds the draft (${r.revision.words} words, hash ${r.revision.newHash.slice(0, 12)}…).`);
+    }
+
+    if ((m = /^(?:develop|draft|continue|expand|revise|rewrite|improve)\s+(?:the\s+)?(?:chapter\s+)?(.+?)(?:\s*:\s*([\s\S]+))?$/i.exec(text))) {
+      if (!ctx.bookSlug) return needBook();
+      const book = await getBook();
+      const ch = resolveChapter(book, m[1]);
+      if (!ch) return reply(`There is no chapter “${unquote(m[1])}” in this book.`);
+      if (!generate) {
+        return reply(`I cannot draft “${ch.title}” right now: ${fallbackNote('ai_unavailable')}. You can still add text yourself with "write in ${ch.slug}: …".`, { fallback: 'ai_unavailable' });
+      }
+      const cur = await run('booksmith.get_chapter', { bookSlug: ctx.bookSlug, chapterSlug: ch.slug });
+      if (cur.text.length > MAX_DRAFT_CONTEXT_CHARS) {
+        return reply(`“${ch.title}” is longer than ${MAX_DRAFT_CONTEXT_CHARS} characters, so I would only see part of it. I will not draft from a truncated chapter; split it into smaller chapters first.`, { fallback: 'context_too_long' });
+      }
+      const instructions = (m[2] || '').trim().slice(0, 2000) || 'Develop and extend this chapter, keeping its events, characters and voice.';
+      let draft;
+      try {
+        draft = cleanDraft(await generate([
+          { role: 'system', content: `You are Aetherion, a careful co-author helping an author write the book “${book.title}”. Write in the author's voice and language. Reply with ONLY the complete new text of the chapter: no title, no preface, no notes, no Markdown headings.` },
+          { role: 'user', content: `Chapter: “${ch.title}”.\nInstructions: ${instructions}\n\nCurrent chapter text:\n<<<\n${cur.text || '(empty — start the chapter)'}\n>>>` },
+        ]));
+      } catch (e) {
+        const code = e?.code ?? 'ai_error';
+        return reply(`I could not draft “${ch.title}” right now: ${fallbackNote(code)}. Nothing changed. You can still add text yourself with "write in ${ch.slug}: …".`, { fallback: code });
+      }
+      if (!draft) return reply('The hosted model returned an empty draft; nothing changed.', { fallback: 'ai_empty' });
+      const p = await run('booksmith.propose_revision', { bookSlug: ctx.bookSlug, chapterSlug: ch.slug, text: draft, note: `Aetherion hosted draft (${hosted.model ?? 'workers-ai'})`.slice(0, 500) });
+      ctx.revisionId = p.revision.id;
+      const preview = draft.length > 1500 ? `${draft.slice(0, 1500)}…` : draft;
+      return reply(`Here is my draft of “${ch.title}” (${countWords(draft)} words). It is saved as a proposed revision; your chapter is unchanged until you say "accept the draft" (or "reject the draft").\n\n${preview}`,
+        { engine: hosted, revisionId: p.revision.id });
+    }
+
     if (/\b(how many words|word count|outline|summary|status)\b/i.test(text)) {
       if (!ctx.bookSlug) return needBook();
       const book = await getBook();
@@ -140,6 +215,22 @@ export async function converse({ message, context = {} }, callTool) {
   } catch (e) {
     const code = e?.code ?? 'error';
     return reply(`That did not work (${code}): ${e?.message ?? 'unexpected error'}`, { error: code });
+  }
+  if (generate) {
+    let outline = '';
+    try {
+      if (ctx.bookSlug) {
+        const book = await getBook();
+        outline = `The author is working on “${book.title}” with chapters: ${book.chapters.map((c) => `${c.title} (${c.words} words)`).join('; ') || 'none yet'}.`;
+      }
+      const answer = await generate([
+        { role: 'system', content: `You are Aetherion, a warm, precise writing companion inside Booksmith AI. ${outline} You cannot change the book in this reply. When the author wants text written or changed, tell them to say "develop <chapter>: <instructions>" (you then propose a revision they accept or reject). Answer in at most 250 words.` },
+        { role: 'user', content: text },
+      ]);
+      return reply(answer, { engine: hosted });
+    } catch (e) {
+      return reply(`I did not understand that yet. ${HELP}`, { fallback: e?.code ?? 'ai_error' });
+    }
   }
   return reply(`I did not understand that yet. ${HELP}`);
 }

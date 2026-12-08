@@ -106,8 +106,12 @@ acceptance and browser runs are the operational evidence.
 ## Not claimed
 
 - No custom-domain route (`/mcp/*` on aifreedomtrust.com) — a separate owner act.
-- Aetherion here is a deterministic intent engine (`engine.llm: false`); no
-  language-model provider is commissioned for the hosted gateway.
+- Hosted Aetherion drafting uses only the Worker's Workers AI binding
+  (`[ai] binding = "AI"`, no key or secret); commands stay deterministic. Live
+  acceptance runs with `--require-hosted-ai`.
+- Acceptance clients must send a real User-Agent: Cloudflare's edge Browser
+  Integrity Check answers the default `Python-urllib/*` agent with
+  `403 error code: 1010` before the Worker runs (run 48039342568).
 - Illustrations are author-supplied images; no hosted image generation.
 - The PDF is a portable reading PDF; LaTeX typesetting remains the canonical
   Booksmith Runtime pipeline.

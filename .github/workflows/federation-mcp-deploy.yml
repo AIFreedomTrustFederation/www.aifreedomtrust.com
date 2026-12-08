@@ -160,7 +160,7 @@ jobs:
         id: acceptance
         run: |
           set -euo pipefail
-          python3 scripts/mcp_acceptance.py --base "$GATEWAY_URL" --expect-commit "$GITHUB_SHA" | tee "$RUNNER_TEMP/mcp-acceptance.txt"
+          python3 scripts/mcp_acceptance.py --base "$GATEWAY_URL" --expect-commit "$GITHUB_SHA" --require-hosted-ai | tee "$RUNNER_TEMP/mcp-acceptance.txt"
           tail -n 1 "$RUNNER_TEMP/mcp-acceptance.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Browser end-to-end of the public web app
         id: e2e

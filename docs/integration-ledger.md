@@ -396,3 +396,31 @@ Route `/mcp/*` on the zone only after live acceptance passes; that is an owner/G
 ### Rollback
 
 Code: `git revert` of this entry's commits (no force-push). Worker: automatic `wrangler rollback` in the deploy workflow, or manually per `PRODUCTION-COMMISSIONING.md`. Storage is additive (`CREATE TABLE IF NOT EXISTS`), so code rollback needs no data migration.
+
+## Entry 8 — Booksmith AI commissioning follow-up: acceptance client fix, controlled diagnostics, hosted Aetherion drafting (Workers AI)
+
+| Field | Value |
+| --- | --- |
+| PR | none. One commit on top of `main`, fast-forwarded after `validate`, `acceptance` and `Build and stage release` passed on the exact commit (owner-approved direct push, #82) |
+| Author | Grok Engineering (Chief of Staff executor), 2026-12-08 PT |
+| Exact SHAs, run URLs, Worker version ids | Recorded on issue #82 |
+
+### What changed
+
+- **Error 1010 root cause:** in commissioning run 48039342568 the Worker deployed and passed exact-SHA health (curl), but every acceptance request got `403 error code: 1010`. Cloudflare's edge Browser Integrity Check rejects the `Python-urllib/*` User-Agent before the Worker runs. It does the same on `aifreedomtrust.com` and the verifier's workers.dev host, while `curl`, `python-requests`, `Go-http-client` and an empty agent pass. workers.dev hosts belong to no customer zone, so there is no zone setting or rule to change, and none was changed. The fix is client-side: `scripts/mcp_acceptance.py` sends `aift-mcp-acceptance/1.0 (+repo URL)`. A Worker-validated acceptance secret could not help, because the block happens before the Worker, so none was added.
+- **Controlled diagnostics:** rejected registration, login or edge responses now end the run with `[FAIL] stopped: <step> failed — status=… body=<excerpt>`, tokens redacted, plus best-effort cleanup of any created test account. Malformed responses end with `stopped: unexpected response shape`. Neither produces a traceback (`tests/test_mcp_acceptance_diagnostics.py`).
+- **Hosted Aetherion drafting:** the Workers AI binding `AI` (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`, `src/inference.mjs`) serves `develop <chapter>: <instructions>` and open questions.
+  - Bearer auth is required, with 20 calls per author per hour in the author's Durable Object.
+  - Drafts are staged with `propose_revision` and applied only on "accept the draft".
+  - A chapter over 16,000 characters is refused rather than truncated.
+  - Absent binding, exhausted budget, timeout or model error all fall back to the scripted path.
+  - `/health` reports `app.aetherionHosted`. Live acceptance requires it (`--require-hosted-ai`).
+- The `wrangler.toml` publication-scan pin is updated for the added `[ai]` binding (reviewed; holds no secrets).
+
+### Not claimed
+
+No custom domain or zone route. No image generation. Rate limiting is unit-tested, not exhausted live.
+
+### Rollback
+
+`git revert` of this commit (no force-push). The Worker rolls back automatically on failed verification, or manually with `wrangler rollback <version>`. Storage is additive.

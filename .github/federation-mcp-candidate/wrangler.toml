@@ -31,6 +31,11 @@ storage = "sqlite"
 
 # First deployment creates the two new SQLite-backed DO classes automatically.
 
+# Hosted Aetherion drafting through Workers AI (no API key; model in
+# src/inference.mjs). Authenticated callers only, budgeted per author.
+[ai]
+binding = "AI"
+
 [observability]
 enabled = true
 head_sampling_rate = 1

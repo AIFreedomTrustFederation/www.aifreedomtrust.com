@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           [[ "$BASE" == https://* ]]
           [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
-          python3 scripts/mcp_acceptance.py --base "$BASE" --expect-commit "$EXPECTED" | tee /tmp/mcp-acceptance.txt
+          python3 scripts/mcp_acceptance.py --base "$BASE" --expect-commit "$EXPECTED" --require-hosted-ai | tee /tmp/mcp-acceptance.txt
           tail -n 3 /tmp/mcp-acceptance.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

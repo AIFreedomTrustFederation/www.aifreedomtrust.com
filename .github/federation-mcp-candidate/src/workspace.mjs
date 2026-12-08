@@ -94,6 +94,19 @@ export class WorkspaceLogic {
     }
   }
 
+  // Per-author hosted-inference budget (Aetherion drafting): bounded calls per hour.
+  // Window keys use the "z:" prefix so the tool-budget cleanup above never touches them.
+  spendAiBudget(limit, windowMs) {
+    const w = `z:ai:${Math.floor(this.clock() / windowMs)}`;
+    this.sql.exec('INSERT INTO rate_v1(window, n) VALUES(?, 1) ON CONFLICT(window) DO UPDATE SET n = n + 1', w);
+    const row = this.sql.exec('SELECT n FROM rate_v1 WHERE window = ?', w).toArray()[0];
+    this.sql.exec("DELETE FROM rate_v1 WHERE window LIKE 'z:ai:%' AND window <> ?", w);
+    if (row && row.n > limit) {
+      throw new PolicyError(429, 'ai_rate_limited', `hosted drafting budget reached (${limit} per hour); try again later`);
+    }
+    return { used: row?.n ?? 1, limit };
+  }
+
   _book(slug) {
     return this.sql.exec('SELECT id, slug, title, description, created_at, updated_at FROM books_v1 WHERE slug = ?', slug).toArray()[0] ?? null;
   }
