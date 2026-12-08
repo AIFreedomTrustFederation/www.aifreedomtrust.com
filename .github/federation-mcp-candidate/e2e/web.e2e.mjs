@@ -68,6 +68,10 @@ try {
   check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
   check('build stamp shows the served commit', /Build [0-9a-f]{12}|Build UNSET/.test(await page.locator('#build').textContent({ timeout: 10000 }).catch(() => '')), await page.locator('#build').textContent().catch(() => ''));
 
+  check('signed-out visitors at / see the Booksmith welcome, not a credential form',
+    await page.locator('#welcome').isVisible() && await page.locator('#auth').isHidden() &&
+    await page.locator('.house-studio').isVisible() && await page.getAttribute('#welcome-open', 'href') === '/login');
+
   const login = await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   check('canonical login path opens sign-in mode without caching', login.status() === 200 &&
     login.headers()['cache-control'] === 'no-store' &&
@@ -230,7 +234,7 @@ try {
   // second user: isolation
   const ctxB = await browser.newContext();
   const pb = await ctxB.newPage();
-  await pb.goto(`${base}/`);
+  await pb.goto(`${base}/login#create`, { waitUntil: 'networkidle' });
   await pb.fill('#username', users[1].u); await pb.fill('#password', users[1].p);
   await pb.click('#auth-submit');
   await enterStudio(pb);
@@ -246,6 +250,12 @@ try {
       const lc = await browser.newContext({ viewport: { width, height: width < 768 ? 800 : 900 }, colorScheme: scheme });
       const lp = await lc.newPage();
       lp.on('pageerror', (e) => errors.push(`pageerror (${width} ${scheme}): ${e.message}`));
+      await lp.goto(`${base}/`, { waitUntil: 'networkidle' });
+      const w = await lp.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth,
+        open: Math.min(...['#welcome-open', '#welcome-create', '#welcome-signin'].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; })),
+        h1: parseFloat(getComputedStyle(document.querySelector('#welcome-title')).fontSize) }));
+      await lp.screenshot({ path: join(outDir, `welcome-${width}-${scheme === 'dark' ? 'night' : 'paper'}.png`), fullPage: true });
+      check(`booksmith welcome layout ${width}px ${scheme === 'dark' ? 'night' : 'paper'}`, w.overflow <= 0 && w.open >= 24 && w.h1 <= 56, JSON.stringify(w));
       await lp.goto(`${base}/login`, { waitUntil: 'networkidle' });
       const m = await lp.evaluate(() => {
         const size = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; };

@@ -322,7 +322,7 @@ async function securitySubmit(e, change) {
 async function enterStudio() {
   await mcp('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'booksmith-web', version: '1.0.0' } });
   await api('/mcp/booksmith', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
-  $('auth').hidden = true; $('studio').hidden = false; $('who').hidden = false; $('focus-toggle').hidden = false;
+  $('auth').hidden = true; $('welcome').hidden = true; $('studio').hidden = false; $('who').hidden = false; $('focus-toggle').hidden = false;
   document.body.dataset.view = 'studio'; document.title = 'Booksmith AI — the author’s studio';
   $('who-name').textContent = `Signed in as ${state.user}`;
   await loadBooks();
@@ -576,6 +576,12 @@ async function boot() {
   };
   panelFromHash();
   addEventListener('hashchange', panelFromHash);
+  // Booksmith's own front door: visitors arriving at / without a session see the
+  // studio first; the Federation sign-in lives at /login.
+  if (!state.token && (location.pathname.replace(/\/+$/, '') || '/') === '/' && !location.hash) {
+    $('auth').hidden = true; $('welcome').hidden = false;
+    document.body.dataset.view = 'welcome'; document.title = 'Booksmith AI — write the book only you can write';
+  }
   const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
   if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
   $('security-open').addEventListener('click', openSecurity);
