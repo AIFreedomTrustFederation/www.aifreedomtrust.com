@@ -284,6 +284,8 @@ def check_url(base: str, path: str, site: Path, files: dict[str, str]) -> Result
     for name, value in SECURITY_HEADERS.items():
         if login_entry and name == "referrer-policy":
             value = "no-referrer"
+        if login_entry and name == "x-frame-options":
+            value = "DENY"
         if PREVIEW_MODE and name == "strict-transport-security":
             continue  # production-zone HSTS is not expected on a pages.dev preview
         have = got.headers.get(name)

@@ -130,6 +130,7 @@ class CachePolicyTests(unittest.TestCase):
             h = headers_for(path, self.rules)
             self.assertEqual(h["cache-control"], "no-store")
             self.assertEqual(h["referrer-policy"], "no-referrer")
+            self.assertEqual(h["x-frame-options"], "DENY")
             for directive in ("default-src 'none'", "form-action 'none'", "frame-ancestors 'none'"):
                 self.assertIn(directive, h["content-security-policy"])
 
