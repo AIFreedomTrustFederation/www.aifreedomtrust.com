@@ -17,3 +17,14 @@ test('homepage presents only the approved Vision tagline and first paragraph as 
   assert.match(home, /href="library\/founders-covenant.html"/);
   assert.ok(!section.includes('The world is home to countless peoples'));
 });
+
+test('Booksmith has a first-level menu link, homepage entry and canonical public landing page', () => {
+  const nav = home.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
+  assert.match(nav, /href="booksmith\/index\.html">Booksmith AI<\/a>/);
+  assert.match(home, /href="booksmith\/index\.html"><strong>Booksmith AI<\/strong>/);
+  const landing = read('booksmith/index.html');
+  assert.match(landing, /rel="canonical" href="https:\/\/aifreedomtrust\.com\/booksmith\/"/);
+  assert.match(landing, /href="https:\/\/aift-mcp-gateway\.aifreedomtrust\.workers\.dev\/">Open Booksmith AI<\/a>/);
+  assert.match(landing, /Hosted generative writing is not yet available/);
+  assert.match(landing, /AI image generation is not yet available/);
+});
