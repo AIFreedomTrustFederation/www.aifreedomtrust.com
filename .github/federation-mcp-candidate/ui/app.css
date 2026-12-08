@@ -284,3 +284,5 @@ input[type="file"]::file-selector-button { font: 500 13px var(--text); color: va
 
 /* Federation Identity credential-manager controls */
 .credential-tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.credential-tools button[hidden]{display:none}.credential-tools button{min-height:44px}
+
+#security-dialog{width:min(94vw,34rem);max-height:88vh;overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:1.5rem}#security-dialog::backdrop{background:#000a}#security-dialog form{display:grid;gap:.65rem;margin:1rem 0}#security-dialog label{display:grid;gap:.35rem}#security-dialog h3{margin-top:1.25rem}#security-sessions{padding-left:1.2rem}#security-dialog button{min-height:44px}
