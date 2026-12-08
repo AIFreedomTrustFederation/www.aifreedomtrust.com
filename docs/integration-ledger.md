@@ -254,3 +254,44 @@ AIFT-Runtime #22 now can report runtime `state: "idle"` (commit `edfed3d`); `os/
 ### Rollback
 
 `git revert b11db8a` (no force-push) restores the 8794/8080 client fallbacks and their CSP entries.
+
+---
+
+## Entry 5 — Federation MCP gateway (`aift-mcp/0.1`): Booksmith first — client, registration, acceptance (not deployed)
+
+| Field | Value |
+| --- | --- |
+| PR | none (standing rule: no new PRs). Branch `feat/aetherion-mcp-booksmith`, base `main` @ `595d6970d3d6e38c49112158185afce689ea45ea` |
+| Evidence commit (exact head when tested) | `53553c37a56d48820dee8df58ab48fdf65ea4e24` |
+| Commits | `c4401f0` feature (gateway candidate, acceptance, client, manifests, docs, workflows) · `53553c3` lazy MCP probe fix · next commit: this ledger only |
+| Merge status | Not merged, not deployed, not commissioned. Branch pushed; hosted CI green on the exact head (run 48028663492). No PR opened (standing rule); merge/routing remain owner/Grok acts. |
+| Recorded | 2026-12-08 (UTC) |
+
+### Exact-head test evidence (head `53553c3`)
+
+| Check | Result | Where |
+| --- | --- | --- |
+| Hosted `AIFT-OS desktop` (contracts + browser) | **success** — run [48028663492](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/48028663492): contracts success (new MCP candidate `npm test` + `wrangler deploy --dry-run` steps green); browser success — desktop **43/43**, Phase II **54/54**, gateway-only negative **42/42** | GitHub Actions, head `53553c3` |
+| First hosted run on `c4401f0` | run [48022883623](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/48022883623): browser failed one check — 3 same-origin 404 `/mcp/booksmith` from the load-time MCP probe (the gateway is unrouted); fixed by lazy probing in `53553c3` | GitHub Actions |
+| Gateway unit tests (`node --test tests/*.test.mjs`) | **29/29 pass** — accounts, cross-tenant isolation, conflict-with-current, scope enforcement, exports/zip, budget, validation | local |
+| Live workerd acceptance (`wrangler dev` :8787) | **48/48 pass** — lifecycle, `BOOKSMITH_CONFLICT` + fresh `current`, review/`baseChanged`, re-accept, sources/citations/figures, all three exports (sha256/size/ZIP/epub mimetype-first), pdf-blocked, cross-tenant negatives, revocation, deletion, cleanup. Two real defects found and fixed here: `current` dropped across the DO error hop, and markdown mimeType `text/markdown; charset=utf-8` vs the contract's `text/markdown` | local, `mcp-acceptance-run2.txt` |
+| Desktop MCP client unit tests (`tests/aift-os-mcp.test.mjs`) | **10/10 pass** — probe states, 404/401 routing, ready, rejected-token clearing, malformed tools/results, token storage, same-origin/cookie-less/bearer-only, manifest schema (16 tools, root closed) | local |
+| Desktop node suites (core + phase2 + mcp) | **50/50 pass** | local |
+| `python -m unittest discover -s tests` | **113 tests OK** (incl. 5 new MCP manifest/builder tests) | local + CI contracts |
+| `python scripts/build_registry.py --check` | 30 manifests valid, registry current (6 available · 10 preview · 2 experimental · 10 planned · 2 unavailable); `mcp` block passed through for Booksmith | local + CI |
+| Sitemap / published site / diff gate | sitemap current (212 pages); published-site 214 pages / 5670 references; `git diff --check` clean | local |
+
+### Not claimed
+
+- **Not deployed, not commissioned, not routed.** No protected-environment approval, no `MCP_APPROVED_SHA`/`MCP_CONFIRMED_LIFECYCLE`, no `MCP_CLOUDFLARE_DEPLOY_TOKEN`, no zone change, no production traffic. The workers.dev URL does not exist yet.
+- The directive's release gate is **not met**: no two independent test users, no live production HTTPS acceptance, and no PDF export — the gateway honestly returns `blocked` (no rendering backend was commissioned). PDF remains an explicit non-goal until a commissioned isolated Booksmith execution backend exists.
+- The desktop panel's sign-in / create-account / sign-out / tool-run path is unit-tested with mocks, **not browser-e2e tested** (the endpoint is unrouted in CI, and the strict "0 same-origin HTTP errors" check would flag a load-time probe — hence lazy probing). `federation-mcp-acceptance.yml` is added but not dispatched (nothing deployed to accept).
+- No PR and no merge; the owner/Grok merge through the protected process.
+
+### Follow-up
+
+Owner commissioning, exactly: create secret `MCP_CLOUDFLARE_DEPLOY_TOKEN` (or consciously reuse the verifier token); set repo vars `MCP_APPROVED_SHA` and `MCP_CONFIRMED_LIFECYCLE=declarative-sqlite`; `gh workflow run federation-mcp-deploy.yml -f sha=53553c37a56d48820dee8df58ab48fdf65ea4e24 -f confirm=DEPLOY`; then `python3 scripts/mcp_acceptance.py --base https://aift-mcp-gateway.aifreedomtrust.workers.dev --expect-commit <sha>`; then dispatch `federation-mcp-acceptance.yml`; only then route `/mcp/*` on the zone (owner act). After a live deployment: browser-e2e the MCP panel (open section, sign in, `booksmith.list_books`, conflict re-accept) and run the directive's two-user release gate; decide the PDF backend separately.
+
+### Rollback
+
+`git revert --no-edit c4401f0 53553c3` (no force-push) removes the feature and the lazy-probe fix; manifests, registry and docs revert with them. The candidate directory is inert if deleted. No production state existed to roll back before deployment.
