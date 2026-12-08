@@ -46,7 +46,7 @@ export async function mount(body, ctx) {
       <p class="ae-os-result small" role="status">Not checked in this session.</p></details>
     <details class="ae-mcp"><summary>Federation MCP — Booksmith</summary>
       <p class="small muted">The Federation's MCP interoperability layer. Sign in with an MCP account to call the Booksmith tools; the gateway re-proves your token on every call, the endpoint is same-origin, and nothing here publishes anything. PDF export stays blocked until a commissioned Booksmith execution backend exists.</p>
-      <p class="ae-mcp-status small" role="status">Checking…</p>
+      <p class="ae-mcp-status small" role="status">Not checked yet — open this section to test the endpoint.</p>
       <div class="ae-mcp-auth small" hidden>
         <label class="small" for="ae-mcp-user-${ctx.winId}">Username</label>
         <input id="ae-mcp-user-${ctx.winId}" class="ae-mcp-user" autocomplete="username" spellcheck="false">
@@ -389,6 +389,12 @@ export async function mount(body, ctx) {
   else showRuntime('not-connected', granted() ? 'press Check again' : 'permission not granted'), show(granted() ? 'not-probed' : 'not-granted', granted()
     ? 'Deterministic mode — press Check again to connect (your browser will ask for loopback permission).'
     : 'Deterministic mode — not connected. Local inference needs your permission first (nothing has been sent to your device).');
-  // Federation MCP (Booksmith): probe silently; nothing is sent without your sign-in.
-  mcpOpen();
+  // Federation MCP (Booksmith): probe lazily when the section is first opened —
+  // no request on load, so an unrouted endpoint never shows up as a page error.
+  let mcpProbed = false;
+  $('.ae-mcp').addEventListener('toggle', () => {
+    if (!$('.ae-mcp').open || mcpProbed) return;
+    mcpProbed = true;
+    mcpOpen();
+  });
 }
