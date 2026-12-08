@@ -65,6 +65,11 @@
       <form id="auth-form" autocomplete="on">
         <label>Username <input id="username" name="username" required minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{2,31}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="lowercase letters, digits, hyphens"></label>
         <label>Password <input id="password" name="password" type="password" required minlength="10" maxlength="1024" autocomplete="new-password" placeholder="at least 10 characters"></label>
+        <div class="credential-tools">
+          <button type="button" id="password-visibility" class="ghost" aria-pressed="false">Show password</button>
+          <button type="button" id="password-generate" class="ghost">Generate secure password</button>
+        </div>
+        <p id="password-help" class="fine" role="status" aria-live="polite">You can use your device’s password manager to save or autofill your password.</p>
         <button type="submit" id="auth-submit" class="primary">Create account</button>
         <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
       </form>
