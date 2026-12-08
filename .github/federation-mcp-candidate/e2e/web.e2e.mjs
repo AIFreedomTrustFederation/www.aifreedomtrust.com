@@ -13,6 +13,10 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+// Direct API calls made by this harness carry Cloudflare's documented dummy
+// Turnstile token. Only Cloudflare TEST secrets accept it (isolated runs with
+// Turnstile enforced); when Turnstile is disabled the server ignores the field.
+const TEST_HUMAN_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 import { CF_EXCEPTION_HOST, cloudflareInjectedHashes, classifyConsoleError } from './csp-exception.mjs';
 
 const require = createRequire(join(process.cwd(), 'noop.js'));
@@ -101,7 +105,7 @@ try {
 
   // Account-wide session management (the same account, a second bearer).
   const otherSession = await page.evaluate(async u => {
-    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p }) });
+    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }) });
     if (!res.ok) throw new Error('second session failed');
     return (await res.json()).token;
   }, users[0]);
@@ -220,7 +224,7 @@ try {
   await page.click('#recover-submit');
   await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
   check('password reset with the recovery key returns to sign-in', await page.locator('#auth-form').isVisible() && (await page.inputValue('#recover-key')) === '');
-  const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID() }) });
+  const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID(), turnstileToken: TEST_HUMAN_TOKEN }) });
   check('a used recovery key cannot be used again', reused.status === 401, reused.status);
   users[0].p = recovered;
   await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
@@ -280,7 +284,7 @@ try {
   await pb.click('#delete-form button[type=submit]');
   await pb.waitForFunction(() => /were deleted/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
   const deletedBearer = (await ctxB.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + tokenB } })).status();
-  const deletedLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[1].u, password: users[1].p }) });
+  const deletedLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[1].u, password: users[1].p, turnstileToken: TEST_HUMAN_TOKEN }) });
   check('account deletion from the security center revokes sessions and credentials', deletedBearer === 401 && deletedLogin.status === 401, `${deletedBearer}/${deletedLogin.status}`);
 
   // cleanup: delete the remaining account

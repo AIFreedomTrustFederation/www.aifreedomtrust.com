@@ -150,6 +150,7 @@
           <button type="button" id="password-generate" class="linkish">Suggest a strong password</button>
         </div>
         <p class="consent" id="consent">Creating an account stores your username, a salted hash of your password and the work you save. No email address, cookies or tracking; sign-ups are counted per network address each hour to limit abuse. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a></p>
+        <div id="turnstile-auth" class="turnstile" hidden></div>
         <button type="submit" id="auth-submit" class="primary">Create account</button>
         <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
         <p class="alt-row" id="recover-row"><button type="button" class="linkish" id="recover-open">Forgot your password? Use your recovery key</button></p>
@@ -170,6 +171,7 @@
         </div>
         <label for="recover-confirm">Confirm new password</label>
         <input id="recover-confirm" name="confirmation" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
+        <div id="turnstile-recover" class="turnstile" hidden></div>
         <button type="submit" id="recover-submit" class="primary">Reset password</button>
         <p class="msg" id="recover-msg" role="status" aria-live="polite"></p>
         <p class="alt-row"><button type="button" class="linkish" id="recover-cancel">Back to sign in</button></p>

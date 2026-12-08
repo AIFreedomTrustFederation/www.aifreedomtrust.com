@@ -53,7 +53,7 @@ REVIEWED_INTERNAL_CONFIG_SHA256 = "e3810661d3b48c071663e5f965f8f7d1eaa4f587dbef0
 # provenance vars, observability.
 REVIEWED_INTERNAL_CONFIGS = {
     REVIEWED_INTERNAL_CONFIG: REVIEWED_INTERNAL_CONFIG_SHA256,
-    ".github/federation-mcp-candidate/wrangler.toml": "c4eb17bc7a0b4bb5cd4561b8a05fae3a61903323e1a90765e681ddd1191659d6",
+    ".github/federation-mcp-candidate/wrangler.toml": "83d3948510d1cf6fc3c6021a1c3ab5c008255947f9c6e4da97288bd9abcdf8a1",
 }
 SECRET_CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),

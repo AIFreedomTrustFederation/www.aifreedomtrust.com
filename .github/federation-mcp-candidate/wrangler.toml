@@ -12,6 +12,12 @@ keep_vars = true
 [vars]
 SOURCE_COMMIT = "UNSET"
 SOURCE_REPOSITORY = "AIFreedomTrustFederation/www.aifreedomtrust.com"
+# Turnstile (FIAM-03 III, src/turnstile.mjs). Explicitly DISABLED until the owner
+# provisions the widget. To enforce: set TURNSTILE_SITE_KEY here, put the secret
+# with `wrangler secret put TURNSTILE_SECRET`, and remove TURNSTILE_MODE. Any
+# partial configuration fails closed (503 turnstile_unavailable).
+TURNSTILE_MODE = "disabled"
+TURNSTILE_HOSTNAMES = "booksmith.aifreedomtrust.com,aift-mcp-gateway.aifreedomtrust.workers.dev"
 
 [[durable_objects.bindings]]
 name = "ACCOUNTS"

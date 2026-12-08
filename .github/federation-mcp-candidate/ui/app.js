@@ -107,6 +107,49 @@ function setReveal(show) {
   $('password-visibility').setAttribute('aria-pressed', String(show));
 }
 
+// Human check (Cloudflare Turnstile, FIAM-03 III). Inert unless the server
+// reports state "enforced" with a site key; then the CSP allows
+// challenges.cloudflare.com for script and frame only. Tokens are single-use:
+// each protected request gets a fresh one, and the widget is reset after use.
+const human = { siteKey: null, ready: null, widgets: {} };
+function loadTurnstile() {
+  if (human.ready) return human.ready;
+  human.ready = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true; s.onload = () => resolve(window.turnstile); s.onerror = () => reject(new Error('The human check could not load. Check your connection and try again.'));
+    document.head.append(s);
+  });
+  return human.ready;
+}
+async function humanToken(container, action) {
+  if (!human.siteKey) return undefined;
+  const ts = await loadTurnstile();
+  const el = $(container); el.hidden = false;
+  const w = human.widgets[container];
+  if (!w || w.action !== action) {
+    if (w) ts.remove(w.id);
+    human.widgets[container] = { action, id: ts.render(el, { sitekey: human.siteKey, action }) };
+  }
+  const { id } = human.widgets[container];
+  for (let i = 0; i < 240; i++) { // up to 60 s, for an interactive check
+    const t = ts.getResponse(id);
+    if (t) return t;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error('Complete the human check, then try again.');
+}
+function humanReset(container) {
+  const w = human.widgets[container];
+  if (w && window.turnstile) window.turnstile.reset(w.id);
+}
+async function initHumanCheck() {
+  try {
+    const c = await api('/accounts/v1/config');
+    if (c?.turnstile?.state === 'enforced' && c.turnstile.siteKey) { human.siteKey = c.turnstile.siteKey; await loadTurnstile(); }
+  } catch { /* the server enforces; a missing token is refused there */ }
+}
+
 // Recovery: the key goes straight from the field into one POST body. It is never
 // stored, logged, put in a URL or kept in state, and the form is cleared at once.
 async function onRecover(e) {
@@ -119,7 +162,8 @@ async function onRecover(e) {
   const btn = $('recover-submit'); btn.disabled = true;
   msg($('recover-msg'), 'Resetting your password…');
   try {
-    await api('/accounts/v1/recover-password', { method: 'POST', body: { recoveryKey: key, newPassword: next } });
+    const turnstileToken = await humanToken('turnstile-recover', 'recover');
+    await api('/accounts/v1/recover-password', { method: 'POST', body: { recoveryKey: key, newPassword: next, turnstileToken } });
     form.reset();
     history.replaceState(null, '', location.pathname);
     setMode('signin');
@@ -130,7 +174,7 @@ async function onRecover(e) {
     const text = err.code === 'invalid_recovery_key' ? 'That recovery key is not valid or has already been used.'
       : err.code === 'not_found' || err.code === 'http_404' ? 'Account recovery is not available on this server yet.' : err.message;
     msg($('recover-msg'), text, 'err');
-  } finally { btn.disabled = false; }
+  } finally { humanReset('turnstile-recover'); btn.disabled = false; }
 }
 
 async function onAuth(e) {
@@ -141,15 +185,18 @@ async function onAuth(e) {
   btn.disabled = true;
   msg($('auth-msg'), state.mode === 'signup' ? 'Creating your account…' : 'Signing in…');
   try {
-    if (state.mode === 'signup') await api('/accounts/v1/register', { method: 'POST', body: { username, password } });
-    const s = await api('/accounts/v1/login', { method: 'POST', body: { username, password } });
+    if (state.mode === 'signup') {
+      const turnstileToken = await humanToken('turnstile-auth', 'register');
+      await api('/accounts/v1/register', { method: 'POST', body: { username, password, turnstileToken } });
+    }
+    const s = await api('/accounts/v1/login', { method: 'POST', body: { username, password, turnstileToken: await humanToken('turnstile-auth', 'login') } });
     state.token = s.token; state.user = s.username;
     sessionStorage.setItem('bs.token', s.token); sessionStorage.setItem('bs.user', s.username);
     $('password').value = '';
     await enterStudio();
   } catch (err) {
     msg($('auth-msg'), `${err.message}`, 'err');
-  } finally { btn.disabled = false; }
+  } finally { humanReset('turnstile-auth'); btn.disabled = false; }
 }
 
 let signingOut = false;
@@ -660,6 +707,7 @@ async function boot() {
   addEventListener('beforeunload', (e) => { if (state.token && isDirty()) e.preventDefault(); });
   $('mcp-url').textContent = `${location.origin}/mcp/booksmith`;
   api('/health').then((h) => { $('build').textContent = `Build ${String(h.sourceCommit).slice(0, 12)} · ${h.mcp.tools} MCP tools · ${h.protocol}`; }).catch(() => {});
+  initHumanCheck();
   if (state.token) { try { await enterStudio(); } catch { signOut(true); } }
 }
 boot();
