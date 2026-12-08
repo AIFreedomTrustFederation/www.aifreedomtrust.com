@@ -281,3 +281,6 @@ input[type="file"]::file-selector-button { font: 500 13px var(--text); color: va
   .studio { display: block; } .page { max-width: none; padding: 0; }
   #chapter-text { color: #000; }
 }
+
+/* Federation Identity credential-manager controls */
+.credential-tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.credential-tools button[hidden]{display:none}.credential-tools button{min-height:44px}
