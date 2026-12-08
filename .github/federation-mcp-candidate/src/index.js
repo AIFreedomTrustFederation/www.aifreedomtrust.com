@@ -12,6 +12,10 @@
 //   POST /mcp/booksmith              — MCP Streamable HTTP (JSON-RPC 2.0, bearer)
 //   GET  /mcp/booksmith              — 405 (no server-initiated streams)
 //   DEL  /mcp/booksmith              — client-side session termination
+//   POST /aetherion/v1/message       — Aetherion conversation (bearer); every action
+//                                      runs as a scoped Booksmith tool call
+//   GET  /, /app.js, /app.css        — the public Booksmith AI web app (same origin,
+//                                      strict CSP; it is itself an MCP client)
 //
 // Storage: two Durable Object namespaces with SQLite storage.
 //   AccountStore   (idFromName('accounts:v1'))  — accounts, hashed tokens, lockouts
@@ -19,22 +23,33 @@
 //     revisions/sources/citations/figures/jobs. Per-author objects are the
 //     tenant isolation boundary: no code path can cross authors.
 //
-// Boundaries: no cookies, no CORS, no shell, no git, no filesystem, no
+// Boundaries: no cookies, no CORS (the web app is served same-origin), no shell, no git, no filesystem, no
 // arbitrary fetching, no access to any Federation-owned or founder-owned
 // resource. The local Aetherion loopback gateway (127.0.0.1:8796) is never
 // contacted by this worker.
 import { DurableObject } from 'cloudflare:workers';
-import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isHex64, MAX_BODY } from './policy.mjs';
+import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
 import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
+import { converse, AETHERION_ENGINE } from './aetherion.mjs';
+import { UI_ASSETS } from './ui-assets.mjs';
+
+const UI_HEADERS = {
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'cache-control': 'no-cache',
+};
 
 const MCP_APPS = new Set(['booksmith']);
 
 function provenance(env) {
   const sha = env.SOURCE_COMMIT;
-  return typeof sha === 'string' && isHex64(sha) ? { repository: env.SOURCE_REPOSITORY || 'AIFreedomTrustFederation/www.aifreedomtrust.com', commit_sha: sha } : null;
+  return isGitCommit(sha) ? { repository: env.SOURCE_REPOSITORY || 'AIFreedomTrustFederation/www.aifreedomtrust.com', commit_sha: sha } : null;
 }
 
 function clientIp(request) {
@@ -91,12 +106,30 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method;
 
+  if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, path)) {
+    const asset = UI_ASSETS[path];
+    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...UI_HEADERS } });
+  }
+
+  if (path === '/aetherion/v1/message') {
+    if (method !== 'POST') return json(errBody('method_not_allowed', 'POST a {message, context} object with a bearer token'), 405, { allow: 'POST' });
+    const bearer = bearerFrom(request);
+    const auth = await callAccounts(env, 'authorize', { bearer });
+    const body = await readBoundedJSON(request, 16384);
+    const callTool = async (name, args) => {
+      const r = await callWorkspace(env, auth.accountId, 'invoke', { tool: name, arguments: args, scopes: auth.scopes });
+      return r.structuredContent;
+    };
+    return json(await converse({ message: body.message, context: body.context ?? {} }, callTool));
+  }
+
   if (path === '/health' && method === 'GET') {
     return json({
       status: 'ok', service: SERVICE, protocol: PROTOCOL,
-      sourceCommit: typeof env.SOURCE_COMMIT === 'string' && isHex64(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
+      sourceCommit: isGitCommit(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
       provenance: provenance(env),
       mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
+      app: { web: '/', aetherion: AETHERION_ENGINE, exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
   }
 

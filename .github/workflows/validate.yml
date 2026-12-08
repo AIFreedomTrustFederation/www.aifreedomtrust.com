@@ -6,7 +6,8 @@
         "main"
       ]
     },
-    "pull_request": {}
+    "pull_request": {},
+    "workflow_dispatch": {}
   },
   "permissions": {
     "contents": "read"

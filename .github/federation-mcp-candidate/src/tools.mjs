@@ -8,7 +8,8 @@
 // arbitrary HTTP fetching, no access to Federation-owned manuscripts, no
 // publication — request_export produces author-owned artifacts only.
 import { PolicyError, sha256Hex, validateArgs } from './policy.mjs';
-import { exportArtifact, EXPORT_REASONS } from './exports.mjs';
+import { exportArtifact } from './exports.mjs';
+import { MAX_IMAGE_BYTES } from './images.mjs';
 
 const SLUG_HINT = 'lowercase letters, digits and hyphens';
 const UUID_HINT = 'an id returned by a previous tool call';
@@ -91,6 +92,22 @@ const TOOLS = [
       required: ['bookSlug', 'chapterSlug', 'text'], additionalProperties: false,
     },
     run: (ws, args) => ws.proposeRevision(args),
+  },
+  {
+    name: 'booksmith.save_chapter', title: 'Save a chapter (author edit)', scopes: ['booksmith:write'], readOnly: false,
+    description: 'Save your edited chapter text (and optionally its title) directly. expectedHash must be the hash you loaded: if the chapter changed meanwhile you get BOOKSMITH_CONFLICT with the fresh current record, exactly like the Booksmith Runtime manuscript save.',
+    input: {
+      type: 'object',
+      properties: {
+        bookSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{1,63}$' },
+        chapterSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' },
+        text: { type: 'string', maxLengthBytes: 524288 },
+        expectedHash: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+      },
+      required: ['bookSlug', 'chapterSlug', 'text', 'expectedHash'], additionalProperties: false,
+    },
+    run: (ws, args) => ws.saveChapter(args),
   },
   {
     name: 'booksmith.review_revision', title: 'Review a proposed revision', scopes: ['booksmith:read'], readOnly: true,
@@ -180,22 +197,61 @@ const TOOLS = [
     run: (ws, args) => ws.manageCitations(args),
   },
   {
-    name: 'booksmith.prepare_figure', title: 'Prepare a figure brief', scopes: ['booksmith:write'], readOnly: false,
-    description: 'Store an illustration brief (caption + description) with your book. Honest status: no hosted illustration provider is commissioned yet, so the figure is recorded as pending-provider; image generation remains a local Booksmith Studio capability.',
+    name: 'booksmith.prepare_figure', title: 'Prepare a figure (illustration brief)', scopes: ['booksmith:write'], readOnly: false,
+    description: 'Store an illustration brief (caption + description) with your book, optionally placed after a chapter. Attach the picture itself with booksmith.attach_figure_image; no hosted image-generation provider is commissioned, so the gateway never invents images.',
     input: {
       type: 'object',
       properties: {
         bookSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{1,63}$' },
         caption: { type: 'string', minLength: 1, maxLength: 300 },
         description: { type: 'string', minLength: 1, maxLength: 2000 },
+        chapterSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' },
       },
       required: ['bookSlug', 'caption', 'description'], additionalProperties: false,
     },
     run: (ws, args) => ws.prepareFigure(args),
   },
   {
-    name: 'booksmith.request_export', title: 'Request an export job', scopes: ['booksmith:export'], readOnly: false,
-    description: 'Request an export of one of your books: markdown, epub or docx are produced by the gateway as verifiable jobs. pdf is honestly reported as blocked: professional PDF rendering belongs to the canonical Booksmith pipeline on a commissioned execution backend, and this gateway will not fake it.',
+    name: 'booksmith.attach_figure_image', title: 'Attach an illustration image', scopes: ['booksmith:write'], readOnly: false,
+    description: `Attach your own illustration to a prepared figure as base64 JPEG (8-bit grayscale or colour, at most ${MAX_IMAGE_BYTES} bytes; 900 KiB per book). The image is embedded in every export format. Optionally (re)place the figure after a chapter.`,
+    input: {
+      type: 'object',
+      properties: {
+        bookSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{1,63}$' },
+        figureId: { type: 'string', minLength: 16, maxLength: 64 },
+        imageBase64: { type: 'string', minLength: 64, maxLength: 560000 },
+        chapterSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' },
+      },
+      required: ['bookSlug', 'figureId', 'imageBase64'], additionalProperties: false,
+    },
+    run: (ws, args) => ws.attachFigureImage(args),
+  },
+  {
+    name: 'booksmith.list_figures', title: 'List a book\u2019s figures', scopes: ['booksmith:read'], readOnly: true,
+    description: 'List the figures of one of your books: caption, brief, placement, status and image metadata (no image bytes).',
+    input: {
+      type: 'object',
+      properties: { bookSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{1,63}$' } },
+      required: ['bookSlug'], additionalProperties: false,
+    },
+    run: (ws, args) => ws.listFigures(args),
+  },
+  {
+    name: 'booksmith.get_figure', title: 'Get one figure with its image', scopes: ['booksmith:read'], readOnly: true,
+    description: 'Get one figure of your book including the attached JPEG as base64 (null when no image is attached yet).',
+    input: {
+      type: 'object',
+      properties: {
+        bookSlug: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{1,63}$' },
+        figureId: { type: 'string', minLength: 16, maxLength: 64 },
+      },
+      required: ['bookSlug', 'figureId'], additionalProperties: false,
+    },
+    run: (ws, args) => ws.getFigure(args),
+  },
+  {
+    name: 'booksmith.request_export', title: 'Export a book', scopes: ['booksmith:export'], readOnly: false,
+    description: 'Export one of your books as markdown, epub, docx or pdf. Every format is produced by the gateway as a deterministic, verifiable job (sha256 + size) with your illustrations embedded. The PDF is a portable reading/printing PDF (US Letter, Helvetica); professional LaTeX typesetting remains the local Booksmith Runtime.',
     input: {
       type: 'object',
       properties: {
@@ -209,14 +265,11 @@ const TOOLS = [
       const book = ws.getBook({ bookSlug }).book;
       const chapters = [];
       for (const c of book.chapters) chapters.push(ws.getChapter({ bookSlug, chapterSlug: c.slug }));
-      if (format === 'pdf') {
-        const id = ws.createJob(book, 'export-pdf', 'blocked', { requestedFormat: 'pdf', reason: EXPORT_REASONS.pdf });
-        return ws.getJobStatus({ jobId: id });
-      }
-      const artifact = exportArtifact(format, book, chapters);
+      const figures = ws.figuresForExport(book);
+      const artifact = exportArtifact(format, book, chapters, figures);
       const sha = await sha256Hex(artifact.bytes);
       const id = ws.createJob(book, artifact.kind, 'succeeded',
-        { requestedFormat: format, chapters: chapters.length, deterministic: true },
+        { requestedFormat: format, chapters: chapters.length, illustrations: figures.length, deterministic: true },
         { name: artifact.filename, mimeType: artifact.mimeType, sha256: sha, sizeBytes: artifact.bytes.length, b64: base64(artifact.bytes) });
       ws._log('export.completed', { book: bookSlug, format, sha256: sha, bytes: artifact.bytes.length });
       return ws.getJobStatus({ jobId: id });

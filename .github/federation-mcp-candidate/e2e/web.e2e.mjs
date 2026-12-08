@@ -1,0 +1,139 @@
+// Browser end-to-end for the public Booksmith AI web app (Playwright, Chromium).
+// Usage (from a directory where `playwright` is installed):
+//   node /path/to/web.e2e.mjs <base-url> [artifact-dir]
+// Flow: sign up -> create book -> add chapter -> edit + save -> illustrate
+// (PNG upload, converted to JPEG in the browser) -> Aetherion conversation ->
+// export PDF/DOCX/EPUB/Markdown (real downloads, signature checks) -> sign out
+// -> sign in again (persistence) -> second user sees nothing (isolation) ->
+// both accounts deleted. Exit 0 only if every step passes.
+import { createRequire } from 'node:module';
+import { deflateSync } from 'node:zlib';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const require = createRequire(join(process.cwd(), 'noop.js'));
+const { chromium } = require('playwright');
+const base = (process.argv[2] || '').replace(/\/+$/, '');
+const outDir = process.argv[3] || 'web-e2e-artifacts';
+if (!/^https?:\/\//.test(base)) { console.error('usage: web.e2e.mjs <base-url> [artifact-dir]'); process.exit(2); }
+mkdirSync(outDir, { recursive: true });
+
+function png(w, h) {
+  const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = (x * 255 / w) | 0; raw[o + 1] = 120; raw[o + 2] = (y * 255 / h) | 0; }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+async function enterStudio(p) {
+  await p.waitForSelector('#studio:not([hidden])', { timeout: 20000 }).catch(async (e) => {
+    throw new Error(`studio did not open; auth message: ${await p.textContent('#auth-msg').catch(() => '?')} (${e.message.split('\n')[0]})`);
+  });
+}
+
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail: String(detail).slice(0, 300) }); console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${ok ? '' : ` — ${detail}`}`); };
+const tag = `web-${Date.now().toString(36)}`;
+const users = [{ u: `${tag}-a`, p: `pw-${crypto.randomUUID()}` }, { u: `${tag}-b`, p: `pw-${crypto.randomUUID()}` }];
+
+const browser = await chromium.launch();
+const errors = [];
+try {
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  const resp = await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  const csp = resp.headers()['content-security-policy'] || '';
+  check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
+  check('build stamp shows the served commit', /Build [0-9a-f]{12}|Build UNSET/.test(await page.locator('#build').textContent({ timeout: 10000 }).catch(() => '')), await page.locator('#build').textContent().catch(() => ''));
+
+  // sign up
+  await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+  check('sign-up creates an account and opens the studio', (await page.textContent('#who-name')).includes(users[0].u));
+
+  // create book + chapter
+  await page.fill('#new-book-title', 'My Valley Story'); await page.click('#new-book button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#book-title')?.textContent === 'My Valley Story', null, { timeout: 15000 });
+  check('book created', true);
+  await page.fill('#new-chapter-title', 'Morning'); await page.click('#new-chapter button[type=submit]');
+  await page.waitForSelector('#editor:not([hidden])', { timeout: 15000 });
+  check('chapter created and opened in the editor', (await page.inputValue('#chapter-title')) === 'Morning');
+
+  // edit + save
+  await page.fill('#chapter-text', 'The fog lifted over the river.\n\nA heron waited in the reeds.');
+  await page.click('#save');
+  await page.waitForFunction(() => /Saved · 12 words ·/.test(document.querySelector('#save-state')?.textContent || ''), null, { timeout: 15000 });
+  check('edit saved (12 words)', true);
+
+  // illustrate (PNG -> JPEG in browser)
+  await page.fill('#figure-caption', 'Heron at dawn');
+  await page.setInputFiles('#figure-file', { name: 'heron.png', mimeType: 'image/png', buffer: png(320, 200) });
+  await page.click('#figure-form button[type=submit]');
+  await page.waitForSelector('#figures img', { timeout: 20000 });
+  check('illustration uploaded and shown', (await page.locator('#figures img').count()) === 1, await page.textContent('#figure-msg'));
+
+  // Aetherion
+  await page.fill('#chat-input', 'write in morning: The sun rose at last.'); await page.click('#chat-form button');
+  await page.waitForFunction(() => [...document.querySelectorAll('#chat-log li.ai')].some((li) => /now has 17 words/.test(li.textContent)), null, { timeout: 15000 });
+  check('Aetherion edits the chapter through MCP tools', true);
+  await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text').value), null, { timeout: 10000 });
+  check('editor refreshes with Aetherion’s saved text', true);
+  await page.fill('#chat-input', 'how many words'); await page.click('#chat-form button');
+  await page.waitForFunction(() => [...document.querySelectorAll('#chat-log li.ai')].some((li) => /1 chapter, 17 words, 1 figure/.test(li.textContent)), null, { timeout: 15000 });
+  check('Aetherion reports the book status', true);
+
+  // exports
+  const sig = { pdf: '%PDF-1.4', docx: 'PK', epub: 'PK', markdown: '# My Valley Story' };
+  for (const fmt of ['pdf', 'docx', 'epub', 'markdown']) {
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click(`[data-export=${fmt}]`)]);
+    const file = join(outDir, dl.suggestedFilename());
+    await dl.saveAs(file);
+    const head = readFileSync(file).subarray(0, sig[fmt].length).toString('latin1');
+    check(`export ${fmt} downloads a real file (${dl.suggestedFilename()})`, head === sig[fmt], `head=${JSON.stringify(head)}`);
+  }
+
+  // sign out, sign in again: persistence
+  await page.click('#signout');
+  await page.waitForSelector('#auth:not([hidden])');
+  await page.click('#tab-signin');
+  await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+  await page.click('#books button');
+  await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
+  check('manuscript persists across sign-out / sign-in', true);
+  const tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
+
+  // second user: isolation
+  const ctxB = await browser.newContext();
+  const pb = await ctxB.newPage();
+  await pb.goto(`${base}/`);
+  await pb.fill('#username', users[1].u); await pb.fill('#password', users[1].p);
+  await pb.click('#auth-submit');
+  await enterStudio(pb);
+  await pb.waitForSelector('#books li');
+  check('a second author sees an empty, private library', (await pb.textContent('#books')).includes('No books yet'), await pb.textContent('#books'));
+  const tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
+
+  // cleanup: delete both accounts
+  for (const [u, t] of [[users[0], tokenA], [users[1], tokenB]]) {
+    const r = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ password: u.p }) });
+    check(`cleanup: ${u.u} deleted`, r.status === 200, r.status);
+  }
+  await page.screenshot({ path: join(outDir, 'studio.png'), fullPage: true }).catch(() => {});
+  check('no page errors or console errors', errors.length === 0, errors.join(' | '));
+} catch (e) {
+  check('unexpected failure', false, e.stack || e.message);
+} finally {
+  await browser.close();
+}
+const failed = results.filter((r) => !r.ok).length;
+console.log(JSON.stringify({ base, passed: results.length - failed, failed, total: results.length }));
+console.log(failed ? `WEB E2E FAILED: ${failed}/${results.length}` : `WEB E2E PASSED: ${results.length}/${results.length}`);
+process.exit(failed ? 1 : 0);
