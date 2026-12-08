@@ -51,6 +51,24 @@ try {
   check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
   check('build stamp shows the served commit', /Build [0-9a-f]{12}|Build UNSET/.test(await page.locator('#build').textContent({ timeout: 10000 }).catch(() => '')), await page.locator('#build').textContent().catch(() => ''));
 
+  const login = await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
+  check('canonical login path opens sign-in mode without caching', login.status() === 200 &&
+    login.headers()['cache-control'] === 'no-store' &&
+    await page.getAttribute('#tab-signin', 'aria-selected') === 'true');
+  if (base.startsWith('https:')) check('HTTPS login declares HSTS', /max-age=31536000/.test(login.headers()['strict-transport-security'] || ''));
+  check('password autofill uses current-password on sign-in', await page.getAttribute('#password', 'autocomplete') === 'current-password');
+  await page.click('#tab-signup');
+  check('registration supports password manager generation', await page.getAttribute('#password', 'autocomplete') === 'new-password');
+  await page.click('#password-generate');
+  const generated = await page.inputValue('#password');
+  await page.click('#password-generate');
+  const another = await page.inputValue('#password');
+  check('cryptographic password generation produces distinct 32-character values', /^[A-Za-z0-9_-]{32}$/.test(generated) && /^[A-Za-z0-9_-]{32}$/.test(another) && generated !== another);
+  await page.click('#password-visibility');
+  check('password visibility accessible toggle', await page.getAttribute('#password', 'type') === 'text' && await page.getAttribute('#password-visibility', 'aria-pressed') === 'true');
+  await page.click('#password-visibility');
+  check('password is masked again', await page.getAttribute('#password', 'type') === 'password');
+
   // sign up
   await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
   await page.click('#auth-submit');
