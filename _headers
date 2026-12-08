@@ -66,3 +66,15 @@
 /release.json
   ! Cache-Control
   Cache-Control: no-cache, no-store, must-revalidate
+
+# Federation Identity entry: no credentials are accepted by the static portal.
+/login
+  ! Cache-Control
+  Cache-Control: no-store
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'
+  Referrer-Policy: no-referrer
+/login.html
+  ! Cache-Control
+  Cache-Control: no-store
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'
+  Referrer-Policy: no-referrer
