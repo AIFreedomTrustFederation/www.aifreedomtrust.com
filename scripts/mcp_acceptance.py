@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """AIFT Federation MCP gateway — two-account acceptance script (aift-mcp/0.1).
 
-Verifies the *deployed behavior* of https://aift-mcp-gateway.aifreedomtrust.workers.dev
+Verifies the *deployed behavior* of https://booksmith.aifreedomtrust.com (canonical)
+or https://aift-mcp-gateway.aifreedomtrust.workers.dev
 (or a local `wrangler dev` instance) end to end, using only the Python stdlib:
 
   * two independent test accounts (A and B), registered through the public API;
