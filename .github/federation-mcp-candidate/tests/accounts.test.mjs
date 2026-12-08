@@ -253,10 +253,48 @@ test('sensitive password proofs have a shared bounded attempt window', async () 
   await s.register('proof-budget', 'a-strong-password-1');
   const a = await s.login('proof-budget', 'a-strong-password-1');
   const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
-    s.store.revokeSessions(a.token, { password: 'incorrect-password' })));
+    s.store.changePassword(a.token, { currentPassword: 'incorrect-password', newPassword: 'a-strong-password-2' })));
   assert.equal(results.filter(r => r.reason?.code === 'invalid_password').length, 8);
   assert.equal(results.filter(r => r.reason?.code === 'rate_limited').length, 2);
   await assert.rejects(() => s.store.delete(a.token, { password: 'a-strong-password-1' }), e => e.code === 'rate_limited');
-  s.advance(16 * 60 * 1000);
+  // Containment remains available even when account-level proof is exhausted.
   assert.ok((await s.store.revokeSessions(a.token, { password: 'a-strong-password-1' })).revoked);
+  s.advance(16 * 60 * 1000);
+  assert.ok((await s.store.changePassword(a.token, { currentPassword: 'a-strong-password-1', newPassword: 'a-strong-password-2' })).changed);
+});
+
+test('exhausting one session containment budget does not prevent another session from revoking it', async () => {
+  const s = setup();
+  await s.register('contain-owner', 'a-strong-password-1');
+  const a = await s.login('contain-owner', 'a-strong-password-1');
+  const b = await s.login('contain-owner', 'a-strong-password-1');
+  const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
+    s.store.revokeSessions(b.token, { password: 'wrong-password' })));
+  assert.equal(results.filter(r => r.reason?.code === 'invalid_password').length, 8);
+  assert.equal(results.filter(r => r.reason?.code === 'rate_limited').length, 2);
+  await assert.rejects(() => s.store.revokeSessions(b.token, { password: 'a-strong-password-1' }), e => e.code === 'rate_limited');
+  assert.ok((await s.store.revokeSessions(a.token, { password: 'a-strong-password-1' })).revoked);
+  await assert.rejects(() => s.store.authorize(b.token), e => e.code === 'token_revoked');
+  assert.ok(await s.store.authorize(a.token));
+});
+
+test('an attempt against superseded credentials cannot charge the new login budget', async () => {
+  const s = setup();
+  await s.register('stale-login', 'a-strong-password-1');
+  const pending = s.login('stale-login', 'incorrect-password');
+  // Credential state changes while the real asynchronous password hash is pending.
+  s.store.sql.exec('UPDATE accounts_v1 SET salt = ? WHERE username = ?', 'YWJjZGVmZ2hpamtsbW5vcA', 'stale-login');
+  await assert.rejects(() => pending, e => e.code === 'invalid_credentials');
+  assert.equal(s.store.sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
+});
+
+test('password rotation rejects different strings with identical effective UTF-8 credentials', async () => {
+  const s = setup();
+  const old = 'a-strong-password-\uD800';
+  await s.register('effective-password', old);
+  const a = await s.login('effective-password', old);
+  await assert.rejects(() => s.store.changePassword(a.token, {
+    currentPassword: old, newPassword: 'a-strong-password-\uFFFD',
+  }), e => e.code === 'invalid_password');
+  assert.ok(await s.store.authorize(a.token));
 });

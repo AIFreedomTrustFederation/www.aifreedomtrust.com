@@ -160,7 +160,8 @@ async function route(request, env) {
       return json(await callAccounts(env, 'sessions', { bearer: bearerFrom(request) }));
     }
     if (method !== 'POST') return json(errBody('method_not_allowed', 'use POST for account actions'), 405);
-    const body = await readBoundedJSON(request, 8192);
+    // Two 1024-character passwords can require up to 12 KiB of JSON escapes.
+    const body = await readBoundedJSON(request, action === 'change-password' ? 16384 : 8192);
     if (action === 'register') {
       const r = await callAccounts(env, 'register', { ...body, ip: clientIp(request) });
       return json(r, 201);

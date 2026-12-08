@@ -143,6 +143,7 @@ try {
   await page.waitForSelector('#auth:not([hidden])');
   const previousStatus = (await ctx.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + previousToken } })).status();
   check('password change revokes previous bearer', previousStatus === 401);
+  check('password change notice survives sign-out navigation', (await page.textContent('#auth-msg')).includes('Password changed'));
   users[0].p = replacement;
   check('signed-out document contains no manuscript text', (await page.inputValue('#chapter-text')) === '');
 

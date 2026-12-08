@@ -38,6 +38,9 @@ const SCHEMA_STATEMENTS = [
     updated_ms INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS security_attempts_v1 (
     account_id TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS session_containment_attempts_v1 (
+    token_hash TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS session_containment_window_v1 ON session_containment_attempts_v1(window_start_ms)`,
   `CREATE TABLE IF NOT EXISTS register_windows_v1 (
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
 ];
@@ -62,21 +65,19 @@ export class AccountsLogic {
     return `ip:${String(ip).slice(0, 64)}:${hour}`;
   }
 
-  _checkRegistrationRate(ip) {
-    const w = this._registerWindow(ip);
+  _checkRegistrationRate(w) {
     const row = this.sql.exec('SELECT n FROM register_windows_v1 WHERE window = ?', w).toArray()[0];
     return !row || row.n < REGISTER_PER_IP_PER_HOUR;
   }
 
-  _bumpRegistrationRate(ip) {
-    const w = this._registerWindow(ip);
+  _bumpRegistrationRate(w) {
     this.sql.exec('INSERT INTO register_windows_v1(window, n) VALUES(?, 1) ON CONFLICT(window) DO UPDATE SET n = n + 1', w);
   }
 
   async register({ username, password }, ip = 'unknown') {
     validateUsername(username);
     validatePassword(password);
-    if (!this._checkRegistrationRate(ip)) {
+    if (!this._checkRegistrationRate(this._registerWindow(ip))) {
       throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
     }
     if (this._account(username)) {
@@ -89,7 +90,8 @@ export class AccountsLogic {
     // Hashing yields to other requests. Re-check both admission conditions
     // and commit the account and rate counter together, without an await.
     this.storage.transactionSync(() => {
-      if (!this._checkRegistrationRate(ip)) {
+      const window = this._registerWindow(ip);
+      if (!this._checkRegistrationRate(window)) {
         throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
       }
       if (this._account(username)) {
@@ -97,7 +99,7 @@ export class AccountsLogic {
       }
       this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at) VALUES(?,?,?,?,?,?)',
         id, username, hash, salt, this.iterations, created);
-      this._bumpRegistrationRate(ip);
+      this._bumpRegistrationRate(window);
     });
     return { accountId: id, username, createdAt: created };
   }
@@ -128,10 +130,12 @@ export class AccountsLogic {
       const lock = readLock();
       if ((lock?.locked_until_ms ?? 0) > now) return { locked: true };
       const current = this._account(username);
-      const unchanged = current && account && current.id === account.id &&
-        !current.deleted_at && current.password_hash === account.password_hash &&
-        current.salt === account.salt && current.iterations === account.iterations;
-      if (!ok || !unchanged) {
+      const unchanged = (!current && !account) || (current && account && current.id === account.id &&
+        current.deleted_at === account.deleted_at && current.password_hash === account.password_hash &&
+        current.salt === account.salt && current.iterations === account.iterations);
+      // An attempt against superseded credentials must not debit the new credential's budget.
+      if (!unchanged) return { invalid: true };
+      if (!ok) {
         const previous = lock?.locked_until_ms > 0 ? 0 : (lock?.fails ?? 0);
         const fails = previous + 1;
         const locked = fails >= MAX_LOGIN_FAILURES ? now + LOCKOUT_MS : 0;
@@ -165,13 +169,13 @@ export class AccountsLogic {
     return this._authorizeHash(tokenHash);
   }
 
-  _authorizeHash(tokenHash) {
+  _authorizeHash(tokenHash, now = this.clock()) {
     const row = this.sql.exec(
       'SELECT t.account_id, t.audience, t.scopes, t.expires_ms, t.revoked_at, a.username, a.deleted_at, a.salt, a.password_hash, a.iterations FROM tokens_v1 t JOIN accounts_v1 a ON a.id = t.account_id WHERE t.token_hash = ?',
       tokenHash).toArray()[0];
     if (!row) throw new PolicyError(401, 'invalid_token', 'unknown or malformed token');
     if (row.audience !== AUDIENCE) throw new PolicyError(401, 'invalid_audience', 'token was issued for a different audience');
-    if (row.expires_ms <= this.clock()) throw new PolicyError(401, 'token_expired', 'this token has expired; sign in again');
+    if (row.expires_ms <= now) throw new PolicyError(401, 'token_expired', 'this token has expired; sign in again');
     if (row.deleted_at) throw new PolicyError(401, 'account_deleted', 'this account no longer exists');
     if (row.revoked_at) throw new PolicyError(401, 'token_revoked', 'this token has been revoked; sign in again');
     let scopes;
@@ -196,8 +200,10 @@ export class AccountsLogic {
   }
 
   // Account security actions require a current bearer AND current password.
-  // Reserve a bounded attempt before hashing, shared across sensitive actions.
-  async _passwordProof(bearer, password) {
+  // Reserve a bounded attempt before hashing. Containment has a separate per-session
+  // budget so a stolen bearer cannot lock out revocation from another session.
+  // Password changes and account deletion retain the shared account-wide budget.
+  async _passwordProof(bearer, password, containment = false) {
     if (typeof bearer !== 'string' || !/^[A-Za-z0-9_-]{32,86}$/.test(bearer)) {
       throw new PolicyError(401, 'invalid_token', 'a valid bearer token is required');
     }
@@ -208,14 +214,22 @@ export class AccountsLogic {
     const snapshot = this.storage.transactionSync(() => {
       const auth = this._authorizeHash(tokenHash);
       const now = this.clock();
-      const row = this.sql.exec('SELECT window_start_ms, n FROM security_attempts_v1 WHERE account_id = ?', auth.accountId).toArray()[0];
+      const row = containment
+        ? this.sql.exec('SELECT window_start_ms, n FROM session_containment_attempts_v1 WHERE token_hash = ?', tokenHash).toArray()[0]
+        : this.sql.exec('SELECT window_start_ms, n FROM security_attempts_v1 WHERE account_id = ?', auth.accountId).toArray()[0];
       const fresh = !row || now - row.window_start_ms >= SECURITY_WINDOW_MS;
       const n = fresh ? 0 : row.n;
       if (n >= SECURITY_ATTEMPTS_PER_WINDOW) {
         throw new PolicyError(429, 'rate_limited', 'too many security verification attempts; try again later');
       }
-      this.sql.exec('INSERT INTO security_attempts_v1(account_id, window_start_ms, n) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET window_start_ms = excluded.window_start_ms, n = excluded.n',
-        auth.accountId, fresh ? now : row.window_start_ms, n + 1);
+      if (containment) {
+        this.sql.exec('DELETE FROM session_containment_attempts_v1 WHERE window_start_ms <= ?', now - SECURITY_WINDOW_MS);
+        this.sql.exec('INSERT INTO session_containment_attempts_v1(token_hash, window_start_ms, n) VALUES(?,?,?) ON CONFLICT(token_hash) DO UPDATE SET window_start_ms = excluded.window_start_ms, n = excluded.n',
+          tokenHash, fresh ? now : row.window_start_ms, n + 1);
+      } else {
+        this.sql.exec('INSERT INTO security_attempts_v1(account_id, window_start_ms, n) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET window_start_ms = excluded.window_start_ms, n = excluded.n',
+          auth.accountId, fresh ? now : row.window_start_ms, n + 1);
+      }
       return { auth, account: this._account(auth.username) };
     });
     const { auth, account } = snapshot;
@@ -245,9 +259,10 @@ export class AccountsLogic {
     }
     const tokenHash = await sha256Hex(bearer);
     return this.storage.transactionSync(() => {
-      const auth = this._authorizeHash(tokenHash);
+      const now = this.clock();
+      const auth = this._authorizeHash(tokenHash, now);
       const rows = this.sql.exec('SELECT token_hash, created_at, expires_ms FROM tokens_v1 WHERE account_id = ? AND audience = ? AND revoked_at IS NULL AND expires_ms > ? ORDER BY created_at DESC',
-        auth.accountId, AUDIENCE, this.clock()).toArray();
+        auth.accountId, AUDIENCE, now).toArray();
       // No bearer tokens, token hashes, or other account identifiers leave the store.
       return { activeCount: rows.length, sessions: rows.map(row => ({
         current: row.token_hash === tokenHash, createdAt: row.created_at, expiresAt: nowIso(row.expires_ms),
@@ -257,7 +272,7 @@ export class AccountsLogic {
 
   async revokeSessions(bearer, { password, includeCurrent = false }) {
     if (typeof includeCurrent !== 'boolean') throw new PolicyError(400, 'invalid_arguments', 'includeCurrent must be boolean');
-    const proof = await this._passwordProof(bearer, password);
+    const proof = await this._passwordProof(bearer, password, true);
     return this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
       const now = nowIso(this.clock());
@@ -274,7 +289,8 @@ export class AccountsLogic {
   async changePassword(bearer, { currentPassword, newPassword }) {
     validatePassword(newPassword);
     const proof = await this._passwordProof(bearer, currentPassword);
-    if (newPassword === currentPassword) throw new PolicyError(400, 'invalid_password', 'choose a different password');
+    // TextEncoder replaces isolated surrogates; compare the effective UTF-8 password.
+    if (newPassword.toWellFormed() === currentPassword.toWellFormed()) throw new PolicyError(400, 'invalid_password', 'choose a different password');
     const salt = randomToken(16);
     const hash = await passwordHash(newPassword, salt, this.iterations);
     return this.storage.transactionSync(() => {

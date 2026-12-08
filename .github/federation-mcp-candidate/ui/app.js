@@ -11,11 +11,12 @@ class ApiError extends Error { constructor(code, message, extra = {}) { super(me
 async function api(path, { method = 'GET', body } = {}) {
   const headers = { accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
-  if (state.token) headers.authorization = `Bearer ${state.token}`;
+  const requestToken = state.token;
+  if (requestToken) headers.authorization = `Bearer ${requestToken}`;
   const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', cache: 'no-store' });
   const data = res.status === 202 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && state.token && !['invalid_password', 'invalid_credentials'].includes(data?.code)) signOut(true);
+    if (res.status === 401 && requestToken && state.token === requestToken && !['invalid_password', 'invalid_credentials'].includes(data?.code)) signOut(true);
     throw new ApiError(data?.code || data?.error?.code || `http_${res.status}`, data?.error?.message || data?.error || data?.message || `request failed (${res.status})`);
   }
   return data;
@@ -102,9 +103,13 @@ async function onAuth(e) {
 }
 
 let signingOut = false;
-async function signOut(expired = false) {
+let securityPending = false;
+let sessionListRequest = 0;
+async function signOut(expired = false, notice = '') {
   if (signingOut) return;
   signingOut = true;
+  ++sessionListRequest;
+  if (notice || expired) sessionStorage.setItem('bs.logoutWarning', notice || 'Your session ended. Sign in again.');
   const t = state.token;
   state.token = null; state.user = null; state.book = null; state.chapter = null;
   sessionStorage.removeItem('bs.token'); sessionStorage.removeItem('bs.user');
@@ -125,7 +130,9 @@ async function signOut(expired = false) {
 }
 
 async function refreshSessions() {
+  const request = ++sessionListRequest;
   const result = await api('/accounts/v1/sessions');
+  if (request !== sessionListRequest || signingOut || !$('security-dialog').open) return;
   const list = $('security-sessions');
   list.replaceChildren();
   for (const s of result.sessions) {
@@ -145,13 +152,17 @@ async function securitySubmit(e, change) {
   e.preventDefault();
   const form = e.currentTarget;
   const data = new FormData(form);
-  const buttons = [...form.querySelectorAll('button')];
+  if (securityPending || signingOut) return;
+  const buttons = [...$('security-dialog').querySelectorAll('button')];
   const all = e.submitter?.name === 'all';
   if (change && data.get('newPassword') !== data.get('confirmation')) {
     msg($('security-message'), 'The new passwords do not match.', 'err');
     return;
   }
   if ((change || all) && isDirty() && !confirm('Your manuscript has unsaved edits. Sign out anyway?')) return;
+  securityPending = true;
+  ++sessionListRequest;
+  $('studio').inert = true;
   buttons.forEach(b => { b.disabled = true; });
   try {
     if (change) {
@@ -164,13 +175,21 @@ async function securitySubmit(e, change) {
       } });
     }
     if (change || all) {
-      signOut(true);
+      signOut(true, change ? 'Password changed. Sign in with your new password.' : 'All sessions have been revoked. Sign in again.');
     } else {
-      await refreshSessions();
       msg($('security-message'), 'Other sessions have been revoked.', 'ok');
+      try { await refreshSessions(); }
+      catch { if (!signingOut) msg($('security-message'), 'Other sessions have been revoked. The session list could not be refreshed.', 'ok'); }
     }
-  } catch (err) { msg($('security-message'), err.message, 'err'); }
-  finally { form.reset(); buttons.forEach(b => { b.disabled = false; }); }
+  } catch (err) { if (!signingOut) msg($('security-message'), err.message, 'err'); }
+  finally {
+    form.reset();
+    securityPending = false;
+    if (!signingOut) {
+      $('studio').inert = false;
+      buttons.forEach(b => { b.disabled = false; });
+    }
+  }
 }
 
 async function enterStudio() {
@@ -411,12 +430,14 @@ async function boot() {
       $('password-help').textContent = 'Secure password generation is unavailable. Use your password manager instead.';
     }
   });
-  if (['/login', '/login/'].includes(location.pathname)) setMode('signin');
+  if ((location.pathname.replace(/\/+$/, '') || '/') === '/login') setMode('signin');
   const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
   if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
   $('security-open').addEventListener('click', openSecurity);
-  $('security-close').addEventListener('click', () => $('security-dialog').close());
+  $('security-close').addEventListener('click', () => { if (!securityPending) $('security-dialog').close(); });
+  $('security-dialog').addEventListener('cancel', e => { if (securityPending) e.preventDefault(); });
   $('security-dialog').addEventListener('close', () => {
+    ++sessionListRequest;
     $('security-revoke').reset(); $('security-password').reset(); $('security-sessions').replaceChildren();
   });
   $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
@@ -456,7 +477,7 @@ async function boot() {
   try { applyAppearance(sessionStorage.getItem('bs.appearance')); } catch { applyAppearance(); }
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyAppearance());
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('editor').hidden && !$('studio').hidden) { e.preventDefault(); $('editor').requestSubmit(); }
+    if (!securityPending && !signingOut && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('editor').hidden && !$('studio').hidden) { e.preventDefault(); $('editor').requestSubmit(); }
     if (e.key === 'Escape' && $('studio').hasAttribute('data-focus')) setFocus(false);
   });
   addEventListener('beforeunload', (e) => { if (state.token && isDirty()) e.preventDefault(); });
