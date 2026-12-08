@@ -151,3 +151,48 @@ test('me() reports account and scopes', async () => {
   assert.equal(me.accountId, session.accountId);
   assert.deepEqual(me.scopes, session.scopes);
 });
+
+test('parallel registrations respect the per-IP quota atomically', async () => {
+  const s = setup();
+  const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) =>
+    s.register(`parallel-${i}`, 'a-strong-password-9')));
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 10);
+  const rejected = results.filter(r => r.status === 'rejected');
+  assert.equal(rejected.length, 2);
+  assert.ok(rejected.every(r => r.reason.code === 'rate_limited'));
+});
+
+test('parallel duplicate registrations return a controlled conflict', async () => {
+  const s = setup();
+  const results = await Promise.allSettled([
+    s.register('same-name', 'a-strong-password-9'),
+    s.register('same-name', 'a-strong-password-0'),
+  ]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find(r => r.status === 'rejected').reason.code, 'username_taken');
+  const rows = s.store.sql.exec('SELECT n FROM register_windows_v1').toArray();
+  assert.equal(rows[0].n, 1);
+});
+
+test('parallel failed logins cannot lose failure counts or bypass lockout', async () => {
+  const s = setup();
+  await s.register('parallel-login', 'a-strong-password-9');
+  const results = await Promise.allSettled(Array.from({ length: 12 }, () =>
+    s.login('parallel-login', 'incorrect-password')));
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 0);
+  assert.equal(results.filter(r => r.reason?.code === 'invalid_credentials').length, 8);
+  assert.equal(results.filter(r => r.reason?.code === 'rate_limited').length, 4);
+  await assert.rejects(() => s.login('parallel-login', 'a-strong-password-9'), e => e.code === 'rate_limited');
+  s.advance(16 * 60 * 1000);
+  await assert.rejects(() => s.login('parallel-login', 'incorrect-password'), e => e.code === 'invalid_credentials');
+  const row = s.store.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', 'parallel-login').toArray()[0];
+  assert.equal(row.fails, 1);
+  assert.equal(row.locked_until_ms, 0);
+  assert.ok((await s.login('parallel-login', 'a-strong-password-9')).token);
+});
+
+test('malformed login names cannot create failure records', async () => {
+  const s = setup();
+  await assert.rejects(() => s.login('x'.repeat(2048), 'incorrect-password'), e => e.code === 'invalid_credentials');
+  assert.equal(s.store.sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
+});
