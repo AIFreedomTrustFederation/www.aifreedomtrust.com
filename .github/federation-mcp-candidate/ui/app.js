@@ -154,8 +154,17 @@ async function selectBook(slug, quiet = false) {
   }
 }
 
+// Chapter loads can overlap (creating a chapter reloads the book, which opens a
+// chapter, and then opens the new one). Only the newest load may update the
+// editor, and a late load never overwrites unsaved edits to the same chapter:
+// the editor keeps the author's text and the hash it was based on, so saving
+// still detects a real concurrent change through expectedHash.
+let chapterLoadSeq = 0;
 async function selectChapter(slug) {
+  const seq = ++chapterLoadSeq;
   const c = await tool('booksmith.get_chapter', { bookSlug: state.book.slug, chapterSlug: slug });
+  if (seq !== chapterLoadSeq) return;
+  if (state.chapter && state.chapter.chapterSlug === slug && !$('editor').hidden && isDirty()) return;
   state.chapter = c;
   for (const b of $('chapters').querySelectorAll('button')) b.toggleAttribute('aria-current', b.dataset.slug === slug);
   $('editor-hint').hidden = true; $('editor').hidden = false; $('illustrations').hidden = false;

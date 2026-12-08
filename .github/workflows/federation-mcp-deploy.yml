@@ -130,7 +130,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: federation-mcp-production
-      url: https://aift-mcp-gateway.aifreedomtrust.workers.dev/
+      url: https://booksmith.aifreedomtrust.com/
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
