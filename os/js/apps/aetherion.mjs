@@ -10,7 +10,7 @@
 // key-protected model server is never called.
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
 import { createGateway, validToken, GATEWAY_BASE, automationSummary } from '../gateway.mjs';
-import { createMcpClient } from '../mcp.mjs';
+import { createMcpClient, chapterAttachment, revisionArgs, DEVELOP_SYSTEM_PROMPT } from '../mcp.mjs';
 import { evaluateDevice } from '../webgpu-eval.mjs';
 import { escapeHtml } from '../markdown.mjs';
 import { preloadAll, searchLoaded } from './library.mjs';
@@ -275,6 +275,21 @@ export async function mount(body, ctx) {
       msg.textContent = r.isError ? `Tool returned an error: ${shown}` : shown;
       if (r.isError) msg.classList.add('ae-error');
       li.append(Object.assign(document.createElement('small'), { textContent: `MCP · ${mcpServer?.name || 'aift-mcp-gateway'} · ${name}${r.isError ? ' (isError)' : ''}` }));
+      const chapter = name === 'booksmith.get_chapter' ? chapterAttachment(r) : null;
+      if (chapter) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ae-develop';
+        b.textContent = 'Develop this chapter with Aetherion';
+        b.addEventListener('click', () => {
+          attached = chapter;
+          const a = $('.ae-attach'); a.hidden = false;
+          a.textContent = `Attached ${chapter.path}${chapter.booksmith.complete ? '' : ' (first 16000 characters only; a draft cannot be proposed as a revision)'}. `
+            + (conn.state === 'reachable'
+              ? 'It is sent only to your local Aetherion with your next message. A draft can then be proposed as a revision, which changes nothing until you accept it.'
+              : 'Connect and pair Aetherion on this device to draft with it — there is no cloud AI fallback.');
+          $('.ae-in').focus();
+        });
+        li.append(b);
+      }
     } catch (err) {
       li.remove();
       if (err?.name === 'AuthRequiredError') { mcp.clearToken(); await mcpOpen(); say('sys', 'The MCP token was rejected; sign in again.'); }
@@ -320,6 +335,7 @@ export async function mount(body, ctx) {
     input.value = '';
     say('user', q);
     if (conn.state === 'reachable' && granted()) {
+      const develop = attached?.booksmith || null;
       const content = attached ? `${q}\n\n--- File ${attached.path} ---\n${attached.text}` : q;
       history.push({ role: 'user', content });
       const waking = rt.state === 'idle';
@@ -330,7 +346,8 @@ export async function mount(body, ctx) {
       $('.ae-send').hidden = true; $('.ae-stop').hidden = false;
       let first = true;
       try {
-        const msgs = [{ role: 'system', content: 'You are Aetherion inside AIFT-OS. You cannot take actions; say so if asked.' }, ...history.slice(-10)];
+        const system = 'You are Aetherion inside AIFT-OS. You cannot take actions; say so if asked.' + (develop ? ` ${DEVELOP_SYSTEM_PROMPT}` : '');
+        const msgs = [{ role: 'system', content: system }, ...history.slice(-10)];
         const onToken = (t) => { if (first) { msgEl.textContent = ''; first = false; } msgEl.textContent += t; log.scrollTop = log.scrollHeight; };
         if (rt.via !== 'gateway') throw Object.assign(new Error('no authenticated gateway session'), { code: 'unauthorized' });
         const r = await gateway.chatStream(store().get(TOKEN_KEY), rt.model, msgs, { signal: streaming.signal, onToken });
@@ -341,6 +358,26 @@ export async function mount(body, ctx) {
         meta.textContent = `${r.stopped ? 'Stopped · ' : ''}${r.interrupted ? 'Interrupted (the stream ended before completion) · ' : ''}Generated locally${rt.model ? ` by ${rt.model}` : ''} via ${route}${rt.edition ? ` · ${EDITION_TEXT[rt.edition]}` : ''}`;
         if (r.interrupted) li.classList.add('ae-interrupted');
         li.append(meta);
+        if (develop && r.text && !r.stopped && !r.interrupted) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ae-propose';
+          b.textContent = 'Propose as a revision in Booksmith';
+          b.addEventListener('click', async () => {
+            b.disabled = true;
+            try {
+              const out = await mcp.callTool('booksmith.propose_revision', revisionArgs(develop, r.text));
+              const shown = JSON.stringify(out.structuredContent ?? out.text);
+              say('sys', out.isError
+                ? `Booksmith did not stage the proposal: ${shown}`
+                : `Revision proposed for ${develop.bookSlug}/${develop.chapterSlug}. Nothing changed yet — review it (booksmith.review_revision), then accept or reject it. ${shown}`);
+              if (out.isError) b.disabled = false;
+            } catch (err) {
+              b.disabled = err?.kind === 'refused';
+              if (err?.name === 'AuthRequiredError') { mcp.clearToken(); await mcpOpen(); say('sys', 'The MCP token was rejected; sign in again, then propose.'); }
+              else say('sys', `Not proposed: ${err.message}`);
+            }
+          });
+          li.append(b);
+        }
       } catch (err) {
         if (err.code === 'insufficient_resources') {
           // The gateway declined to reload; it is still idle and nothing is broken.

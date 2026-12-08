@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import {
   createMcpClient, McpError, AuthRequiredError, EndpointUnavailableError,
   validToken, PROTOCOL, DEFAULT_ENDPOINT, STATES,
+  chapterAttachment, revisionArgs, CHAPTER_CONTEXT_LIMIT, DEVELOP_SYSTEM_PROMPT,
 } from '../os/js/mcp.mjs';
 import { validate } from '../os/js/jsonschema.mjs';
 
@@ -236,4 +237,32 @@ test('EndpointUnavailableError and AuthRequiredError keep their kinds', () => {
   assert.equal(e2.kind, 'auth');
   assert.equal(e2.status, 401);
   assert.ok(new McpError('x') instanceof Error);
+});
+
+test('develop: a get_chapter result becomes a local-model attachment; malformed or error results do not', () => {
+  const ok = { isError: false, structuredContent: { bookSlug: 'my-book', chapterSlug: 'one', title: 'One', text: 'Hello world.', hash: 'a'.repeat(64), words: 2 } };
+  const a = chapterAttachment(ok);
+  assert.equal(a.text, 'Hello world.');
+  assert.match(a.path, /my-book\/one/);
+  assert.deepEqual(a.booksmith, { bookSlug: 'my-book', chapterSlug: 'one', hash: 'a'.repeat(64), complete: true });
+  assert.equal(chapterAttachment({ ...ok, isError: true }), null);
+  assert.equal(chapterAttachment({ structuredContent: { ...ok.structuredContent, text: 7 } }), null);
+  assert.equal(chapterAttachment({ structuredContent: { ...ok.structuredContent, bookSlug: '../x' } }), null);
+  assert.equal(chapterAttachment({ structuredContent: { ...ok.structuredContent, chapterSlug: 'Bad Slug' } }), null);
+  assert.equal(chapterAttachment(null), null);
+  const long = chapterAttachment({ structuredContent: { ...ok.structuredContent, text: 'x'.repeat(CHAPTER_CONTEXT_LIMIT + 1) } });
+  assert.equal(long.text.length, CHAPTER_CONTEXT_LIMIT);
+  assert.equal(long.booksmith.complete, false);
+  assert.match(DEVELOP_SYSTEM_PROMPT, /complete new chapter text only/);
+});
+
+test('develop: only a draft of a fully seen chapter can be proposed, and only as a proposal', () => {
+  const develop = { bookSlug: 'my-book', chapterSlug: 'one', hash: null, complete: true };
+  assert.deepEqual(revisionArgs(develop, 'New text.'), {
+    bookSlug: 'my-book', chapterSlug: 'one', text: 'New text.',
+    note: 'Drafted with Aetherion (local model) in AIFT-OS. Review before accepting.',
+  });
+  for (const [d, t] of [[null, 'x'], [{ ...develop, complete: false }, 'x'], [develop, ''], [develop, '   '], [develop, 42]]) {
+    assert.throws(() => revisionArgs(d, t), (e) => e instanceof McpError && e.kind === 'refused');
+  }
 });

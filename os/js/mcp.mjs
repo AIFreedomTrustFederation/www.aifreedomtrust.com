@@ -292,3 +292,46 @@ export function createMcpClient({
     callTool,
   };
 }
+
+// ---- Manuscript development with the author's own Aetherion (local model) ----
+// A Booksmith chapter read through MCP can be handed to the local Aetherion
+// gateway as context; the generated draft can then be staged as a revision
+// PROPOSAL, which changes nothing until the author accepts it. There is no
+// cloud-AI path. A proposal is refused unless the whole chapter was in the
+// model's context, so a truncated context can never become a truncated chapter.
+export const CHAPTER_CONTEXT_LIMIT = 16000;
+const BOOK_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+const CHAPTER_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const DEVELOP_SYSTEM_PROMPT = 'You are helping an author develop their own manuscript. '
+  + 'The chapter after the request is the author’s private text. If asked to revise, rewrite, '
+  + 'expand or continue it, reply with the complete new chapter text only, with no commentary. '
+  + 'Otherwise answer the request about the chapter directly.';
+
+export function chapterAttachment(result) {
+  const c = result && !result.isError ? result.structuredContent : null;
+  if (!c || typeof c !== 'object' || typeof c.text !== 'string') return null;
+  if (!BOOK_SLUG_RE.test(String(c.bookSlug ?? '')) || !CHAPTER_SLUG_RE.test(String(c.chapterSlug ?? ''))) return null;
+  const title = String(c.title || c.chapterSlug).slice(0, 200);
+  return {
+    path: `Booksmith · ${title} (${c.bookSlug}/${c.chapterSlug})`,
+    text: c.text.slice(0, CHAPTER_CONTEXT_LIMIT),
+    booksmith: {
+      bookSlug: c.bookSlug,
+      chapterSlug: c.chapterSlug,
+      hash: typeof c.hash === 'string' ? c.hash : null,
+      complete: c.text.length <= CHAPTER_CONTEXT_LIMIT,
+    },
+  };
+}
+
+export function revisionArgs(develop, text) {
+  if (!develop || typeof develop !== 'object') throw new McpError('no Booksmith chapter was attached to this reply', { kind: 'refused' });
+  if (!develop.complete) throw new McpError(`the chapter is longer than ${CHAPTER_CONTEXT_LIMIT} characters, so Aetherion saw only part of it; a partial draft is not proposed as a revision`, { kind: 'refused' });
+  if (typeof text !== 'string' || !text.trim()) throw new McpError('the reply is empty', { kind: 'refused' });
+  return {
+    bookSlug: develop.bookSlug,
+    chapterSlug: develop.chapterSlug,
+    text,
+    note: 'Drafted with Aetherion (local model) in AIFT-OS. Review before accepting.',
+  };
+}
