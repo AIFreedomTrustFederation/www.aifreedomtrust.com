@@ -64,6 +64,70 @@ const SCHEMA_STATEMENTS = [
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
 ];
 
+// FIAM-03 II.7 (review finding: IPv6 /64 rotation bypass). Per-client limiter
+// keys must not let one network mint unlimited budgets by changing address.
+//  - IPv4: per address (unchanged key form).
+//  - IPv4-mapped IPv6 (::ffff:a.b.c.d): the embedded IPv4 address.
+//  - Other IPv6: the /64 prefix, canonical lowercase hex, so compressed,
+//    expanded, upper-case and zone-id spellings of one network share a key.
+//  - Anything unparseable (or missing): one shared 'unknown' bucket, so
+//    varying garbage can never create fresh budgets.
+const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const HEX_GROUP_RE = /^[0-9a-f]{1,4}$/;
+
+function parseIpv6(text) {
+  // returns 8 sixteen-bit groups, or null
+  let t = text;
+  let tail = [];
+  const lastColon = t.lastIndexOf(':');
+  if (t.includes('.')) {
+    const v4 = t.slice(lastColon + 1);
+    if (!IPV4_RE.test(v4)) return null;
+    const o = v4.split('.').map(Number);
+    tail = [(o[0] << 8) | o[1], (o[2] << 8) | o[3]];
+    t = t.slice(0, lastColon + 1) + '0:0'; // placeholder groups, replaced below
+  }
+  const halves = t.split('::');
+  if (halves.length > 2) return null;
+  const parse = (part) => (part === '' ? [] : part.split(':'));
+  const head = parse(halves[0]);
+  const rest = halves.length === 2 ? parse(halves[1]) : [];
+  const all = head.concat(rest);
+  if (!all.every((g) => HEX_GROUP_RE.test(g))) return null;
+  let groups;
+  if (halves.length === 2) {
+    const missing = 8 - all.length;
+    if (missing < 1) return null; // '::' must stand for at least one group
+    groups = head.concat(Array(missing).fill('0'), rest);
+  } else {
+    if (all.length !== 8) return null;
+    groups = head;
+  }
+  const n = groups.map((g) => parseInt(g, 16));
+  if (tail.length) { n[6] = tail[0]; n[7] = tail[1]; }
+  return n;
+}
+
+export function clientKey(ip) {
+  if (typeof ip !== 'string') return 'unknown';
+  let t = ip.trim().toLowerCase();
+  if (!t || t.length > 128) return 'unknown';
+  if (t.startsWith('[') && t.endsWith(']')) t = t.slice(1, -1);
+  if (IPV4_RE.test(t)) return t;
+  if (!t.includes(':')) return 'unknown';
+  const pct = t.indexOf('%');
+  if (pct !== -1) {
+    if (pct === t.length - 1) return 'unknown'; // empty zone id
+    t = t.slice(0, pct);
+  }
+  const g = parseIpv6(t);
+  if (!g) return 'unknown';
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+  }
+  return `v6:${g.slice(0, 4).map((x) => x.toString(16)).join(':')}/64`;
+}
+
 export class AccountsLogic {
   constructor(storage, { clock = Date.now, uuid = () => crypto.randomUUID(), iterations = DEFAULT_ITERATIONS, ttlMs = TOKEN_TTL_MS } = {}) {
     this.storage = storage;
@@ -92,7 +156,7 @@ export class AccountsLogic {
   _takeClientSlot(kind, ip, limit, windowMs) {
     const now = this.clock();
     const idx = Math.floor(now / windowMs);
-    const bucket = `${kind}:${String(ip || 'unknown').slice(0, 64)}:${idx}`;
+    const bucket = `${kind}:${clientKey(ip)}:${idx}`;
     this.sql.exec('DELETE FROM client_limits_v1 WHERE expires_ms <= ?', now);
     const row = this.sql.exec('SELECT n FROM client_limits_v1 WHERE bucket = ?', bucket).toArray()[0];
     if (row && row.n >= limit) {
@@ -127,7 +191,7 @@ export class AccountsLogic {
 
   _registerWindow(ip) {
     const hour = Math.floor(this.clock() / 3600000);
-    return `ip:${String(ip).slice(0, 64)}:${hour}`;
+    return `ip:${clientKey(ip)}:${hour}`;
   }
 
   _checkRegistrationRate(w) {

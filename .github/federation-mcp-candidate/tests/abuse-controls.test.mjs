@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   AccountsLogic, LOGIN_PER_CLIENT_PER_WINDOW, RECOVER_PER_CLIENT_PER_HOUR, MAX_CONCURRENT_KDF, MAX_KDF_QUEUE,
-  MAX_ITERATIONS, PASSWORD_KDF, TOKEN_HASH_ALG,
+  MAX_ITERATIONS, PASSWORD_KDF, TOKEN_HASH_ALG, REGISTER_PER_IP_PER_HOUR, clientKey,
 } from '../src/accounts.mjs';
 
 function makeStorage(db = new DatabaseSync(':memory:')) {
@@ -107,4 +107,91 @@ test('existing tables gain the identifier columns without losing accounts or ses
   assert.equal(rec.changed, true);
   assert.ok((await upgraded.login({ username: 'legacy-user', password: 'legacy-pass-2' }, '203.0.113.2')).token);
   mk(makeStorage(db)); // idempotent on a third start
+});
+
+// --- IPv6 /64 rotation (independent review finding, medium) ---------------
+
+test('clientKey: IPv4 stays per-address; IPv4-mapped IPv6 collapses to the IPv4 key', () => {
+  assert.equal(clientKey('198.51.100.9'), '198.51.100.9');
+  assert.notEqual(clientKey('198.51.100.9'), clientKey('198.51.100.10'));
+  for (const f of ['::ffff:198.51.100.9', '::FFFF:198.51.100.9', '0:0:0:0:0:ffff:c633:6409', '[::ffff:c633:6409]', '::ffff:198.51.100.9%eth0']) {
+    assert.equal(clientKey(f), '198.51.100.9', f);
+  }
+});
+
+test('clientKey: every spelling and address inside one /64 maps to one key; other /64s differ', () => {
+  const k = clientKey('2001:db8:1:2::1');
+  assert.equal(k, 'v6:2001:db8:1:2/64');
+  for (const f of [
+    '2001:db8:1:2:ffff:ffff:ffff:ffff', '2001:0db8:0001:0002:0000:0000:0000:0001', '2001:DB8:1:2::', '2001:db8:1:2:aaaa:bbbb:cccc:dddd',
+    '2001:db8:1:2::1%eth0', '2001:db8:1:2::1%25en0', '[2001:db8:1:2::1]', '  2001:db8:1:2::1  ', '2001:db8:1:2:0:0:1.2.3.4',
+  ]) assert.equal(clientKey(f), k, f);
+  assert.notEqual(clientKey('2001:db8:1:3::1'), k);
+  assert.notEqual(clientKey('2001:db8:2:2::1'), k);
+  // compression inside the prefix
+  assert.equal(clientKey('2001:db8::5:1'), 'v6:2001:db8:0:0/64');
+  assert.equal(clientKey('2001:db8:0:0:9::1'), 'v6:2001:db8:0:0/64');
+  assert.equal(clientKey('::1'), 'v6:0:0:0:0/64');
+});
+
+test('clientKey: invalid, missing and hostile input share one safe bucket', () => {
+  for (const bad of [undefined, null, 42, {}, '', '   ', 'unknown', 'not-an-ip', '1.2.3', '1.2.3.4.5', '256.1.1.1', '01.2.3.4', '1.2.3.4/24',
+    '2001:db8::1::2', '2001:db8:1:2:3:4:5:6:7', '2001:db8:1:2:3:4:5', '1:2:3:4:5:6:7:8::', 'g::1', '12345::1', '2001:db8::1%', ':::',
+    '2001:db8::1.2.3', '2001:db8::999.1.1.1', 'x'.repeat(500), '2001:db8::' + 'a'.repeat(200)]) {
+    assert.equal(clientKey(bad), 'unknown', String(bad).slice(0, 40));
+  }
+});
+
+test('login: rotating addresses inside one IPv6 /64 cannot mint fresh budgets', async () => {
+  const s = mk();
+  const results = [];
+  for (let i = 0; i < LOGIN_PER_CLIENT_PER_WINDOW + 3; i++) {
+    const ip = `2001:db8:abcd:12:${(i + 1).toString(16)}:${((i * 7919) & 0xffff).toString(16)}::${i}`; // new address every request, same /64
+    results.push(await code(s.login({ username: `rot-${i}`, password: 'x'.repeat(12) }, ip)));
+  }
+  assert.equal(results.filter((c) => c === 'invalid_credentials').length, LOGIN_PER_CLIENT_PER_WINDOW);
+  assert.deepEqual(results.slice(-3), ['rate_limited', 'rate_limited', 'rate_limited']);
+  // another /64 and an unrelated IPv4 are unaffected
+  assert.equal(await code(s.login({ username: 'other-net', password: 'x'.repeat(12) }, '2001:db8:abcd:13::1')), 'invalid_credentials');
+  assert.equal(await code(s.login({ username: 'v4-net', password: 'x'.repeat(12) }, '198.51.100.77')), 'invalid_credentials');
+});
+
+test('login: IPv4-mapped, zone-id and spelling variants share the IPv4 / /64 budget', async () => {
+  const s = mk();
+  const variants = ['203.0.113.5', '::ffff:203.0.113.5', '::ffff:cb00:7105', '0:0:0:0:0:ffff:cb00:7105%eth0', '[::FFFF:203.0.113.5]'];
+  const results = [];
+  for (let i = 0; i < LOGIN_PER_CLIENT_PER_WINDOW + 2; i++) {
+    results.push(await code(s.login({ username: `map-${i}`, password: 'x'.repeat(12) }, variants[i % variants.length])));
+  }
+  assert.deepEqual(results.slice(-2), ['rate_limited', 'rate_limited']);
+});
+
+test('login: garbage client strings cannot be used to mint fresh budgets', async () => {
+  const s = mk();
+  const results = [];
+  for (let i = 0; i < LOGIN_PER_CLIENT_PER_WINDOW + 2; i++) {
+    results.push(await code(s.login({ username: `junk-${i}`, password: 'x'.repeat(12) }, `garbage-${i}`)));
+  }
+  assert.deepEqual(results.slice(-2), ['rate_limited', 'rate_limited']);
+});
+
+test('recovery: rotating addresses inside one IPv6 /64 share one hourly budget', async () => {
+  const s = mk();
+  const r = [];
+  for (let i = 0; i < RECOVER_PER_CLIENT_PER_HOUR + 2; i++) {
+    r.push(await code(s.recoverPassword({ recoveryKey: 'A'.repeat(42) + String(i % 10), newPassword: 'new-password-123' }, `2001:db8:77:9:${i + 1}::${i + 100}`)));
+  }
+  assert.equal(r.filter((c) => c === 'invalid_recovery_key').length, RECOVER_PER_CLIENT_PER_HOUR);
+  assert.deepEqual(r.slice(-2), ['rate_limited', 'rate_limited']);
+  assert.equal(await code(s.recoverPassword({ recoveryKey: 'B'.repeat(43), newPassword: 'new-password-123' }, '2001:db8:77:a::1')), 'invalid_recovery_key');
+});
+
+test('register: the per-address hourly budget also keys on the /64', async () => {
+  const s = mk();
+  const r = [];
+  for (let i = 0; i < REGISTER_PER_IP_PER_HOUR + 2; i++) {
+    r.push(await code(s.register({ username: `reg-user-${i}`, password: 'a-long-enough-password' }, `2001:db8:55:5:${i + 1}::${i}`)));
+  }
+  assert.equal(r.filter((c) => c === 'ok').length, REGISTER_PER_IP_PER_HOUR);
+  assert.ok(r.slice(-2).every((c) => c !== 'ok'));
 });
