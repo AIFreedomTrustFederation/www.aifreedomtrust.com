@@ -107,9 +107,19 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method;
 
-  if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, path)) {
-    const asset = UI_ASSETS[path];
-    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...UI_HEADERS } });
+  // /login is a stable, same-origin entry point to the existing account UI.
+  // Never process credentials on plaintext transport outside local development.
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    if (method === 'GET' && (path === '/login' || path === '/') &&
+        ['aift-mcp-gateway.aifreedomtrust.workers.dev', 'login.aifreedomtrust.com'].includes(url.hostname)) {
+      return Response.redirect(`https://${url.hostname}${path}`, 308);
+    }
+    return json(errBody('https_required', 'HTTPS is required'), 400);
+  }
+  const assetPath = path === '/login' ? '/' : path;
+  if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
+    const asset = UI_ASSETS[assetPath];
+    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...UI_HEADERS, ...(assetPath === '/' ? { 'cache-control': 'no-store' } : {}), ...(url.protocol === 'https:' ? { 'strict-transport-security': 'max-age=31536000' } : {}) } });
   }
 
   if (path === '/aetherion/v1/message') {
@@ -146,8 +156,12 @@ async function route(request, env) {
       const bearer = bearerFrom(request);
       return json(await callAccounts(env, 'me', { bearer }));
     }
+    if (action === 'sessions' && method === 'GET') {
+      return json(await callAccounts(env, 'sessions', { bearer: bearerFrom(request) }));
+    }
     if (method !== 'POST') return json(errBody('method_not_allowed', 'use POST for account actions'), 405);
-    const body = await readBoundedJSON(request, 8192);
+    // Two 1024-character passwords can require up to 12 KiB of JSON escapes.
+    const body = await readBoundedJSON(request, action === 'change-password' ? 16384 : 8192);
     if (action === 'register') {
       const r = await callAccounts(env, 'register', { ...body, ip: clientIp(request) });
       return json(r, 201);
@@ -156,6 +170,16 @@ async function route(request, env) {
     if (action === 'logout') {
       const bearer = bearerFrom(request);
       return json(await callAccounts(env, 'logout', { bearer }));
+    }
+    if (action === 'change-password') {
+      return json(await callAccounts(env, 'changePassword', {
+        bearer: bearerFrom(request), currentPassword: body.currentPassword, newPassword: body.newPassword,
+      }));
+    }
+    if (action === 'revoke-sessions') {
+      return json(await callAccounts(env, 'revokeSessions', {
+        bearer: bearerFrom(request), password: body.password, includeCurrent: body.includeCurrent,
+      }));
     }
     if (action === 'delete') {
       const bearer = bearerFrom(request);
@@ -230,6 +254,9 @@ export class AccountStore extends DurableObject {
         case 'login': return json(await this.logic.login(args));
         case 'logout': return json(await this.logic.logout(args.bearer));
         case 'me': return json(await this.logic.me(args.bearer));
+        case 'sessions': return json(await this.logic.sessions(args.bearer));
+        case 'changePassword': return json(await this.logic.changePassword(args.bearer, args));
+        case 'revokeSessions': return json(await this.logic.revokeSessions(args.bearer, args));
         case 'delete': return json(await this.logic.delete(args.bearer, args));
         case 'authorize': return json(await this.logic.authorize(args.bearer));
         default: return json(errBody('not_found', `unknown account method ${method}`), 404);

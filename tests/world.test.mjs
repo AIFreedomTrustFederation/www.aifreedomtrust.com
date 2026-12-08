@@ -39,7 +39,7 @@ test('world layer is local-first: no network but the site index, storage clearab
   assert.match(read('assets/world/world.css'), /html\[data-calm\]/);
 });
 
-test('the world layer is on every public page except the byte-preserved release', () => {
+test('the world layer is on public pages except the preserved release and isolated identity entry', () => {
   const pages = [];
   const walk = dir => {
     for (const name of readdirSync(new URL(dir, root))) {
@@ -52,12 +52,15 @@ test('the world layer is on every public page except the byte-preserved release'
   walk('');
   for (const d of ['tree/', 'works/', 'library/', 'explore/', 'connections/', 'living-atlas/']) walk(d);
   for (const page of new Set(pages)) {
-    if (page === 'living-universe-full.html') continue;
+    if (page === 'living-universe-full.html' || page === 'login.html') continue;
     const html = read(page);
     assert.match(html, /assets\/world\/world\.mjs/, page);
     assert.match(html, /assets\/world\/world\.css/, page);
   }
   assert.doesNotMatch(read('living-universe-full.html'), /assets\/world\//);
+  const login = read('login.html');
+  assert.doesNotMatch(login, /<script\b|<form\b|assets\/world\//i);
+  assert.match(login, /Continue as a guest/);
 });
 
 test('the HUD moves to the top on pages with bottom-edge controls', () => {

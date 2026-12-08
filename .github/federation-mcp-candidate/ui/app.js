@@ -11,11 +11,12 @@ class ApiError extends Error { constructor(code, message, extra = {}) { super(me
 async function api(path, { method = 'GET', body } = {}) {
   const headers = { accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
-  if (state.token) headers.authorization = `Bearer ${state.token}`;
+  const requestToken = state.token;
+  if (requestToken) headers.authorization = `Bearer ${requestToken}`;
   const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', cache: 'no-store' });
   const data = res.status === 202 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401) signOut(true);
+    if (res.status === 401 && requestToken && state.token === requestToken && !['invalid_password', 'invalid_credentials'].includes(data?.code)) signOut(true);
     throw new ApiError(data?.code || data?.error?.code || `http_${res.status}`, data?.error?.message || data?.error || data?.message || `request failed (${res.status})`);
   }
   return data;
@@ -74,6 +75,12 @@ function setMode(mode) {
   $('tab-signin').setAttribute('aria-selected', String(mode === 'signin'));
   $('auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  $('password-generate').hidden = mode !== 'signup';
+  $('password').value = '';
+  $('password').type = 'password';
+  $('password-visibility').textContent = 'Show password';
+  $('password-visibility').setAttribute('aria-pressed', 'false');
+  $('password-help').textContent = 'You can use your device’s password manager to save or autofill your password.';
 }
 
 async function onAuth(e) {
@@ -95,14 +102,94 @@ async function onAuth(e) {
   } finally { btn.disabled = false; }
 }
 
-function signOut(expired = false) {
+let signingOut = false;
+let securityPending = false;
+let sessionListRequest = 0;
+async function signOut(expired = false, notice = '') {
+  if (signingOut) return;
+  signingOut = true;
+  ++sessionListRequest;
+  if (notice || expired) sessionStorage.setItem('bs.logoutWarning', notice || 'Your session ended. Sign in again.');
   const t = state.token;
   state.token = null; state.user = null; state.book = null; state.chapter = null;
   sessionStorage.removeItem('bs.token'); sessionStorage.removeItem('bs.user');
-  if (t && !expired) fetch('/accounts/v1/logout', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
   setFocus(false);
-  $('studio').hidden = true; $('who').hidden = true; $('focus-toggle').hidden = true; $('auth').hidden = false;
-  if (expired) msg($('auth-msg'), 'Your session ended; please sign in again.', 'err');
+  $('studio').hidden = true; $('who').hidden = true; $('focus-toggle').hidden = true; $('auth').hidden = true;
+  $('security-dialog').close();
+  $('security-revoke').reset(); $('security-password').reset();
+  $('security-sessions').replaceChildren();
+  if (t && !expired) {
+    try {
+      const res = await fetch('/accounts/v1/logout', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: '{}', cache: 'no-store', credentials: 'omit', keepalive: true, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error('revocation not confirmed');
+    } catch { sessionStorage.setItem('bs.logoutWarning', 'Signed out on this device, but server-side revocation could not be confirmed. Sign in and revoke other sessions when the service is available.'); }
+  }
+  // Clear the entire document and its in-memory manuscript/chat state on logout.
+  // replace() also prevents back navigation to this authenticated document.
+  location.replace('/login');
+}
+
+async function refreshSessions() {
+  const request = ++sessionListRequest;
+  const result = await api('/accounts/v1/sessions');
+  if (request !== sessionListRequest || signingOut || !$('security-dialog').open) return;
+  const list = $('security-sessions');
+  list.replaceChildren();
+  for (const s of result.sessions) {
+    list.append(el('li', { textContent: (s.current ? 'Current session — ' : 'Other session — ') +
+      'Expires ' + new Date(s.expiresAt).toLocaleString() }));
+  }
+}
+
+async function openSecurity() {
+  msg($('security-message'), '');
+  $('security-dialog').showModal();
+  try { await refreshSessions(); }
+  catch (err) { msg($('security-message'), err.message, 'err'); }
+}
+
+async function securitySubmit(e, change) {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  if (securityPending || signingOut) return;
+  const buttons = [...$('security-dialog').querySelectorAll('button')];
+  const all = e.submitter?.name === 'all';
+  if (change && data.get('newPassword') !== data.get('confirmation')) {
+    msg($('security-message'), 'The new passwords do not match.', 'err');
+    return;
+  }
+  if ((change || all) && isDirty() && !confirm('Your manuscript has unsaved edits. Sign out anyway?')) return;
+  securityPending = true;
+  ++sessionListRequest;
+  $('studio').inert = true;
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    if (change) {
+      await api('/accounts/v1/change-password', { method: 'POST', body: {
+        currentPassword: data.get('currentPassword'), newPassword: data.get('newPassword'),
+      } });
+    } else {
+      await api('/accounts/v1/revoke-sessions', { method: 'POST', body: {
+        password: data.get('password'), includeCurrent: all,
+      } });
+    }
+    if (change || all) {
+      signOut(true, change ? 'Password changed. Sign in with your new password.' : 'All sessions have been revoked. Sign in again.');
+    } else {
+      msg($('security-message'), 'Other sessions have been revoked.', 'ok');
+      try { await refreshSessions(); }
+      catch { if (!signingOut) msg($('security-message'), 'Other sessions have been revoked. The session list could not be refreshed.', 'ok'); }
+    }
+  } catch (err) { if (!signingOut) msg($('security-message'), err.message, 'err'); }
+  finally {
+    form.reset();
+    securityPending = false;
+    if (!signingOut) {
+      $('studio').inert = false;
+      buttons.forEach(b => { b.disabled = false; });
+    }
+  }
 }
 
 async function enterStudio() {
@@ -328,7 +415,46 @@ async function boot() {
   $('tab-signup').addEventListener('click', () => setMode('signup'));
   $('tab-signin').addEventListener('click', () => setMode('signin'));
   $('auth-form').addEventListener('submit', onAuth);
-  $('signout').addEventListener('click', () => signOut(false));
+  $('password-visibility').addEventListener('click', () => {
+    const field = $('password');
+    const show = field.type === 'password';
+    field.type = show ? 'text' : 'password';
+    $('password-visibility').textContent = show ? 'Hide password' : 'Show password';
+    $('password-visibility').setAttribute('aria-pressed', String(show));
+  });
+  $('password-generate').addEventListener('click', () => {
+    if (state.mode !== 'signup') return;
+    try {
+      // 24 random bytes = 192 bits of entropy; no network or persistent storage.
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      const field = $('password');
+      field.value = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');
+      field.type = 'password';
+      $('password-visibility').textContent = 'Show password';
+      $('password-visibility').setAttribute('aria-pressed', 'false');
+      $('password-help').textContent = 'Secure password generated. Save it in your password manager before signing up.';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.focus();
+    } catch {
+      $('password-help').textContent = 'Secure password generation is unavailable. Use your password manager instead.';
+    }
+  });
+  if ((location.pathname.replace(/\/+$/, '') || '/') === '/login') setMode('signin');
+  const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
+  if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
+  $('security-open').addEventListener('click', openSecurity);
+  $('security-close').addEventListener('click', () => { if (!securityPending) $('security-dialog').close(); });
+  $('security-dialog').addEventListener('cancel', e => { if (securityPending) e.preventDefault(); });
+  $('security-dialog').addEventListener('close', () => {
+    ++sessionListRequest;
+    $('security-revoke').reset(); $('security-password').reset(); $('security-sessions').replaceChildren();
+  });
+  $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
+  $('security-password').addEventListener('submit', e => securitySubmit(e, true));
+  $('signout').addEventListener('click', () => {
+    if (isDirty() && !confirm('Your manuscript has unsaved edits. Sign out anyway?')) return;
+    signOut(false);
+  });
   $('new-book').addEventListener('submit', async (e) => {
     e.preventDefault();
     msg($('library-msg'), '');
@@ -360,7 +486,7 @@ async function boot() {
   try { applyAppearance(sessionStorage.getItem('bs.appearance')); } catch { applyAppearance(); }
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyAppearance());
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('editor').hidden && !$('studio').hidden) { e.preventDefault(); $('editor').requestSubmit(); }
+    if (!securityPending && !signingOut && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('editor').hidden && !$('studio').hidden) { e.preventDefault(); $('editor').requestSubmit(); }
     if (e.key === 'Escape' && $('studio').hasAttribute('data-focus')) setFocus(false);
   });
   addEventListener('beforeunload', (e) => { if (state.token && isDirty()) e.preventDefault(); });

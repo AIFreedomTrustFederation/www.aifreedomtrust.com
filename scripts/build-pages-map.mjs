@@ -26,6 +26,7 @@ export const PROJECTS = [
 
 const START_HERE = [
   ['index.html', 'Home', 'What the Federation is, in a few sentences, and where to go next.'],
+  ['login.html', 'Federation Identity', 'Sign in, create an account, or continue as a guest.'],
   ['index.html#umbrella', 'Our vision', 'Why the Federation exists and the principles it answers to.'],
   ['vision/index.html', 'The founding vision', 'The Federation’s vision in full, as approved by the founder.'],
   ['tree/index.html', 'The Tree', 'The big picture, one stage at a time, with how sure we are about each part.'],

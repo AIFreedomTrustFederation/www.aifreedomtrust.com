@@ -151,3 +151,150 @@ test('me() reports account and scopes', async () => {
   assert.equal(me.accountId, session.accountId);
   assert.deepEqual(me.scopes, session.scopes);
 });
+
+test('parallel registrations respect the per-IP quota atomically', async () => {
+  const s = setup();
+  const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) =>
+    s.register(`parallel-${i}`, 'a-strong-password-9')));
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 10);
+  const rejected = results.filter(r => r.status === 'rejected');
+  assert.equal(rejected.length, 2);
+  assert.ok(rejected.every(r => r.reason.code === 'rate_limited'));
+});
+
+test('parallel duplicate registrations return a controlled conflict', async () => {
+  const s = setup();
+  const results = await Promise.allSettled([
+    s.register('same-name', 'a-strong-password-9'),
+    s.register('same-name', 'a-strong-password-0'),
+  ]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find(r => r.status === 'rejected').reason.code, 'username_taken');
+  const rows = s.store.sql.exec('SELECT n FROM register_windows_v1').toArray();
+  assert.equal(rows[0].n, 1);
+});
+
+test('parallel failed logins cannot lose failure counts or bypass lockout', async () => {
+  const s = setup();
+  await s.register('parallel-login', 'a-strong-password-9');
+  const results = await Promise.allSettled(Array.from({ length: 12 }, () =>
+    s.login('parallel-login', 'incorrect-password')));
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 0);
+  assert.equal(results.filter(r => r.reason?.code === 'invalid_credentials').length, 8);
+  assert.equal(results.filter(r => r.reason?.code === 'rate_limited').length, 4);
+  await assert.rejects(() => s.login('parallel-login', 'a-strong-password-9'), e => e.code === 'rate_limited');
+  s.advance(16 * 60 * 1000);
+  await assert.rejects(() => s.login('parallel-login', 'incorrect-password'), e => e.code === 'invalid_credentials');
+  const row = s.store.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', 'parallel-login').toArray()[0];
+  assert.equal(row.fails, 1);
+  assert.equal(row.locked_until_ms, 0);
+  assert.ok((await s.login('parallel-login', 'a-strong-password-9')).token);
+});
+
+test('malformed login names cannot create failure records', async () => {
+  const s = setup();
+  await assert.rejects(() => s.login('x'.repeat(2048), 'incorrect-password'), e => e.code === 'invalid_credentials');
+  assert.equal(s.store.sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
+});
+
+test('password change revokes all sessions and preserves account identity', async () => {
+  const s = setup();
+  const original = await s.register('change-password', 'a-strong-password-1');
+  const a = await s.login('change-password', 'a-strong-password-1');
+  const b = await s.login('change-password', 'a-strong-password-1');
+  await assert.rejects(() => s.store.changePassword(a.token, {
+    currentPassword: 'incorrect-password', newPassword: 'a-strong-password-2',
+  }), e => e.code === 'invalid_password');
+  assert.equal((await s.store.changePassword(a.token, {
+    currentPassword: 'a-strong-password-1', newPassword: 'a-strong-password-2',
+  })).reauthenticationRequired, true);
+  for (const token of [a.token, b.token]) {
+    await assert.rejects(() => s.store.authorize(token), e => e.code === 'token_revoked');
+  }
+  await assert.rejects(() => s.login('change-password', 'a-strong-password-1'), e => e.code === 'invalid_credentials');
+  const fresh = await s.login('change-password', 'a-strong-password-2');
+  assert.equal(fresh.accountId, original.accountId);
+});
+
+test('session listing and revocation are account scoped and reveal no token material', async () => {
+  const s = setup();
+  await s.register('session-owner', 'a-strong-password-1');
+  await s.register('session-other', 'a-strong-password-2');
+  const a = await s.login('session-owner', 'a-strong-password-1');
+  const b = await s.login('session-owner', 'a-strong-password-1');
+  const other = await s.login('session-other', 'a-strong-password-2');
+  const list = await s.store.sessions(a.token);
+  assert.equal(list.activeCount, 2);
+  assert.equal(list.sessions.filter(row => row.current).length, 1);
+  for (const row of list.sessions) {
+    assert.deepEqual(Object.keys(row).sort(), ['createdAt', 'current', 'expiresAt']);
+  }
+  await assert.rejects(() => s.store.revokeSessions(a.token, { password: 'incorrect-password' }), e => e.code === 'invalid_password');
+  await s.store.revokeSessions(a.token, { password: 'a-strong-password-1' });
+  await assert.rejects(() => s.store.authorize(b.token), e => e.code === 'token_revoked');
+  assert.equal((await s.store.sessions(a.token)).activeCount, 1);
+  assert.ok(await s.store.authorize(other.token));
+  await s.store.revokeSessions(a.token, { password: 'a-strong-password-1', includeCurrent: true });
+  await assert.rejects(() => s.store.authorize(a.token), e => e.code === 'token_revoked');
+});
+
+test('concurrent password changes cannot both commit with stale credentials', async () => {
+  const s = setup();
+  await s.register('concurrent-change', 'a-strong-password-1');
+  const a = await s.login('concurrent-change', 'a-strong-password-1');
+  const results = await Promise.allSettled(['a-strong-password-2', 'a-strong-password-3'].map(newPassword =>
+    s.store.changePassword(a.token, { currentPassword: 'a-strong-password-1', newPassword })));
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.filter(r => r.status === 'rejected').length, 1);
+});
+
+test('sensitive password proofs have a shared bounded attempt window', async () => {
+  const s = setup();
+  await s.register('proof-budget', 'a-strong-password-1');
+  const a = await s.login('proof-budget', 'a-strong-password-1');
+  const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
+    s.store.changePassword(a.token, { currentPassword: 'incorrect-password', newPassword: 'a-strong-password-2' })));
+  assert.equal(results.filter(r => r.reason?.code === 'invalid_password').length, 8);
+  assert.equal(results.filter(r => r.reason?.code === 'rate_limited').length, 2);
+  await assert.rejects(() => s.store.delete(a.token, { password: 'a-strong-password-1' }), e => e.code === 'rate_limited');
+  // Containment remains available even when account-level proof is exhausted.
+  assert.ok((await s.store.revokeSessions(a.token, { password: 'a-strong-password-1' })).revoked);
+  s.advance(16 * 60 * 1000);
+  assert.ok((await s.store.changePassword(a.token, { currentPassword: 'a-strong-password-1', newPassword: 'a-strong-password-2' })).changed);
+});
+
+test('exhausting one session containment budget does not prevent another session from revoking it', async () => {
+  const s = setup();
+  await s.register('contain-owner', 'a-strong-password-1');
+  const a = await s.login('contain-owner', 'a-strong-password-1');
+  const b = await s.login('contain-owner', 'a-strong-password-1');
+  const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
+    s.store.revokeSessions(b.token, { password: 'wrong-password' })));
+  assert.equal(results.filter(r => r.reason?.code === 'invalid_password').length, 8);
+  assert.equal(results.filter(r => r.reason?.code === 'rate_limited').length, 2);
+  await assert.rejects(() => s.store.revokeSessions(b.token, { password: 'a-strong-password-1' }), e => e.code === 'rate_limited');
+  assert.ok((await s.store.revokeSessions(a.token, { password: 'a-strong-password-1' })).revoked);
+  await assert.rejects(() => s.store.authorize(b.token), e => e.code === 'token_revoked');
+  assert.ok(await s.store.authorize(a.token));
+});
+
+test('an attempt against superseded credentials cannot charge the new login budget', async () => {
+  const s = setup();
+  await s.register('stale-login', 'a-strong-password-1');
+  const pending = s.login('stale-login', 'incorrect-password');
+  // Credential state changes while the real asynchronous password hash is pending.
+  s.store.sql.exec('UPDATE accounts_v1 SET salt = ? WHERE username = ?', 'YWJjZGVmZ2hpamtsbW5vcA', 'stale-login');
+  await assert.rejects(() => pending, e => e.code === 'invalid_credentials');
+  assert.equal(s.store.sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
+});
+
+test('password rotation rejects different strings with identical effective UTF-8 credentials', async () => {
+  const s = setup();
+  const old = 'a-strong-password-\uD800';
+  await s.register('effective-password', old);
+  const a = await s.login('effective-password', old);
+  await assert.rejects(() => s.store.changePassword(a.token, {
+    currentPassword: old, newPassword: 'a-strong-password-\uFFFD',
+  }), e => e.code === 'invalid_password');
+  assert.ok(await s.store.authorize(a.token));
+});

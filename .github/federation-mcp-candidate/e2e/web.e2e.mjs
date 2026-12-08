@@ -65,11 +65,45 @@ try {
   check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
   check('build stamp shows the served commit', /Build [0-9a-f]{12}|Build UNSET/.test(await page.locator('#build').textContent({ timeout: 10000 }).catch(() => '')), await page.locator('#build').textContent().catch(() => ''));
 
+  const login = await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
+  check('canonical login path opens sign-in mode without caching', login.status() === 200 &&
+    login.headers()['cache-control'] === 'no-store' &&
+    await page.getAttribute('#tab-signin', 'aria-selected') === 'true');
+  if (base.startsWith('https:')) check('HTTPS login declares HSTS', /max-age=31536000/.test(login.headers()['strict-transport-security'] || ''));
+  check('password autofill uses current-password on sign-in', await page.getAttribute('#password', 'autocomplete') === 'current-password');
+  await page.click('#tab-signup');
+  check('registration supports password manager generation', await page.getAttribute('#password', 'autocomplete') === 'new-password');
+  await page.click('#password-generate');
+  const generated = await page.inputValue('#password');
+  await page.click('#password-generate');
+  const another = await page.inputValue('#password');
+  check('cryptographic password generation produces distinct 32-character values', /^[A-Za-z0-9_-]{32}$/.test(generated) && /^[A-Za-z0-9_-]{32}$/.test(another) && generated !== another);
+  await page.click('#password-visibility');
+  check('password visibility accessible toggle', await page.getAttribute('#password', 'type') === 'text' && await page.getAttribute('#password-visibility', 'aria-pressed') === 'true');
+  await page.click('#password-visibility');
+  check('password is masked again', await page.getAttribute('#password', 'type') === 'password');
+
   // sign up
   await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
   await page.click('#auth-submit');
   await enterStudio(page);
   check('sign-up creates an account and opens the studio', (await page.textContent('#who-name')).includes(users[0].u));
+
+  // Account-wide session management (the same account, a second bearer).
+  const otherSession = await page.evaluate(async u => {
+    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p }) });
+    if (!res.ok) throw new Error('second session failed');
+    return (await res.json()).token;
+  }, users[0]);
+  await page.click('#security-open');
+  await page.waitForFunction(() => document.querySelectorAll('#security-sessions li').length === 2);
+  check('security dashboard shows both active sessions', await page.locator('#security-sessions li').count() === 2);
+  await page.fill('#security-revoke input[name=password]', users[0].p);
+  await page.click('#security-revoke button:not([name])');
+  await page.waitForFunction(() => document.querySelectorAll('#security-sessions li').length === 1);
+  const revoked = (await ctx.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + otherSession } })).status();
+  check('other session revoked server-side', revoked === 401);
+  await page.click('#security-close');
 
   // create book + chapter
   await page.fill('#new-book-title', 'My Valley Story'); await page.click('#new-book button[type=submit]');
@@ -112,8 +146,22 @@ try {
     check(`export ${fmt} downloads a real file (${dl.suggestedFilename()})`, head === sig[fmt], `head=${JSON.stringify(head)}`);
   }
 
-  // sign out, sign in again: persistence
-  await page.click('#signout');
+  // Change password from the account security center; preserve the workspace.
+  const previousToken = await page.evaluate(() => sessionStorage.getItem('bs.token'));
+  const replacement = 'pw-' + crypto.randomUUID();
+  await page.click('#security-open');
+  await page.fill('#security-password input[name=currentPassword]', users[0].p);
+  await page.fill('#security-password input[name=newPassword]', replacement);
+  await page.fill('#security-password input[name=confirmation]', replacement);
+  await page.click('#security-password button[type=submit]');
+  await page.waitForSelector('#auth:not([hidden])');
+  const previousStatus = (await ctx.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + previousToken } })).status();
+  check('password change revokes previous bearer', previousStatus === 401);
+  check('password change notice survives sign-out navigation', (await page.textContent('#auth-msg')).includes('Password changed'));
+  users[0].p = replacement;
+  check('signed-out document contains no manuscript text', (await page.inputValue('#chapter-text')) === '');
+
+  // sign in again: persistence
   await page.waitForSelector('#auth:not([hidden])');
   await page.click('#tab-signin');
   await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
