@@ -35,6 +35,37 @@ async function tool(name, args) {
 
 function msg(el, text, kind = '') { el.textContent = text; el.className = `msg ${kind}`; }
 function el(tag, props = {}, ...kids) { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n; }
+const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const countWords = (s) => (String(s).match(/\S+/g) || []).length;
+const narrow = () => matchMedia('(max-width: 900px)').matches;
+
+// ---------------------------------------------------------------- appearance, focus, rooms
+// Paper / night follows the system setting until the author chooses; the choice
+// is remembered for this tab only (sessionStorage), like the session itself.
+function currentAppearance() {
+  return document.documentElement.dataset.appearance || (matchMedia('(prefers-color-scheme: light)').matches ? 'paper' : 'night');
+}
+function applyAppearance(mode) {
+  if (mode) document.documentElement.dataset.appearance = mode;
+  const next = currentAppearance() === 'paper' ? 'night' : 'paper';
+  const b = $('appearance-toggle');
+  b.textContent = next === 'paper' ? 'Paper' : 'Night';
+  b.setAttribute('aria-label', `Switch to the ${next} appearance`);
+}
+function toggleAppearance() {
+  const mode = currentAppearance() === 'paper' ? 'night' : 'paper';
+  try { sessionStorage.setItem('bs.appearance', mode); } catch { /* private mode */ }
+  applyAppearance(mode);
+}
+function setFocus(on) {
+  $('studio').toggleAttribute('data-focus', on);
+  $('focus-toggle').setAttribute('aria-pressed', String(on));
+  if (on) { setRoom('desk'); if (!$('editor').hidden) $('chapter-text').focus(); }
+}
+function setRoom(room) {
+  $('studio').dataset.room = room;
+  for (const b of document.querySelectorAll('[data-room-tab]')) b.setAttribute('aria-pressed', String(b.dataset.roomTab === room));
+}
 
 // ---------------------------------------------------------------- auth
 function setMode(mode) {
@@ -69,17 +100,19 @@ function signOut(expired = false) {
   state.token = null; state.user = null; state.book = null; state.chapter = null;
   sessionStorage.removeItem('bs.token'); sessionStorage.removeItem('bs.user');
   if (t && !expired) fetch('/accounts/v1/logout', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
-  $('studio').hidden = true; $('who').hidden = true; $('auth').hidden = false;
+  setFocus(false);
+  $('studio').hidden = true; $('who').hidden = true; $('focus-toggle').hidden = true; $('auth').hidden = false;
   if (expired) msg($('auth-msg'), 'Your session ended; please sign in again.', 'err');
 }
 
 async function enterStudio() {
   await mcp('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'booksmith-web', version: '1.0.0' } });
   await api('/mcp/booksmith', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
-  $('auth').hidden = true; $('studio').hidden = false; $('who').hidden = false;
+  $('auth').hidden = true; $('studio').hidden = false; $('who').hidden = false; $('focus-toggle').hidden = false;
   $('who-name').textContent = `Signed in as ${state.user}`;
   await loadBooks();
-  if (!$('chat-log').children.length) say('ai', 'Hello, I am Aetherion. Say "help" to see what I can do with your books.');
+  setRoom(state.chapter ? 'desk' : 'library');
+  if (!$('chat-log').children.length) say('ai', 'Hello, I am Aetherion. Open a book and tell me what you would like to do, or say "help" to see what I can do with your books.');
 }
 
 // ---------------------------------------------------------------- library
@@ -87,13 +120,13 @@ async function loadBooks(selectSlug) {
   const { books } = await tool('booksmith.list_books', {});
   const ul = $('books'); ul.replaceChildren();
   for (const b of books) {
-    const btn = el('button', { type: 'button', textContent: `${b.title} (${b.chapters.length})` });
+    const btn = el('button', { type: 'button' }, el('span', { className: 't', textContent: b.title }), el('span', { className: 'n', textContent: plural(b.chapters.length, 'chapter') }));
     btn.dataset.slug = b.slug;
     if (state.book?.slug === b.slug) btn.setAttribute('aria-current', 'true');
     btn.addEventListener('click', () => selectBook(b.slug));
     ul.append(el('li', {}, btn));
   }
-  if (!books.length) ul.append(el('li', { className: 'muted', textContent: 'No books yet — create one below.' }));
+  if (!books.length) ul.append(el('li', { className: 'muted', textContent: 'No books yet. Your shelf is waiting: give your first book a title below.' }));
   const want = selectSlug || state.book?.slug;
   if (want && books.some((b) => b.slug === want)) await selectBook(want, true);
 }
@@ -105,15 +138,16 @@ async function selectBook(slug, quiet = false) {
   $('book-panel').hidden = false;
   $('book-title').textContent = book.title;
   const words = book.chapters.reduce((n, c) => n + c.words, 0);
-  $('book-meta').textContent = `${book.chapters.length} chapters · ${words} words · ${book.figures} illustrations`;
+  $('book-meta').textContent = `${plural(book.chapters.length, 'chapter')} · ${plural(words, 'word')} · ${plural(book.figures, 'illustration')}`;
   const ul = $('chapters'); ul.replaceChildren();
-  for (const c of book.chapters) {
-    const btn = el('button', { type: 'button', textContent: `${c.title} · ${c.words}w` });
+  book.chapters.forEach((c, i) => {
+    const btn = el('button', { type: 'button' }, el('span', { className: 'no', textContent: String(i + 1).padStart(2, '0') }), el('span', { className: 't', textContent: c.title }), el('span', { className: 'w', textContent: plural(c.words, 'word') }));
     btn.dataset.slug = c.slug;
     if (state.chapter?.chapterSlug === c.slug) btn.setAttribute('aria-current', 'true');
-    btn.addEventListener('click', () => selectChapter(c.slug));
+    btn.addEventListener('click', async () => { await selectChapter(c.slug); setRoom('desk'); if (narrow()) scrollTo({ top: 0 }); });
     ul.append(el('li', {}, btn));
-  }
+  });
+  numberChapter();
   if (!quiet || !state.chapter || !book.chapters.some((c) => c.slug === state.chapter.chapterSlug)) {
     if (book.chapters.length) await selectChapter(state.chapter && book.chapters.some((c) => c.slug === state.chapter.chapterSlug) ? state.chapter.chapterSlug : book.chapters[0].slug);
     else { state.chapter = null; $('editor').hidden = true; $('illustrations').hidden = true; $('editor-hint').hidden = false; }
@@ -126,9 +160,26 @@ async function selectChapter(slug) {
   for (const b of $('chapters').querySelectorAll('button')) b.toggleAttribute('aria-current', b.dataset.slug === slug);
   $('editor-hint').hidden = true; $('editor').hidden = false; $('illustrations').hidden = false;
   $('chapter-title').value = c.title; $('chapter-text').value = c.text;
-  $('save-state').textContent = `Saved · ${c.words} words`;
+  $('save-state').textContent = `Saved · ${c.words} words`; $('save-state').classList.remove('dirty');
+  numberChapter(); liveCount();
   await loadFigures();
 }
+
+function numberChapter() {
+  if (!state.book || !state.chapter) return;
+  const i = state.book.chapters.findIndex((c) => c.slug === state.chapter.chapterSlug);
+  $('chapter-no').textContent = i < 0 ? '' : `Chapter ${i + 1} of ${state.book.chapters.length}`;
+}
+
+// Live word count and an honest unsaved marker while the author types.
+function liveCount() {
+  const text = $('chapter-text').value; const n = countWords(text);
+  $('live-count').textContent = n ? `${plural(n, 'word')} · about ${Math.max(1, Math.round(n / 230))} min read` : 'A blank page';
+  const dirty = !!state.chapter && (text !== state.chapter.text || $('chapter-title').value.trim() !== state.chapter.title);
+  if (dirty) { $('save-state').textContent = 'Unsaved changes'; $('save-state').classList.add('dirty'); }
+  else if ($('save-state').classList.contains('dirty')) { $('save-state').textContent = `Saved · ${state.chapter.words} words`; $('save-state').classList.remove('dirty'); }
+}
+const isDirty = () => $('save-state').classList.contains('dirty');
 
 async function onSave(e) {
   e.preventDefault();
@@ -136,7 +187,7 @@ async function onSave(e) {
   try {
     const out = await tool('booksmith.save_chapter', { bookSlug: state.book.slug, chapterSlug: state.chapter.chapterSlug, text: $('chapter-text').value, title: $('chapter-title').value.trim() || state.chapter.title, expectedHash: state.chapter.hash });
     state.chapter = { ...state.chapter, title: out.chapter.title, text: $('chapter-text').value, hash: out.chapter.hash, words: out.chapter.words };
-    $('save-state').textContent = `Saved · ${out.chapter.words} words · ${new Date().toLocaleTimeString()}`;
+    $('save-state').textContent = `Saved · ${out.chapter.words} words · ${new Date().toLocaleTimeString()}`; $('save-state').classList.remove('dirty');
     await selectBook(state.book.slug, true);
   } catch (err) {
     if (err.code === 'BOOKSMITH_CONFLICT' && err.current) {
@@ -144,7 +195,8 @@ async function onSave(e) {
       const mine = $('chapter-text').value;
       state.chapter = { ...state.chapter, ...err.current };
       $('chapter-text').value = `${err.current.text}\n\n--- your unsaved version ---\n${mine}`;
-    } else $('save-state').textContent = `Not saved: ${err.message}`;
+      $('save-state').classList.add('dirty');
+    } else { $('save-state').textContent = `Not saved: ${err.message}`; $('save-state').classList.add('dirty'); }
   } finally { btn.disabled = false; }
 }
 
@@ -187,13 +239,14 @@ async function onFigure(e) {
 async function loadFigures() {
   const { figures } = await tool('booksmith.list_figures', { bookSlug: state.book.slug });
   const ul = $('figures'); ul.replaceChildren();
+  let n = 0;
   for (const f of figures.filter((x) => !x.chapterSlug || x.chapterSlug === state.chapter?.chapterSlug)) {
-    const li = el('li', {}, el('div', { textContent: f.caption }));
+    const fig = el('figure', {}, el('figcaption', {}, el('b', { textContent: `Plate ${++n}` }), f.caption));
     if (f.image) {
       const { figure } = await tool('booksmith.get_figure', { bookSlug: state.book.slug, figureId: f.id });
-      if (figure.base64) li.prepend(el('img', { src: `data:image/jpeg;base64,${figure.base64}`, alt: f.caption }));
-    } else li.append(el('div', { className: 'muted', textContent: 'Brief only — attach a picture' }));
-    ul.append(li);
+      if (figure.base64) fig.prepend(el('img', { src: `data:image/jpeg;base64,${figure.base64}`, alt: f.caption }));
+    } else fig.prepend(el('div', { className: 'brief', textContent: 'A brief from Aetherion: attach your picture with the form below' }));
+    ul.append(el('li', {}, fig));
   }
 }
 
@@ -219,9 +272,24 @@ async function onExport(fmt) {
 }
 
 // ---------------------------------------------------------------- Aetherion
-function say(who, text) {
-  const li = el('li', { className: who, textContent: text });
-  $('chat-log').append(li); li.scrollIntoView({ block: 'end' });
+function say(who, text, { draft = false, source = '' } = {}) {
+  const li = el('li', { className: draft ? `${who} draft` : who, textContent: text });
+  if (source) li.append(el('span', { className: 'src', textContent: source }));
+  $('chat-log').append(li); scrollLog();
+  return li;
+}
+function scrollLog() { const log = $('chat-log'); log.scrollTop = log.scrollHeight; if (narrow()) log.lastElementChild?.scrollIntoView({ block: 'nearest' }); }
+
+// A hosted draft is a proposed revision: it stays out of the manuscript until
+// the author accepts it. The buttons simply send Aetherion's own commands.
+function offerDecision(li) {
+  const accept = el('button', { type: 'button', className: 'primary', textContent: 'Accept the draft' });
+  const reject = el('button', { type: 'button', textContent: 'Reject the draft' });
+  const decide = (text) => { accept.disabled = true; reject.disabled = true; sendChat(text); };
+  accept.addEventListener('click', () => decide('accept the draft'));
+  reject.addEventListener('click', () => decide('reject the draft'));
+  li.append(el('div', { className: 'decide' }, accept, reject));
+  scrollLog();
 }
 
 async function onChat(e) {
@@ -229,10 +297,15 @@ async function onChat(e) {
   const text = $('chat-input').value.trim();
   if (!text) return;
   $('chat-input').value = '';
+  await sendChat(text);
+}
+
+async function sendChat(text) {
   say('me', text);
   try {
     const r = await api('/aetherion/v1/message', { method: 'POST', body: { message: text, context: state.chatCtx } });
-    say('ai', r.engine?.llm ? `${r.reply}\n\n(drafted by ${r.engine.model || 'a hosted model'} on Cloudflare Workers AI)` : r.reply);
+    const li = say('ai', r.reply, { draft: !!r.revisionId, source: r.engine?.llm ? `Drafted by ${r.engine.model || 'a hosted model'} on Cloudflare Workers AI` : '' });
+    if (r.revisionId) offerDecision(li);
     const prev = state.chatCtx.bookSlug;
     state.chatCtx = r.context || {};
     if (r.jobId) await download(r.jobId);
@@ -249,18 +322,39 @@ async function boot() {
   $('signout').addEventListener('click', () => signOut(false));
   $('new-book').addEventListener('submit', async (e) => {
     e.preventDefault();
+    msg($('library-msg'), '');
     try { const b = await tool('booksmith.create_book', { title: $('new-book-title').value.trim() }); $('new-book-title').value = ''; state.chapter = null; await loadBooks(b.slug); }
-    catch (err) { alert(err.message); }
+    catch (err) { msg($('library-msg'), err.message, 'err'); }
   });
   $('new-chapter').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { const c = await tool('booksmith.create_chapter', { bookSlug: state.book.slug, title: $('new-chapter-title').value.trim() }); $('new-chapter-title').value = ''; await selectBook(state.book.slug, true); await selectChapter(c.chapterSlug); }
-    catch (err) { alert(err.message); }
+    msg($('chapter-msg'), '');
+    try { const c = await tool('booksmith.create_chapter', { bookSlug: state.book.slug, title: $('new-chapter-title').value.trim() }); $('new-chapter-title').value = ''; await loadBooks(state.book.slug); await selectChapter(c.chapterSlug); setRoom('desk'); }
+    catch (err) { msg($('chapter-msg'), err.message, 'err'); }
   });
   $('editor').addEventListener('submit', onSave);
   $('figure-form').addEventListener('submit', onFigure);
   for (const b of document.querySelectorAll('[data-export]')) b.addEventListener('click', () => onExport(b.dataset.export));
   $('chat-form').addEventListener('submit', onChat);
+  $('chapter-text').addEventListener('input', liveCount);
+  $('chapter-title').addEventListener('input', liveCount);
+  for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => sendChat(b.dataset.say));
+  for (const b of document.querySelectorAll('[data-fill]')) b.addEventListener('click', () => {
+    const slug = state.chapter?.chapterSlug;
+    if (b.dataset.fill === 'read' && slug) return sendChat(`read chapter ${slug}`);
+    $('chat-input').value = b.dataset.fill === 'read' ? 'read chapter ' : `develop ${slug || '<chapter>'}: `;
+    $('chat-input').focus();
+  });
+  for (const b of document.querySelectorAll('[data-room-tab]')) b.addEventListener('click', () => setRoom(b.dataset.roomTab));
+  $('focus-toggle').addEventListener('click', () => setFocus(!$('studio').hasAttribute('data-focus')));
+  $('appearance-toggle').addEventListener('click', toggleAppearance);
+  try { applyAppearance(sessionStorage.getItem('bs.appearance')); } catch { applyAppearance(); }
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyAppearance());
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('editor').hidden && !$('studio').hidden) { e.preventDefault(); $('editor').requestSubmit(); }
+    if (e.key === 'Escape' && $('studio').hasAttribute('data-focus')) setFocus(false);
+  });
+  addEventListener('beforeunload', (e) => { if (state.token && isDirty()) e.preventDefault(); });
   $('mcp-url').textContent = `${location.origin}/mcp/booksmith`;
   api('/health').then((h) => { $('build').textContent = `Build ${String(h.sourceCommit).slice(0, 12)} · ${h.mcp.tools} MCP tools · ${h.protocol}`; }).catch(() => {});
   if (state.token) { try { await enterStudio(); } catch { signOut(true); } }
