@@ -101,16 +101,24 @@ async function onAuth(e) {
   } finally { btn.disabled = false; }
 }
 
-function signOut(expired = false) {
+let signingOut = false;
+async function signOut(expired = false) {
+  if (signingOut) return;
+  signingOut = true;
   const t = state.token;
   state.token = null; state.user = null; state.book = null; state.chapter = null;
   sessionStorage.removeItem('bs.token'); sessionStorage.removeItem('bs.user');
-  if (t && !expired) fetch('/accounts/v1/logout', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
   setFocus(false);
-  $('studio').hidden = true; $('who').hidden = true; $('focus-toggle').hidden = true; $('auth').hidden = false;
+  $('studio').hidden = true; $('who').hidden = true; $('focus-toggle').hidden = true; $('auth').hidden = true;
   $('security-dialog').close();
   $('security-revoke').reset(); $('security-password').reset();
   $('security-sessions').replaceChildren();
+  if (t && !expired) {
+    try {
+      const res = await fetch('/accounts/v1/logout', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: '{}', cache: 'no-store', credentials: 'omit', keepalive: true, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error('revocation not confirmed');
+    } catch { sessionStorage.setItem('bs.logoutWarning', 'Signed out on this device, but server-side revocation could not be confirmed. Sign in and revoke other sessions when the service is available.'); }
+  }
   // Clear the entire document and its in-memory manuscript/chat state on logout.
   // replace() also prevents back navigation to this authenticated document.
   location.replace('/login');
@@ -404,6 +412,8 @@ async function boot() {
     }
   });
   if (['/login', '/login/'].includes(location.pathname)) setMode('signin');
+  const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
+  if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
   $('security-open').addEventListener('click', openSecurity);
   $('security-close').addEventListener('click', () => $('security-dialog').close());
   $('security-dialog').addEventListener('close', () => {
