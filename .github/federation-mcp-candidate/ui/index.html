@@ -114,8 +114,11 @@
         <h2 id="recover-title" class="panel-title">Recover your account</h2>
         <p class="hint-line">Enter the recovery key you saved when you set it up, then choose a new password. The key works once, and every device signed in to your account will be signed out.</p>
         <label for="recover-key">Recovery key</label>
-        <input id="recover-key" name="recoveryKey" class="mono" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="recover-key-help">
-        <p class="hint-line" id="recover-key-help">43 letters, digits, hyphens and underscores.</p>
+          <div class="secret">
+            <input id="recover-key" name="recoveryKey" class="mono" type="password" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="recover-key-help">
+            <button type="button" class="reveal" data-reveal="recover-key" data-reveal-label="recovery key" aria-pressed="false" aria-label="Show recovery key">Show</button>
+          </div>
+          <p class="hint-line" id="recover-key-help">43 letters, digits, hyphens and underscores.</p>
         <label for="recover-password">New password</label>
         <div class="secret">
           <input id="recover-password" name="newPassword" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">

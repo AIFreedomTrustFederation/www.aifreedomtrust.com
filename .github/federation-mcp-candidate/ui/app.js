@@ -85,7 +85,7 @@ function setMode(mode) {
   $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   $('password-generate').hidden = mode !== 'signup';
   $('password').value = '';
-  setReveal(false);
+  resetReveals();
   $('password-help').textContent = 'Your device’s password manager can save and fill this.';
 }
 
@@ -95,6 +95,25 @@ function setReveal(show) {
   $('password-visibility').textContent = show ? 'Hide' : 'Show';
   $('password-visibility').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   $('password-visibility').setAttribute('aria-pressed', String(show));
+}
+
+// Show/hide any field that has a reveal control, keeping the control's label,
+// aria-pressed state and text in step with the field it reveals.
+function applyReveal(btn, show) {
+  const field = $(btn.dataset.reveal);
+  const noun = btn.dataset.revealLabel || 'new password';
+  field.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'Hide' : 'Show';
+  btn.setAttribute('aria-pressed', String(show));
+  btn.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${noun}`);
+}
+
+// Every password field starts masked. Called whenever the auth form or the
+// security dialog is left or reopened, so a secret that was revealed is never
+// left visible in a panel the user is no longer looking at.
+function resetReveals() {
+  setReveal(false);
+  for (const b of document.querySelectorAll('[data-reveal]')) applyReveal(b, false);
 }
 
 // Recovery: the key goes straight from the field into one POST body. It is never
@@ -567,6 +586,7 @@ async function boot() {
   $('security-dialog').addEventListener('close', () => {
     ++sessionListRequest;
     clearRecoveryReveal();
+    resetReveals();
     for (const f of ['security-revoke', 'security-password', 'recovery-form', 'delete-form']) $(f).reset();
     $('security-sessions').replaceChildren(); $('security-apps').replaceChildren();
   });
@@ -581,9 +601,7 @@ async function boot() {
   $('recover-open').addEventListener('click', () => { setMode('recover'); msg($('auth-msg'), ''); $('recover-key').focus(); });
   $('recover-cancel').addEventListener('click', () => { history.replaceState(null, '', location.pathname); setMode('signin'); $('username').focus(); });
   for (const b of document.querySelectorAll('[data-reveal]')) b.addEventListener('click', () => {
-    const f = $(b.dataset.reveal); const show = f.type === 'password';
-    f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show';
-    b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} new password`);
+    applyReveal(b, $(b.dataset.reveal).type === 'password');
   });
   $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
   $('security-password').addEventListener('submit', e => securitySubmit(e, true));
