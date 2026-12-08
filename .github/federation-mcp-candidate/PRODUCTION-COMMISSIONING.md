@@ -89,15 +89,32 @@ passed (ruleset 27999774).
 
 ## Rollback
 
-If health, acceptance or the browser end-to-end fails after a deploy, the
-workflow runs `wrangler rollback <recovery-version>` and re-verifies `/health`
-(serving a commit other than the failed one). Storage is declarative SQLite
-with `CREATE TABLE IF NOT EXISTS` schemas and additive tables only, so a code
-rollback never requires a data migration. A failed *first* deploy has no
-recovery version: the run stops with an error for the owner.
+After commissioning, every deployment requires a verified recovery baseline before
+publishing: a single Worker version receiving 100% of traffic, a healthy gateway,
+and a full source commit. Failure to query or validate that baseline stops the
+release; it is not treated as a first deployment. A new, uncommissioned Worker
+requires a separate reviewed commissioning procedure.
 
-Manual rollback: `npx wrangler@4.171.0 deployments status` → pick the previous
-version id → `npx wrangler@4.171.0 rollback <version-id> -m "<reason>"`.
+If the deploy command or subsequent operational checks fail, rollback targets the
+captured version. The pipeline checks both the actual Cloudflare deployment
+version and the exact prior source commit, and includes recovery receipts in the
+release artifact. A failed evidence upload is not a reason to revert an otherwise
+healthy deployment. Rollback preserves Durable Object data; it does not restore
+data or undo AI requests. Additive schemas still require compatibility review;
+destructive or irreversible migrations require a separate recovery plan.
+
+Live rollback has not yet been demonstrated. Before a controlled drill, verify
+the currently active version, previous version, storage compatibility, authorized
+synthetic test accounts, manuscript preservation checks, the abort procedure and
+the restoration target. Run under the existing production deployment concurrency
+lock, then verify exact version and commit, account isolation, manuscript
+persistence and exports before reporting success. Do not intentionally fail a
+routine production deployment merely to exercise rollback.
+
+Manual recovery is an operator action: inspect `npx wrangler@4.171.0 deployments status`,
+select the approved version, confirm storage compatibility, execute
+`npx wrangler@4.171.0 rollback <version-id> -m "<reason>"`, and repeat exact-version,
+health and operational acceptance verification.
 
 ## Independent verification
 
