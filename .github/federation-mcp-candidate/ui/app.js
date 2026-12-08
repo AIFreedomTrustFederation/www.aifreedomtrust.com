@@ -78,6 +78,9 @@ function setMode(mode) {
   if (!recovering) $('recover-form').reset();
   $('tab-signup').setAttribute('aria-selected', String(mode === 'signup'));
   $('tab-signin').setAttribute('aria-selected', String(mode === 'signin'));
+  // Roving tabindex: only the selected tab is in the Tab order; arrows move between tabs.
+  $('tab-signup').tabIndex = mode === 'signup' ? 0 : -1;
+  $('tab-signin').tabIndex = mode === 'signup' ? -1 : 0;
   $('auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   $('password-generate').hidden = mode !== 'signup';
@@ -520,6 +523,12 @@ async function sendChat(text) {
 async function boot() {
   $('tab-signup').addEventListener('click', () => setMode('signup'));
   $('tab-signin').addEventListener('click', () => setMode('signin'));
+  document.querySelector('#auth .tabs').addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 'signin' : e.key === 'End' ? 'signup' : (state.mode === 'signin' ? 'signup' : 'signin');
+    setMode(next); $(next === 'signin' ? 'tab-signin' : 'tab-signup').focus();
+  });
   $('auth-form').addEventListener('submit', onAuth);
   $('password-visibility').addEventListener('click', () => setReveal($('password').type === 'password'));
   $('password-generate').addEventListener('click', () => {

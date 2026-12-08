@@ -74,6 +74,9 @@ try {
     await page.getAttribute('#tab-signin', 'aria-selected') === 'true');
   if (base.startsWith('https:')) check('HTTPS login declares HSTS', /max-age=31536000/.test(login.headers()['strict-transport-security'] || ''));
   check('password autofill uses current-password on sign-in', await page.getAttribute('#password', 'autocomplete') === 'current-password');
+  await page.focus('#tab-signin'); await page.keyboard.press('ArrowRight');
+  check('account tabs follow arrow keys with roving focus', await page.getAttribute('#tab-signup', 'aria-selected') === 'true' &&
+    await page.evaluate(() => document.activeElement?.id) === 'tab-signup' && await page.getAttribute('#tab-signin', 'tabindex') === '-1');
   await page.click('#tab-signup');
   check('registration supports password manager generation', await page.getAttribute('#password', 'autocomplete') === 'new-password');
   await page.click('#password-generate');
