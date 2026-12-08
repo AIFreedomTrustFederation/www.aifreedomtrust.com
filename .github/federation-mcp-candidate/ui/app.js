@@ -15,7 +15,7 @@ async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', cache: 'no-store' });
   const data = res.status === 202 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401) signOut(true);
+    if (res.status === 401 && state.token && !['invalid_password', 'invalid_credentials'].includes(data?.code)) signOut(true);
     throw new ApiError(data?.code || data?.error?.code || `http_${res.status}`, data?.error?.message || data?.error || data?.message || `request failed (${res.status})`);
   }
   return data;
@@ -108,7 +108,61 @@ function signOut(expired = false) {
   if (t && !expired) fetch('/accounts/v1/logout', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
   setFocus(false);
   $('studio').hidden = true; $('who').hidden = true; $('focus-toggle').hidden = true; $('auth').hidden = false;
-  if (expired) msg($('auth-msg'), 'Your session ended; please sign in again.', 'err');
+  $('security-dialog').close();
+  $('security-revoke').reset(); $('security-password').reset();
+  $('security-sessions').replaceChildren();
+  // Clear the entire document and its in-memory manuscript/chat state on logout.
+  // replace() also prevents back navigation to this authenticated document.
+  location.replace('/login');
+}
+
+async function refreshSessions() {
+  const result = await api('/accounts/v1/sessions');
+  const list = $('security-sessions');
+  list.replaceChildren();
+  for (const s of result.sessions) {
+    list.append(el('li', { textContent: (s.current ? 'Current session — ' : 'Other session — ') +
+      'Expires ' + new Date(s.expiresAt).toLocaleString() }));
+  }
+}
+
+async function openSecurity() {
+  msg($('security-message'), '');
+  $('security-dialog').showModal();
+  try { await refreshSessions(); }
+  catch (err) { msg($('security-message'), err.message, 'err'); }
+}
+
+async function securitySubmit(e, change) {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  const buttons = [...form.querySelectorAll('button')];
+  const all = e.submitter?.name === 'all';
+  if (change && data.get('newPassword') !== data.get('confirmation')) {
+    msg($('security-message'), 'The new passwords do not match.', 'err');
+    return;
+  }
+  if ((change || all) && isDirty() && !confirm('Your manuscript has unsaved edits. Sign out anyway?')) return;
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    if (change) {
+      await api('/accounts/v1/change-password', { method: 'POST', body: {
+        currentPassword: data.get('currentPassword'), newPassword: data.get('newPassword'),
+      } });
+    } else {
+      await api('/accounts/v1/revoke-sessions', { method: 'POST', body: {
+        password: data.get('password'), includeCurrent: all,
+      } });
+    }
+    if (change || all) {
+      signOut(true);
+    } else {
+      await refreshSessions();
+      msg($('security-message'), 'Other sessions have been revoked.', 'ok');
+    }
+  } catch (err) { msg($('security-message'), err.message, 'err'); }
+  finally { form.reset(); buttons.forEach(b => { b.disabled = false; }); }
 }
 
 async function enterStudio() {
@@ -338,7 +392,7 @@ async function boot() {
       // 24 random bytes = 192 bits of entropy; no network or persistent storage.
       const bytes = crypto.getRandomValues(new Uint8Array(24));
       const field = $('password');
-      field.value = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_');
+      field.value = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');
       field.type = 'password';
       $('password-visibility').textContent = 'Show password';
       $('password-visibility').setAttribute('aria-pressed', 'false');
@@ -349,8 +403,18 @@ async function boot() {
       $('password-help').textContent = 'Secure password generation is unavailable. Use your password manager instead.';
     }
   });
-  if (location.pathname.replace(/\\/+$/, '') === '/login') setMode('signin');
-  $('signout').addEventListener('click', () => signOut(false));
+  if (['/login', '/login/'].includes(location.pathname)) setMode('signin');
+  $('security-open').addEventListener('click', openSecurity);
+  $('security-close').addEventListener('click', () => $('security-dialog').close());
+  $('security-dialog').addEventListener('close', () => {
+    $('security-revoke').reset(); $('security-password').reset(); $('security-sessions').replaceChildren();
+  });
+  $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
+  $('security-password').addEventListener('submit', e => securitySubmit(e, true));
+  $('signout').addEventListener('click', () => {
+    if (isDirty() && !confirm('Your manuscript has unsaved edits. Sign out anyway?')) return;
+    signOut(false);
+  });
   $('new-book').addEventListener('submit', async (e) => {
     e.preventDefault();
     msg($('library-msg'), '');
