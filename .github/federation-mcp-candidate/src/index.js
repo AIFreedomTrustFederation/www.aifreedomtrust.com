@@ -181,6 +181,14 @@ async function route(request, env) {
         bearer: bearerFrom(request), password: body.password, includeCurrent: body.includeCurrent,
       }));
     }
+    if (action === 'enroll-recovery-key' || action === 'revoke-recovery-key') {
+      return json(await callAccounts(env, action === 'enroll-recovery-key' ? 'enrollRecoveryKey' : 'revokeRecoveryKey', {
+        bearer: bearerFrom(request), password: body.password,
+      }));
+    }
+    if (action === 'recover-password') {
+      return json(await callAccounts(env, 'recoverPassword', { recoveryKey: body.recoveryKey, newPassword: body.newPassword }));
+    }
     if (action === 'delete') {
       const bearer = bearerFrom(request);
       const out = await callAccounts(env, 'delete', { bearer, password: body.password });
@@ -257,6 +265,9 @@ export class AccountStore extends DurableObject {
         case 'sessions': return json(await this.logic.sessions(args.bearer));
         case 'changePassword': return json(await this.logic.changePassword(args.bearer, args));
         case 'revokeSessions': return json(await this.logic.revokeSessions(args.bearer, args));
+        case 'enrollRecoveryKey': return json(await this.logic.enrollRecoveryKey(args.bearer, args));
+        case 'revokeRecoveryKey': return json(await this.logic.revokeRecoveryKey(args.bearer, args));
+        case 'recoverPassword': return json(await this.logic.recoverPassword(args));
         case 'delete': return json(await this.logic.delete(args.bearer, args));
         case 'authorize': return json(await this.logic.authorize(args.bearer));
         default: return json(errBody('not_found', `unknown account method ${method}`), 404);
