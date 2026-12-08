@@ -416,6 +416,7 @@ Code: `git revert` of this entry's commits (no force-push). Worker: automatic `w
   - Absent binding, exhausted budget, timeout or model error all fall back to the scripted path.
   - `/health` reports `app.aetherionHosted`. Live acceptance requires it (`--require-hosted-ai`).
 - The `wrangler.toml` publication-scan pin is updated for the added `[ai]` binding (reviewed; holds no secrets).
+- **Auto-deploy gate:** before a deploy (routine push or commissioning dispatch), `federation-mcp-deploy.yml` requires `validate`, `acceptance` and `Build and stage release` from GitHub Actions to have succeeded on the exact commit. It waits up to 40 minutes for checks still running and refuses on any failure, because a direct push to `main` can land before the ruleset checks run. `MCP_AUTO_DEPLOY=enabled` was set after commissioning run 48042421887 passed end to end.
 
 ### Not claimed
 

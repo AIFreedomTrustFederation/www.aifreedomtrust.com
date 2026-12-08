@@ -6,7 +6,9 @@ name: Federation MCP Deploy
 #     being run AND vars.MCP_APPROVED_SHA, with the typed DEPLOY confirmation.
 #   * push to main touching the gateway (routine releases): runs only after the
 #     owner has commissioned the worker and set vars.MCP_AUTO_DEPLOY=enabled.
-#     main is already gated by the "Protect main" ruleset checks.
+#     Before any deploy, the verify job requires the "Protect main" checks
+#     (validate, acceptance, Build and stage release) to have succeeded on the
+#     exact commit, because a direct push can land before they run.
 # Every run: regression tests + Wrangler dry-run -> protected environment
 # federation-mcp-production -> deploy with SOURCE_COMMIT=<sha> -> exact-SHA
 # health -> live two-account acceptance -> browser end-to-end of the public web
@@ -42,7 +44,10 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm == 'DEPLOY')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
     outputs:
       deploy: ${{ steps.gate.outputs.deploy }}
     steps:
@@ -70,6 +75,39 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "Routine auto-deploy is not enabled (vars.MCP_AUTO_DEPLOY != enabled); regression checks only." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Require the protected-branch checks on this exact commit
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Same names and app as ruleset "Protect main" (GitHub Actions, app id 15368).
+          required=("validate" "acceptance" "Build and stage release")
+          for attempt in $(seq 1 80); do
+            pending=0; failed=""
+            runs=$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" --paginate \
+              --jq '[.check_runs[] | select(.app.id == 15368) | {name, status, conclusion, completed_at}]' | jq -s 'add')
+            for name in "${required[@]}"; do
+              latest=$(jq -c --arg n "$name" '[.[] | select(.name == $n)] | sort_by(.completed_at // "9999") | last // empty' <<<"$runs")
+              if [ -z "$latest" ] || [ "$(jq -r .status <<<"$latest")" != "completed" ]; then
+                pending=1
+              elif [ "$(jq -r .conclusion <<<"$latest")" != "success" ]; then
+                failed="$failed '$name'=$(jq -r .conclusion <<<"$latest")"
+              fi
+            done
+            if [ -n "$failed" ]; then
+              echo "::error::Required check(s) did not succeed on $GITHUB_SHA:$failed"
+              exit 1
+            fi
+            if [ "$pending" = 0 ]; then
+              echo "Required checks succeeded on $GITHUB_SHA: ${required[*]}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Required checks did not all complete on $GITHUB_SHA within 40 minutes; not deploying."
+          exit 1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
