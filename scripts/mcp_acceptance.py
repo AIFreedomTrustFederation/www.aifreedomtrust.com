@@ -57,6 +57,9 @@ class Check:
         return sum(1 for r in self.results if not r["ok"])
 
 
+USER_AGENT = "aift-mcp-acceptance/1.0 (+https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com)"
+
+
 class Client:
     def __init__(self, base):
         self.base = base.rstrip("/")
@@ -66,6 +69,9 @@ class Client:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data=data, method=method)
         req.add_header("content-type", "application/json")
+        # Cloudflare Browser Integrity Check answers the default "Python-urllib"
+        # User-Agent with 403 / error 1010 on workers.dev, so identify the client.
+        req.add_header("user-agent", USER_AGENT)
         if token:
             req.add_header("authorization", f"Bearer {token}")
         try:
@@ -275,7 +281,7 @@ def main():
     checks.record("Aetherion exports a PDF job", status == 200 and (r or {}).get("jobId"), f"r={r}")
     status, html = None, None
     try:
-        with urllib.request.urlopen(c.base + "/", timeout=30) as res:
+        with urllib.request.urlopen(urllib.request.Request(c.base + "/", headers={"user-agent": USER_AGENT}), timeout=30) as res:
             status, html, csp = res.status, res.read().decode(), res.headers.get("content-security-policy", "")
     except Exception as e:  # noqa: BLE001
         csp = f"error {e}"
