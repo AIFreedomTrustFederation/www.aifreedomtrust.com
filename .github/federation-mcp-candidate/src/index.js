@@ -146,6 +146,9 @@ async function route(request, env) {
       const bearer = bearerFrom(request);
       return json(await callAccounts(env, 'me', { bearer }));
     }
+    if (action === 'sessions' && method === 'GET') {
+      return json(await callAccounts(env, 'sessions', { bearer: bearerFrom(request) }));
+    }
     if (method !== 'POST') return json(errBody('method_not_allowed', 'use POST for account actions'), 405);
     const body = await readBoundedJSON(request, 8192);
     if (action === 'register') {
@@ -156,6 +159,16 @@ async function route(request, env) {
     if (action === 'logout') {
       const bearer = bearerFrom(request);
       return json(await callAccounts(env, 'logout', { bearer }));
+    }
+    if (action === 'change-password') {
+      return json(await callAccounts(env, 'changePassword', {
+        bearer: bearerFrom(request), currentPassword: body.currentPassword, newPassword: body.newPassword,
+      }));
+    }
+    if (action === 'revoke-sessions') {
+      return json(await callAccounts(env, 'revokeSessions', {
+        bearer: bearerFrom(request), password: body.password, includeCurrent: body.includeCurrent,
+      }));
     }
     if (action === 'delete') {
       const bearer = bearerFrom(request);
@@ -230,6 +243,9 @@ export class AccountStore extends DurableObject {
         case 'login': return json(await this.logic.login(args));
         case 'logout': return json(await this.logic.logout(args.bearer));
         case 'me': return json(await this.logic.me(args.bearer));
+        case 'sessions': return json(await this.logic.sessions(args.bearer));
+        case 'changePassword': return json(await this.logic.changePassword(args.bearer, args));
+        case 'revokeSessions': return json(await this.logic.revokeSessions(args.bearer, args));
         case 'delete': return json(await this.logic.delete(args.bearer, args));
         case 'authorize': return json(await this.logic.authorize(args.bearer));
         default: return json(errBody('not_found', `unknown account method ${method}`), 404);
