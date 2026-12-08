@@ -1,0 +1,237 @@
+// AIFT Federation MCP gateway — Worker entry point (aift-mcp/0.1).
+// Service: aift-mcp-gateway. Deployed via .github/workflows/federation-mcp-deploy.yml
+// with the same commissioning discipline as aift-federation-verifier.
+//
+// Surface:
+//   GET  /health                     — provenance + capability summary (public)
+//   POST /accounts/v1/register       — {username, password} -> account
+//   POST /accounts/v1/login          — {username, password} -> bearer token
+//   POST /accounts/v1/logout         — revoke the presented token (bearer)
+//   POST /accounts/v1/delete         — delete account (password confirmation) + purge workspace
+//   GET  /accounts/v1/me             — token/account summary (bearer)
+//   POST /mcp/booksmith              — MCP Streamable HTTP (JSON-RPC 2.0, bearer)
+//   GET  /mcp/booksmith              — 405 (no server-initiated streams)
+//   DEL  /mcp/booksmith              — client-side session termination
+//
+// Storage: two Durable Object namespaces with SQLite storage.
+//   AccountStore   (idFromName('accounts:v1'))  — accounts, hashed tokens, lockouts
+//   WorkspaceStore (idFromName('author:<id>'))  — ONE author's books/chapters/
+//     revisions/sources/citations/figures/jobs. Per-author objects are the
+//     tenant isolation boundary: no code path can cross authors.
+//
+// Boundaries: no cookies, no CORS, no shell, no git, no filesystem, no
+// arbitrary fetching, no access to any Federation-owned or founder-owned
+// resource. The local Aetherion loopback gateway (127.0.0.1:8796) is never
+// contacted by this worker.
+import { DurableObject } from 'cloudflare:workers';
+import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isHex64, MAX_BODY } from './policy.mjs';
+import { AccountsLogic, bearerFrom } from './accounts.mjs';
+import { WorkspaceLogic } from './workspace.mjs';
+import { handleRpcMessage } from './mcp.mjs';
+import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
+
+const MCP_APPS = new Set(['booksmith']);
+
+function provenance(env) {
+  const sha = env.SOURCE_COMMIT;
+  return typeof sha === 'string' && isHex64(sha) ? { repository: env.SOURCE_REPOSITORY || 'AIFreedomTrustFederation/www.aifreedomtrust.com', commit_sha: sha } : null;
+}
+
+function clientIp(request) {
+  const h = request.headers.get('cf-connecting-ip');
+  return typeof h === 'string' && h.length ? h.slice(0, 64) : 'unknown';
+}
+
+async function accountRpc(env, method, args) {
+  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts:v1'));
+  const res = await stub.fetch('https://accounts/rpc', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ method, args }),
+  });
+  const body = await res.json();
+  if (!res.ok) {
+    throw new PolicyError(res.status, body.code || 'account_error', body.error || 'account store error');
+  }
+  return body;
+}
+
+async function callAccounts(env, method, args) {
+  try {
+    return await accountRpc(env, method, args);
+  } catch (e) {
+    if (e && e.name === 'PolicyError') throw e;
+    throw new PolicyError(503, 'account_store_unavailable', 'the account store is temporarily unavailable');
+  }
+}
+
+async function callWorkspace(env, accountId, method, args) {
+  const stub = env.WORKSPACE.get(env.WORKSPACE.idFromName(`author:${accountId}`));
+  try {
+    const res = await stub.fetch('https://workspace/rpc', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ method, args }),
+    });
+    const body = await res.json();
+    if (!res.ok) {
+      const e = new PolicyError(res.status, body.code || 'workspace_error', body.error || 'workspace error');
+      if (body && body.current) e.current = body.current; // BOOKSMITH_CONFLICT must carry the fresh current record through the DO hop
+      throw e;
+    }
+    return body;
+  } catch (e) {
+    if (e && e.name === 'PolicyError') throw e;
+    throw new PolicyError(503, 'workspace_unavailable', 'the workspace store is temporarily unavailable');
+  }
+}
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method;
+
+  if (path === '/health' && method === 'GET') {
+    return json({
+      status: 'ok', service: SERVICE, protocol: PROTOCOL,
+      sourceCommit: typeof env.SOURCE_COMMIT === 'string' && isHex64(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
+      provenance: provenance(env),
+      mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
+    });
+  }
+
+  if (path.startsWith('/accounts/v1/')) {
+    const action = path.slice('/accounts/v1/'.length);
+    if (action === 'me' && method === 'GET') {
+      const bearer = bearerFrom(request);
+      return json(await callAccounts(env, 'me', { bearer }));
+    }
+    if (method !== 'POST') return json(errBody('method_not_allowed', 'use POST for account actions'), 405);
+    const body = await readBoundedJSON(request, 8192);
+    if (action === 'register') {
+      const r = await callAccounts(env, 'register', { ...body, ip: clientIp(request) });
+      return json(r, 201);
+    }
+    if (action === 'login') return json(await callAccounts(env, 'login', body));
+    if (action === 'logout') {
+      const bearer = bearerFrom(request);
+      return json(await callAccounts(env, 'logout', { bearer }));
+    }
+    if (action === 'delete') {
+      const bearer = bearerFrom(request);
+      const out = await callAccounts(env, 'delete', { bearer, password: body.password });
+      try { await callWorkspace(env, out.accountId, 'purge', {}); } catch { /* tokens already revoked; workspace is unreachable */ }
+      return json(out);
+    }
+    return json(errBody('not_found', 'unknown account action'), 404);
+  }
+
+  if (path.startsWith('/mcp/')) {
+    const app = path.slice('/mcp/'.length).split('/')[0];
+    if (!MCP_APPS.has(app)) {
+      return json(errBody('no_mcp_app', `no MCP application is served at this path (available: ${[...MCP_APPS].join(', ')})`), 404);
+    }
+    if (method === 'GET') {
+      // A bare GET on the Streamable HTTP endpoint announces the app exists
+      // and requires POST + a bearer token; no server-initiated streams.
+      return json({ service: SERVICE, protocol: PROTOCOL, transport: 'streamable-http', app, use: 'POST a JSON-RPC 2.0 message with an Authorization: Bearer token' }, 405, { allow: 'POST, DELETE' });
+    }
+    if (method === 'DELETE') {
+      const bearer = bearerFrom(request);
+      const auth = await callAccounts(env, 'authorize', { bearer });
+      return json({ terminated: true, accountId: auth.accountId, note: 'sessions are correlation handles; the token remains valid until it expires or is revoked' });
+    }
+    if (method !== 'POST') return json(errBody('method_not_allowed', 'the MCP endpoint accepts POST (JSON-RPC 2.0)'), 405, { allow: 'POST, DELETE' });
+
+    const bearer = bearerFrom(request);
+    const auth = await callAccounts(env, 'authorize', { bearer });
+    const body = await readBoundedJSON(request, MAX_BODY);
+    const out = await handleRpcMessage(body, {
+      auth,
+      // Tool execution happens INSIDE the author's isolated workspace DO.
+      callTool: (name, args, a) => callWorkspace(env, a.accountId, 'invoke', { tool: name, arguments: args, scopes: a.scopes }),
+    });
+    if (out.body === null) return new Response(null, { status: out.status, headers: { 'cache-control': 'no-store' } });
+    return json(out.body, out.status, out.headers || {});
+  }
+
+  return json(errBody('not_found', 'unknown path'), 404);
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await route(request, env);
+    } catch (e) {
+      if (e && e.name === 'PolicyError') {
+        return json({ ...errBody(e.code, e.message), ...(e.current ? { current: e.current } : {}) }, e.status);
+      }
+      return json(errBody('internal_error', 'unexpected server error'), 500);
+    }
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Durable Objects
+// ---------------------------------------------------------------------------
+
+export class AccountStore extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.logic = new AccountsLogic(ctx.storage, { iterations: Number(env.PBKDF2_ITERATIONS) || undefined, ttlMs: Number(env.TOKEN_TTL_MS) || undefined });
+  }
+
+  async fetch(req) {
+    try {
+      const body = await readBoundedJSON(req, 64 * 1024);
+      const { method, args } = body;
+      switch (method) {
+        case 'register': return json(await this.logic.register(args, args?.ip));
+        case 'login': return json(await this.logic.login(args));
+        case 'logout': return json(await this.logic.logout(args.bearer));
+        case 'me': return json(await this.logic.me(args.bearer));
+        case 'delete': return json(await this.logic.delete(args.bearer, args));
+        case 'authorize': return json(await this.logic.authorize(args.bearer));
+        default: return json(errBody('not_found', `unknown account method ${method}`), 404);
+      }
+    } catch (e) {
+      if (e && e.name === 'PolicyError') return json(errBody(e.code, e.message), e.status);
+      return json(errBody('internal_error', 'account store error'), 500);
+    }
+  }
+}
+
+export class WorkspaceStore extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.logic = new WorkspaceLogic(ctx.storage);
+  }
+
+  async fetch(req) {
+    try {
+      const body = await readBoundedJSON(req, MAX_BODY);
+      const { method, args } = body;
+      switch (method) {
+        case 'invoke': {
+          const tool = TOOL_LOOKUP[args.tool];
+          if (!tool) return json(errBody('unknown_tool', `unknown tool ${args.tool}`), 404);
+          const result = await executeTool(tool, this.logic, args.arguments ?? {}, args.scopes ?? []);
+          return json(result);
+        }
+        case 'purge': {
+          const summary = this.logic.purgeSummary();
+          await this.ctx.storage.deleteAll();
+          return json({ purged: true, summary });
+        }
+        default: return json(errBody('not_found', `unknown workspace method ${method}`), 404);
+      }
+    } catch (e) {
+      if (e && e.name === 'PolicyError') return json({ ...errBody(e.code, e.message), ...(e.current ? { current: e.current } : {}) }, e.status);
+      return json(errBody('internal_error', 'workspace store error'), 500);
+    }
+  }
+}
+
+// Tool dispatch table (from tools.mjs): every invocation is executed inside
+// the calling author's own Durable Object.
+const TOOL_LOOKUP = Object.fromEntries(TOOL_NAMES.map((n) => [n, findTool(n)]));

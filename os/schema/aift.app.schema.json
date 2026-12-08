@@ -563,6 +563,38 @@
       ],
       "additionalProperties": false
     },
+    "mcp": {
+      "type": "object",
+      "description": "Optional Federation MCP registration: the Streamable HTTP endpoint, the protocol, the scopes the author may grant, and the tool surface this app exposes. Declaring it never starts anything; the gateway is deployed and commissioned separately.",
+      "properties": {
+        "version": { "const": "0.1" },
+        "server": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "transport": { "const": "streamable-http" },
+        "endpoint": { "type": "string", "pattern": "^/mcp/[a-z][a-z0-9-]*/?$" },
+        "protocol": { "const": "aift-mcp/0.1" },
+        "authScopes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["booksmith:read", "booksmith:write", "booksmith:export"] }
+        },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*([.][a-z][a-z0-9_-]*)+$" },
+              "title": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 }
+            },
+            "required": ["name", "title", "description"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["version", "server", "transport", "endpoint", "protocol", "authScopes", "tools"],
+      "additionalProperties": false
+    },
     "verification": {
       "type": "object",
       "properties": {

@@ -46,13 +46,13 @@
     "notes": "No network access."
   },
   "storage": {
-    "kind": "none",
+    "kind": "server",
     "keys": [],
-    "notes": "Stores nothing."
+    "notes": "Server-side per-author storage in the MCP gateway's WorkspaceStore Durable Object (books, chapters, revisions, sources, citations, figures, jobs, provenance). No client-side keys; the browser never touches the store directly."
   },
   "identity": {
-    "required": "guest",
-    "notes": "No sign-in exists in this slice; everyone is a guest."
+    "required": "participant",
+    "notes": "MCP access requires a Federation MCP account (participant identity), because the gateway authenticates the caller per author. BookSmith's own desktop slice has no sign-in and remains a guest experience until it is wired to the gateway."
   },
   "api": {
     "aiftAppApi": "0.1",
@@ -88,9 +88,52 @@
     "update": "Re-pin the source commit with scripts/build_registry.py --pin and open a reviewed PR.",
     "rollback": "Revert the PR that changed the manifest or pinned content; Cloudflare Pages can also roll back to the previous deployment."
   },
+  "mcp": {
+    "version": "0.1",
+    "server": "aift-mcp-gateway",
+    "transport": "streamable-http",
+    "endpoint": "/mcp/booksmith",
+    "protocol": "aift-mcp/0.1",
+    "authScopes": [
+      "booksmith:read",
+      "booksmith:write",
+      "booksmith:export"
+    ],
+    "tools": [
+      { "name": "booksmith.list_books", "title": "List your books", "description": "List the signed-in author's own books." },
+      { "name": "booksmith.create_book", "title": "Create a private book", "description": "Create a private book owned by the signed-in author." },
+      { "name": "booksmith.get_book", "title": "Get one book", "description": "Read one book by slug, scoped to the signed-in author." },
+      { "name": "booksmith.get_chapter", "title": "Read a chapter", "description": "Read a chapter's text, hash and word count." },
+      { "name": "booksmith.create_chapter", "title": "Create a chapter", "description": "Create a chapter inside one of the author's own books." },
+      { "name": "booksmith.propose_revision", "title": "Propose a chapter revision", "description": "Propose a revision against a chapter; nothing is applied until accepted." },
+      { "name": "booksmith.review_revision", "title": "Review a proposed revision", "description": "Show diff statistics and whether the chapter changed since the proposal." },
+      { "name": "booksmith.accept_revision", "title": "Accept a revision (author consent)", "description": "Apply a revision after re-verifying the base hash (author sovereignty). Conflicts return BOOKSMITH_CONFLICT with the fresh current record." },
+      { "name": "booksmith.reject_revision", "title": "Reject a proposed revision", "description": "Reject a proposed revision without applying it." },
+      { "name": "booksmith.search_sources", "title": "Search your sources", "description": "Search the author's own sources." },
+      { "name": "booksmith.add_source", "title": "Add a source", "description": "Add a reference source (text and optional URL; never fetched)." },
+      { "name": "booksmith.manage_citations", "title": "Manage citations", "description": "Add or list citations bound to the author's sources and books." },
+      { "name": "booksmith.prepare_figure", "title": "Prepare a figure brief", "description": "Prepare a figure brief; rendering stays pending-provider until a commissioned backend exists." },
+      { "name": "booksmith.request_export", "title": "Request an export job", "description": "Request a deterministic markdown, epub or docx export; pdf is blocked until a backend exists." },
+      { "name": "booksmith.get_job_status", "title": "Get a job's status", "description": "Check an export job's status and artifact metadata." },
+      { "name": "booksmith.download_export", "title": "Download an export artifact", "description": "Download an authored export artifact, verified against its recorded sha256 and size." }
+    ]
+  },
   "verification": {
-    "evidence": []
+    "evidence": [
+      {
+        "kind": "local-test",
+        "ref": ".github/federation-mcp-candidate: node --test tests/*.test.mjs — 29/29 pass (accounts, cross-tenant isolation, conflict-with-current, scope enforcement, exports, budget, validation)",
+        "result": "pass",
+        "date": "2026-12-08"
+      },
+      {
+        "kind": "local-test",
+        "ref": "scripts/mcp_acceptance.py — 48/48 checks pass against local workerd (wrangler dev): lifecycle, conflict with fresh current, cross-tenant negatives, revocation, deletion, sha256/zip artifact checks, pdf-blocked",
+        "result": "pass",
+        "date": "2026-12-08"
+      }
+    ]
   },
   "status": "planned",
-  "statusReason": "Builds in CI but has one test file and no published site."
+  "statusReason": "Registration completed and the gateway protocol is implemented and locally tested, but the gateway is not commissioned: it is not deployed, /mcp/booksmith is not routed on any deployment, and no account or tool surface is live. Status stays planned until the owner commissions the worker and routes the endpoint."
 }
