@@ -82,50 +82,70 @@ export class AccountsLogic {
     const salt = randomToken(16);
     const hash = await passwordHash(password, salt, this.iterations);
     const created = nowIso(this.clock());
-    this._bumpRegistrationRate(ip);
-    this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at) VALUES(?,?,?,?,?,?)',
-      id, username, hash, salt, this.iterations, created);
+    // Hashing yields to other requests. Re-check both admission conditions
+    // and commit the account and rate counter together, without an await.
+    this.storage.transactionSync(() => {
+      if (!this._checkRegistrationRate(ip)) {
+        throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
+      }
+      if (this._account(username)) {
+        throw new PolicyError(409, 'username_taken', 'that username is already registered');
+      }
+      this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at) VALUES(?,?,?,?,?,?)',
+        id, username, hash, salt, this.iterations, created);
+      this._bumpRegistrationRate(ip);
+    });
     return { accountId: id, username, createdAt: created };
   }
 
   async login({ username, password }) {
-    if (typeof username !== 'string' || typeof password !== 'string') {
+    if (typeof username !== 'string' || typeof password !== 'string' || password.length > 1024) {
       throw new PolicyError(400, 'invalid_credentials', 'username and password are required');
     }
-    const now = this.clock();
-    const lock = this.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', username).toArray()[0];
-    if (lock && lock.locked_until_ms > now) {
-      throw new PolicyError(429, 'rate_limited', 'too many failed attempts; this account name is locked for a few minutes');
+    // Reject impossible account names without creating unbounded failure rows.
+    if (!/^[a-z0-9][a-z0-9-]{2,31}$/.test(username)) {
+      throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
     }
+    const readLock = () => this.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', username).toArray()[0];
+    const lockedError = () => new PolicyError(429, 'rate_limited', 'too many failed attempts; this account name is locked for a few minutes');
+    if ((readLock()?.locked_until_ms ?? 0) > this.clock()) throw lockedError();
     const account = this._account(username);
-    if (account?.deleted_at) {
-      this.sql.exec('INSERT INTO login_failures_v1(username, fails, locked_until_ms, updated_ms) VALUES(?,1,0,?) ON CONFLICT(username) DO UPDATE SET fails = fails + 1, updated_ms = excluded.updated_ms', username, now);
-      throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
-    }
-    let ok = false;
-    if (account) {
-      const candidate = await passwordHash(password, account.salt, account.iterations);
-      ok = constantTimeEqual(candidate, account.password_hash);
-    } else {
-      // Burn comparable CPU so login timing does not reveal account existence.
-      await passwordHash(password, randomToken(16), this.iterations);
-    }
-    if (!ok) {
-      const fails = (lock?.fails ?? 0) + 1;
-      const locked = fails >= MAX_LOGIN_FAILURES ? now + LOCKOUT_MS : 0;
-      this.sql.exec('INSERT INTO login_failures_v1(username, fails, locked_until_ms, updated_ms) VALUES(?,?,?,?) ON CONFLICT(username) DO UPDATE SET fails = excluded.fails, locked_until_ms = excluded.locked_until_ms, updated_ms = excluded.updated_ms',
-        username, fails, locked, now);
-      throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
-    }
-    this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', username);
-    const token = randomToken(32);
-    const tokenHash = await sha256Hex(token);
-    const expiresMs = now + this.ttlMs;
-    this.sql.exec('INSERT INTO tokens_v1(token_hash, account_id, audience, scopes, created_at, expires_ms) VALUES(?,?,?,?,?,?)',
-      tokenHash, account.id, AUDIENCE, JSON.stringify([...DEFAULT_SCOPES]), nowIso(now), expiresMs);
+    const active = account && !account.deleted_at;
+    // Unknown and deleted accounts take the same hash path as active ones.
+    const candidate = await passwordHash(password, active ? account.salt : randomToken(16),
+      active ? account.iterations : this.iterations);
+    const ok = active && constantTimeEqual(candidate, account.password_hash);
+    const token = ok ? randomToken(32) : null;
+    const tokenHash = ok ? await sha256Hex(token) : null;
+    // Every decision after an async hash uses current account/lock state.
+    // Commit failed-attempt counters before throwing, so rollback never loses them.
+    const outcome = this.storage.transactionSync(() => {
+      const now = this.clock();
+      const lock = readLock();
+      if ((lock?.locked_until_ms ?? 0) > now) return { locked: true };
+      const current = this._account(username);
+      const unchanged = current && account && current.id === account.id &&
+        !current.deleted_at && current.password_hash === account.password_hash &&
+        current.salt === account.salt && current.iterations === account.iterations;
+      if (!ok || !unchanged) {
+        const previous = lock?.locked_until_ms > 0 ? 0 : (lock?.fails ?? 0);
+        const fails = previous + 1;
+        const locked = fails >= MAX_LOGIN_FAILURES ? now + LOCKOUT_MS : 0;
+        this.sql.exec('INSERT INTO login_failures_v1(username, fails, locked_until_ms, updated_ms) VALUES(?,?,?,?) ON CONFLICT(username) DO UPDATE SET fails = excluded.fails, locked_until_ms = excluded.locked_until_ms, updated_ms = excluded.updated_ms',
+          username, fails, locked, now);
+        return { invalid: true };
+      }
+      this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', username);
+      const expiresMs = now + this.ttlMs;
+      this.sql.exec('INSERT INTO tokens_v1(token_hash, account_id, audience, scopes, created_at, expires_ms) VALUES(?,?,?,?,?,?)',
+        tokenHash, current.id, AUDIENCE, JSON.stringify([...DEFAULT_SCOPES]), nowIso(now), expiresMs);
+      return { expiresMs };
+    });
+    if (outcome.locked) throw lockedError();
+    if (outcome.invalid) throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
     return {
       token, tokenKind: 'bearer', audience: AUDIENCE, scopes: [...DEFAULT_SCOPES],
-      accountId: account.id, username: account.username, expiresAt: nowIso(expiresMs),
+      accountId: account.id, username: account.username, expiresAt: nowIso(outcome.expiresMs),
     };
   }
 
