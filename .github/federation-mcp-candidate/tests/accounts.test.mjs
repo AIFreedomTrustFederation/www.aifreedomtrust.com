@@ -341,3 +341,20 @@ test('recovery rotation, revocation, password change and account deletion invali
   await s.store.delete(fresh.token, {password: next});
   await invalid(d.recoveryKey);
 });
+
+test('me reports recovery-key status without exposing the key or its digest', async () => {
+  const s = setup();
+  const pw = 'status-password-one';
+  await s.register('status-author', pw);
+  const session = await s.login('status-author', pw);
+  assert.deepEqual((await s.store.me(session.token)).recoveryKey, { enrolled: false, createdAt: null });
+  const { recoveryKey } = await s.store.enrollRecoveryKey(session.token, { password: pw });
+  const me = await s.store.me(session.token);
+  assert.equal(me.recoveryKey.enrolled, true);
+  assert.equal(typeof me.recoveryKey.createdAt, 'string');
+  const serialized = JSON.stringify(me);
+  const [row] = s.store.sql.exec('SELECT key_hash FROM recovery_keys_v1').toArray();
+  assert.ok(!serialized.includes(recoveryKey) && !serialized.includes(row.key_hash));
+  await s.store.revokeRecoveryKey(session.token, { password: pw });
+  assert.equal((await s.store.me(session.token)).recoveryKey.enrolled, false);
+});

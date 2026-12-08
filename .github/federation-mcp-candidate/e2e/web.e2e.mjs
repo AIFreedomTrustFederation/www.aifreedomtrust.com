@@ -5,7 +5,10 @@
 // (PNG upload, converted to JPEG in the browser) -> Aetherion conversation ->
 // export PDF/DOCX/EPUB/Markdown (real downloads, signature checks) -> sign out
 // -> sign in again (persistence) -> second user sees nothing (isolation) ->
-// both accounts deleted. Exit 0 only if every step passes.
+// both accounts deleted. Also: Federation Identity layout at six widths in both
+// appearances, and the recovery-key journey (enrol -> sign out -> reset -> sign in).
+// Recovery keys are held only in memory here and are never printed or captured.
+// Exit 0 only if every step passes.
 import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -170,6 +173,44 @@ try {
   await page.click('#books button');
   await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
   check('manuscript persists across sign-out / sign-in', true);
+
+  // Recovery key: enrol in the security center, shown once, never persisted.
+  await page.click('#security-open');
+  await page.waitForFunction(() => /Not set up/.test(document.querySelector('#recovery-state')?.textContent || ''), null, { timeout: 15000 });
+  check('security center reports no recovery key yet', true);
+  await page.fill('#recovery-form input[name=password]', users[0].p);
+  await page.click('#recovery-enroll');
+  await page.waitForSelector('#recovery-reveal:not([hidden])');
+  const recoveryKey = (await page.textContent('#recovery-key')).trim();
+  check('recovery key is displayed once in the expected format', /^[A-Za-z0-9_-]{43}$/.test(recoveryKey));
+  const leaked = await page.evaluate((k) => [location.href, JSON.stringify(sessionStorage), JSON.stringify(localStorage)].some((v) => v.includes(k)), recoveryKey);
+  check('recovery key is not in the URL or browser storage', !leaked);
+  await page.click('#recovery-done');
+  check('recovery key is removed from the page after confirmation', (await page.textContent('#recovery-key')) === '' && await page.locator('#recovery-reveal').isHidden());
+  await page.waitForFunction(() => /^Set up/.test(document.querySelector('#recovery-state')?.textContent || ''), null, { timeout: 15000 });
+  check('security center reports the recovery key as set up', true);
+  await page.click('#security-close');
+
+  // Forgot password: reset with the key from the signed-out Federation Identity screen.
+  await page.click('#signout');
+  await page.waitForSelector('#auth:not([hidden])');
+  await page.goto(`${base}/login#recover`, { waitUntil: 'networkidle' });
+  check('recovery panel opens from /login#recover', await page.locator('#recover-form').isVisible() && await page.locator('#auth-form').isHidden());
+  const recovered = 'pw-' + crypto.randomUUID();
+  await page.fill('#recover-key', recoveryKey);
+  await page.fill('#recover-password', recovered); await page.fill('#recover-confirm', recovered);
+  await page.click('#recover-submit');
+  await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
+  check('password reset with the recovery key returns to sign-in', await page.locator('#auth-form').isVisible() && (await page.inputValue('#recover-key')) === '');
+  const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID() }) });
+  check('a used recovery key cannot be used again', reused.status === 401, reused.status);
+  users[0].p = recovered;
+  await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+  await page.click('#books button');
+  await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
+  check('manuscript and account survive a recovery-key reset', true);
   const tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
 
   // second user: isolation
@@ -182,6 +223,30 @@ try {
   await pb.waitForSelector('#books li');
   check('a second author sees an empty, private library', (await pb.textContent('#books')).includes('No books yet'), await pb.textContent('#books'));
   const tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
+
+  // Federation Identity layout: six widths x paper/night. No horizontal overflow,
+  // WCAG 2.2 target size (>= 24px) on the controls, a restrained heading, and the
+  // Federation (not the application) brand while signed out. Screenshots kept.
+  for (const width of [360, 375, 430, 768, 1024, 1440]) {
+    for (const scheme of ['dark', 'light']) {
+      const lc = await browser.newContext({ viewport: { width, height: width < 768 ? 800 : 900 }, colorScheme: scheme });
+      const lp = await lc.newPage();
+      lp.on('pageerror', (e) => errors.push(`pageerror (${width} ${scheme}): ${e.message}`));
+      await lp.goto(`${base}/login`, { waitUntil: 'networkidle' });
+      const m = await lp.evaluate(() => {
+        const size = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; };
+        return { overflow: document.documentElement.scrollWidth - innerWidth,
+          targets: Math.min(...['#tab-signin', '#tab-signup', '#auth-submit', '#password-visibility', '#recover-open', 'a.guest'].map(size)),
+          h1: parseFloat(getComputedStyle(document.querySelector('#auth-title')).fontSize),
+          federation: !!document.querySelector('.house-identity')?.offsetParent && !document.querySelector('.house-studio')?.offsetParent };
+      });
+      await lp.screenshot({ path: join(outDir, `identity-${width}-${scheme === 'dark' ? 'night' : 'paper'}.png`), fullPage: true });
+      await lp.click('#recover-open');
+      const recOverflow = await lp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check(`identity layout ${width}px ${scheme === 'dark' ? 'night' : 'paper'}`, m.overflow <= 0 && recOverflow <= 0 && m.targets >= 24 && m.h1 <= 56 && m.federation, JSON.stringify({ ...m, recOverflow }));
+      await lc.close();
+    }
+  }
 
   // cleanup: delete both accounts
   for (const [u, t] of [[users[0], tokenA], [users[1], tokenB]]) {

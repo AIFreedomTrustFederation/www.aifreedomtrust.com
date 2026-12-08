@@ -41,13 +41,16 @@ test('Federation Identity entry is isolated and provides only approved navigatio
   assert.doesNotMatch(html, /<script\b|<form\b|<input\b|<iframe\b|\son[a-z]+\s*=|assets\/world\/|aift:site-bar/i);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/aifreedomtrust\.com\/login">/);
-  assert.match(html, /<a[^>]*href="https:\/\/aift-mcp-gateway\.aifreedomtrust\.workers\.dev\/login">Sign in<\/a>/);
-  assert.match(html, /<a[^>]*href="https:\/\/aift-mcp-gateway\.aifreedomtrust\.workers\.dev\/">Create an account<\/a>/);
+  // Credentials are entered only on the account service (the gateway), never on this static page.
+  assert.match(html, /<a[^>]*href="https:\/\/booksmith\.aifreedomtrust\.com\/login">Sign in<\/a>/);
+  assert.match(html, /<a[^>]*href="https:\/\/booksmith\.aifreedomtrust\.com\/#create">Create an account<\/a>/);
+  assert.match(html, /<a[^>]*href="https:\/\/booksmith\.aifreedomtrust\.com\/login#recover">Recover your account<\/a>/);
   assert.match(html, /<a[^>]*href="index\.html">Continue as a guest<\/a>/);
   assert.match(html, /<a[^>]*href="index\.html">Federation home<\/a>/);
   const approved = new Set(['#main', 'index.html', 'docs/security-and-privacy.md',
-    'https://aifreedomtrust.com/login', 'https://aift-mcp-gateway.aifreedomtrust.workers.dev/login',
-    'https://aift-mcp-gateway.aifreedomtrust.workers.dev/', 'assets/living-spectrum/icon.svg', 'login.css']);
+    'https://aifreedomtrust.com/login', 'https://booksmith.aifreedomtrust.com/login',
+    'https://booksmith.aifreedomtrust.com/#create', 'https://booksmith.aifreedomtrust.com/login#recover',
+    'assets/living-spectrum/icon.svg', 'login.css']);
   for (const [, destination] of html.matchAll(/\b(?:href|src)="([^"]+)"/gi)) assert.ok(approved.has(destination), destination);
   assert.match(read('pages.html'), /href="login\.html"/);
   assert.match(read('sitemap.xml'), /<loc>https:\/\/aifreedomtrust\.com\/login<\/loc>/);

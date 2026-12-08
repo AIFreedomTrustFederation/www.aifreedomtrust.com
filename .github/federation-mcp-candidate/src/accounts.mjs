@@ -198,7 +198,10 @@ export class AccountsLogic {
   async me(bearer) {
     const auth = await this.authorize(bearer);
     const account = this.sql.exec('SELECT username, created_at FROM accounts_v1 WHERE id = ?', auth.accountId).toArray()[0];
-    return { accountId: auth.accountId, username: account?.username ?? auth.username, createdAt: account?.created_at ?? null, scopes: auth.scopes };
+    // Recovery-key status only (never the key or its digest), for the account security center.
+    const recovery = this.sql.exec('SELECT created_at FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId).toArray()[0];
+    return { accountId: auth.accountId, username: account?.username ?? auth.username, createdAt: account?.created_at ?? null, scopes: auth.scopes,
+      recoveryKey: { enrolled: !!recovery, createdAt: recovery?.created_at ?? null } };
   }
 
   // Account security actions require a current bearer AND current password.
