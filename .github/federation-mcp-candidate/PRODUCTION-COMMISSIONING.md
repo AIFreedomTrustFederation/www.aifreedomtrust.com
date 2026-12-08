@@ -1,8 +1,11 @@
 # Federation MCP gateway — production commissioning (Booksmith AI + Aetherion)
 
-Worker `aift-mcp-gateway` on account `3f55422f6f8c7dd8b74c8d938597dade`, served at
-`https://aift-mcp-gateway.aifreedomtrust.workers.dev` (workers.dev only — no zone
-route, no DNS change). It hosts the public Booksmith AI web app (`/`), the
+Worker `aift-mcp-gateway` on account `3f55422f6f8c7dd8b74c8d938597dade`. Canonical
+public address: **`https://booksmith.aifreedomtrust.com/`** — a Workers Custom
+Domain (proxied `AAAA 100::`, Cloudflare-managed certificate) approved by the owner
+on 2026-12-08 (#82). `https://aift-mcp-gateway.aifreedomtrust.workers.dev` stays
+enabled for backward compatibility and is the host the deploy pipeline verifies.
+No `aifreedomtrust.com` path routes exist. It hosts the public Booksmith AI web app (`/`), the
 Aetherion conversation endpoint (`/aetherion/v1/message`), the MCP endpoint
 (`/mcp/booksmith`) and the account API (`/accounts/v1/*`).
 
@@ -115,3 +118,19 @@ acceptance and browser runs are the operational evidence.
 - Illustrations are author-supplied images; no hosted image generation.
 - The PDF is a portable reading PDF; LaTeX typesetting remains the canonical
   Booksmith Runtime pipeline.
+
+## Browser acceptance on the custom domain — the one CSP exception
+
+The proxied custom domain receives Cloudflare edge injections that the app's
+strict CSP (`script-src 'self'`) blocks. The owner authorized exactly one
+exception (t89u, #82): the JavaScript Detections (bot detection) inline script
+(`__CF$cv$params`, `/cdn-cgi/challenge-platform/`) on `booksmith.aifreedomtrust.com`.
+`e2e/csp-exception.mjs` matches it by host, the exact `script-src 'self'` inline
+refusal, and the sha256 of an inline script in the served HTML carrying both
+signatures; it is printed as `[EXPECTED-WARN]` and counted in the summary. Every
+other CSP violation or console/page error still fails. The Cloudflare Web
+Analytics beacon (`static.cloudflareinsights.com/beacon.min.js`, injected for
+browser user agents) is **not** covered and fails the browser test on the custom
+domain until the owner either authorizes it or turns off Web Analytics snippet
+injection for the hostname. `Cache-Control: no-transform` is deliberately not
+used: it would also stop JavaScript Detections. The CSP is not relaxed.

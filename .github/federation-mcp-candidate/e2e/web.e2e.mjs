@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CF_EXCEPTION_HOST, cloudflareInjectedHashes, classifyConsoleError } from './csp-exception.mjs';
 
 const require = createRequire(join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright');
@@ -41,11 +42,24 @@ const users = [{ u: `${tag}-a`, p: `pw-${crypto.randomUUID()}` }, { u: `${tag}-b
 
 const browser = await chromium.launch();
 const errors = [];
+// Console errors are classified at the end, after every document response
+// has been hashed (see csp-exception.mjs for the single authorized exception).
+const consoleErrors = [];
+const cfHashes = new Set();
+const pendingDocs = [];
+const expectedWarnings = [];
 try {
   const ctx = await browser.newContext({ acceptDownloads: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push({ text: m.text(), url: m.location()?.url || page.url() }); });
+  page.on('response', (r) => {
+    if (r.request().resourceType() !== 'document') return;
+    let host = '';
+    try { host = new URL(r.url()).host; } catch { return; }
+    if (host !== CF_EXCEPTION_HOST) return;
+    pendingDocs.push(r.text().then((html) => { for (const h of cloudflareInjectedHashes(html)) cfHashes.add(h); }).catch(() => {}));
+  });
   const resp = await page.goto(`${base}/`, { waitUntil: 'networkidle' });
   const csp = resp.headers()['content-security-policy'] || '';
   check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
@@ -175,6 +189,14 @@ try {
     check(`cleanup: ${u.u} deleted`, r.status === 200, r.status);
   }
   await page.screenshot({ path: join(outDir, 'studio.png'), fullPage: true }).catch(() => {});
+  await Promise.all(pendingDocs);
+  for (const c of consoleErrors) {
+    if (classifyConsoleError(c.text, c.url, cfHashes) === 'expected-cloudflare-bot-detection') expectedWarnings.push(c);
+    else errors.push(`console: ${c.text}`);
+  }
+  for (const w of expectedWarnings) {
+    console.log(`[EXPECTED-WARN] Cloudflare bot-detection inline script (__CF$cv$params, /cdn-cgi/challenge-platform/) blocked by the app CSP on ${CF_EXCEPTION_HOST} — authorized exception t89u (#82): ${w.text.slice(0, 160)}`);
+  }
   check('no page errors or console errors', errors.length === 0, errors.join(' | '));
 } catch (e) {
   check('unexpected failure', false, e.stack || e.message);
@@ -182,6 +204,8 @@ try {
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok).length;
-console.log(JSON.stringify({ base, passed: results.length - failed, failed, total: results.length }));
+console.log(JSON.stringify({ base, passed: results.length - failed, failed, total: results.length,
+  expectedWarnings: { cloudflareBotDetectionCsp: expectedWarnings.length } }));
+console.log(`EXPECTED CSP WARNINGS (Cloudflare bot detection, authorized exception): ${expectedWarnings.length}`);
 console.log(failed ? `WEB E2E FAILED: ${failed}/${results.length}` : `WEB E2E PASSED: ${results.length}/${results.length}`);
 process.exit(failed ? 1 : 0);
