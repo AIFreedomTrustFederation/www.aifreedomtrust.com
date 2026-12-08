@@ -50,3 +50,16 @@ test('identity page and design system share one stylesheet and both appearances'
   assert.match(identity, /sample cover templates with invented sample titles, not real books/);
   for (const svg of ['emblem.svg', 'emblem-mono.svg']) assert.match(read('assets/infinitarian/' + svg), /<title id="t">Infinitarian Press emblem/);
 });
+
+test('booksmith page: one design system, honest launch status, nothing claimed as live', () => {
+  const page = read('booksmith/index.html');
+  assert.match(page, /href="\.\.\/assets\/infinitarian\/press\.css"/);
+  assert.match(page, /data-status="preview">Opening soon/);
+  const table = page.match(/<table class="bs-status">[\s\S]*?<\/table>/)[0];
+  const statuses = [...table.matchAll(/data-status="([a-z]+)"/g)].map((m) => m[1]);
+  assert.ok(statuses.length >= 10);
+  assert.ok(statuses.every((s) => s === 'preview' || s === 'planned'), 'no capability is labelled available before production acceptance');
+  assert.match(table, /AI illustration generation<\/th><td><span class="ip-chip" data-status="planned">/);
+  assert.match(page, /An example of how drafting works/);
+  for (const href of page.matchAll(/href="\.\.\/([a-z-]+\/[a-z0-9-]+\.html)/g)) assert.ok(existsSync(new URL('../' + href[1], import.meta.url)), href[1]);
+});

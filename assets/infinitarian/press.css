@@ -249,8 +249,9 @@ a.ip-book-link:hover .ip-book, a.ip-book-link:focus-visible .ip-book { transform
 @media (max-width: 560px) {
   body.ip { font-size: 16px; }
   .ip-header .ip-wrap { padding-block: 6px; }
-  .ip-nav { gap: 0 14px; }
-  .ip-nav a { font-size: 14px; min-height: 40px; }
+  .ip-nav { gap: 0 16px; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; }
+  .ip-nav::-webkit-scrollbar { display: none; }
+  .ip-nav a, .ip-appearance { font-size: 14px; min-height: 40px; white-space: nowrap; flex: 0 0 auto; }
   .ip .ip-house small { display: none; }
   .ip-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
   .ip-book .title { font-size: 16px; }
