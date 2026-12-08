@@ -147,3 +147,14 @@ replace established cryptography with unreviewed primitives.
 
 No production route, email provider, MFA enforcement, paid membership, wallet
 permission, or post-quantum security is commissioned by this source change.
+
+
+## FIAM-02 recovery-key increment (candidate; not commissioned)
+
+This additive migration uses the existing AccountStore and account IDs. An authenticated account can enroll or rotate one cryptographically random 256-bit recovery key using current-password proof, or revoke it. Only the SHA-256 digest is persisted. A key is displayed only in the enrollment response; protect it like a password. Reset atomically consumes the key, changes the password, clears login failures and revokes all existing sessions without minting a new session or changing the account ID. A normal password change or account deletion also invalidates the key. Users must opt in before losing access; this is not email recovery or MFA.
+
+- POST /accounts/v1/enroll-recovery-key (bearer, {password}) returns {recoveryKey} once.
+- POST /accounts/v1/revoke-recovery-key (bearer, {password}) returns {revoked: true}.
+- POST /accounts/v1/recover-password ({recoveryKey,newPassword}) returns a reset result, not a token.
+
+Required before production: exact-head unit and integration tests, review of abuse/rate controls and concurrent state transitions, browser enrollment and reset UI, secret redaction/no-store validation, two-account isolation and workspace preservation, independent review, and canonical-host acceptance. Never log or put recovery keys in URLs, browser persistence, analytics, screenshots or evidence. No email verification, passkeys, TOTP, SSO or production configuration is added here. Preserve legacy sign-in until the replacement is independently accepted.
