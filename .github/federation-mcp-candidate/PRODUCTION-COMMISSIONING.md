@@ -1,70 +1,113 @@
-# Federation MCP gateway production commissioning
+# Federation MCP gateway — production commissioning (Booksmith AI + Aetherion)
 
-Candidate source only, not authorization to deploy. The workflow
-`federation-mcp-deploy.yml` runs only by manual dispatch from `main` at an exact
-approved SHA, with the typed `DEPLOY` confirmation. GitHub requires
-`workflow_dispatch` definitions on the default branch before dispatch. This is a
-**new** worker (`aift-mcp-gateway`); there is no existing namespace or recovery
-version to preserve — the first deploy creates the worker and its SQLite DO
-namespaces, and later deploys use the previous successful version as recovery.
+Worker `aift-mcp-gateway` on account `3f55422f6f8c7dd8b74c8d938597dade`, served at
+`https://aift-mcp-gateway.aifreedomtrust.workers.dev` (workers.dev only — no zone
+route, no DNS change). It hosts the public Booksmith AI web app (`/`), the
+Aetherion conversation endpoint (`/aetherion/v1/message`), the MCP endpoint
+(`/mcp/booksmith`) and the account API (`/accounts/v1/*`).
 
-**Verified `main` revision.** The gateway source was integrated and verified on
-`main` at `b0c7fd50ea5abbc011bb412357bdc37c795aaeb9` (docs/integration-ledger.md
-Entry 6). Feature-branch SHAs such as `53553c3` are not on `main` and cannot be
-deployed. Approve the `main` head at dispatch time, and only if
-`git diff --stat b0c7fd50ea5abbc011bb412357bdc37c795aaeb9 <head> -- src wrangler.toml package.json ../workflows/federation-mcp-deploy.yml`
-(run from this directory) prints nothing; any change there needs a fresh review.
+## The approved deployment SHA
 
-Configure the protected environment `federation-mcp-production` with required
-reviewers and main-only deployment restrictions **before** enabling deployment.
-Naming an environment does not establish protection. The workflow requires:
+The approved SHA is **the verified `main` HEAD at the moment of dispatch** — not
+a branch commit and not a SHA written into this file (a file cannot name the
+commit that contains it, and any later push to `main` moves HEAD). The
+workflow enforces it three ways: `inputs.sha == GITHUB_SHA` (the `main` HEAD the
+run checked out) `== vars.MCP_APPROVED_SHA`. The value approved for the first
+commissioning is recorded on coordination issue #82 (Grok Engineering ledger
+comment for the Booksmith integration) together with the checks that passed on
+that exact commit.
 
-- `MCP_APPROVED_SHA` == the approved main commit (`GITHUB_SHA`)
-- `MCP_CONFIRMED_LIFECYCLE` == `declarative-sqlite` (the worker declares SQLite
-  DOs only; no legacy migration or lifecycle operation)
-- Secret `MCP_CLOUDFLARE_DEPLOY_TOKEN` scoped to this Worker, never the Worker
-  runtime token
+Earlier instructions in `docs/integration-ledger.md` Entry 5 named the branch
+evidence commit `53553c37a56d48820dee8df58ab48fdf65ea4e24`. That commit was never
+on `main`, so a dispatch with it fails the exact-SHA gate; it is superseded.
 
-Before authorizing the exact main SHA, the owner/Grok/operator must independently
-reconcile: the intended worker name and account, the two DO classes
-(`AccountStore`, `WorkspaceStore`) and their SQLite storage, the migrations tag
-(first deploy only), bindings/variables (`SOURCE_COMMIT`, `SOURCE_REPOSITORY`,
-`keep_vars`), observability settings, and the absence of any existing production
-worker under that name that would be replaced. If the live state differs, stop
-and reconcile the candidate. The workflow variables are operator attestations,
-not independent live verification.
-
-The deploy job verifies the approved SHA and lifecycle variables, deploys with
-`wrangler@4.171.0 deploy --var SOURCE_COMMIT:<sha> --keep-vars`, then polls
-`https://aift-mcp-gateway.aifreedomtrust.workers.dev/health` until it reports
-`service: aift-mcp-gateway` and the exact `sourceCommit`. A failed deploy or
-health check stops the run; do not automatically roll back. Health is a
-self-reported commit check, not independent deployment provenance or
-end-to-end acceptance.
-
-After a green deploy, the owner runs the live acceptance (this is the
-independent step the workflow does not do):
+The gateway source revision verified in Entry 6 (`b0c7fd5`) is superseded by
+Entry 7, which changes `src/` and the deploy workflow. The current verified
+gateway source revision is recorded in the latest `docs/integration-ledger.md`
+entry and on #82. Approve the `main` head only if the last commit touching the
+gateway is that revision; run this from this directory and compare:
 
 ```bash
-python3 scripts/mcp_acceptance.py \
-  --base https://aift-mcp-gateway.aifreedomtrust.workers.dev \
-  --expect-commit <approved-sha>
+git log -1 --format=%H -- src ui scripts wrangler.toml package.json ../workflows/federation-mcp-deploy.yml
 ```
 
-then dispatch `federation-mcp-acceptance.yml` with the same base and expected
-commit for a hosted record. Only then consider routing `/mcp/*` on the zone — a
-zone change is a separate owner act, and the workers.dev URL is not the
-production route.
+Any other commit there needs a fresh review first.
 
-Recovery: after the first successful deploy, record its Cloudflare version UUID
-as the recovery version; use only the previous compatible version with
-authorization. The candidate performs no automatic rollback, and a
-deploy/health failure means stop and reconcile. No schema/storage migration is
-declared, so a bad deploy is a redeploy of the previous revision, not a data
-migration — but that is a plan, not a tested rollback until a second deploy
-exists.
+Always re-derive the SHA immediately before dispatch:
 
-Not claimed by this document: independent verification of the deployed worker,
-runtime acceptance beyond the scripts above, rollback compatibility, or that
-the gateway is operationally ready for authors. Grok/operator must confirm
-those separately before any public use.
+```bash
+SHA=$(git ls-remote https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com refs/heads/main | cut -f1)
+gh api repos/AIFreedomTrustFederation/www.aifreedomtrust.com/commits/$SHA/check-runs \
+  --jq '.check_runs[] | select(.name=="validate" or .name=="acceptance" or .name=="Build and stage release") | .name+" "+.conclusion'
+```
+
+## One-time owner setup (not done by the engineering agent)
+
+1. **Cloudflare API token** (owner creates it; agents never mint credentials):
+   Account › Workers Scripts › Edit on account `3f55422f6f8c7dd8b74c8d938597dade`
+   (plus Account › Account Settings › Read, which Wrangler uses to resolve the
+   account). Store it as the environment secret below.
+2. **GitHub environment** `federation-mcp-production`: deployment branches
+   limited to `main` (custom policy `main`). Required reviewers are the owner's
+   choice: keep a reviewer for the first commissioning; routine releases are
+   meant to run without manual approval once `MCP_AUTO_DEPLOY` is enabled.
+3. **Environment secret** `MCP_CLOUDFLARE_DEPLOY_TOKEN` = the token from step 1.
+4. **Variables** (environment or repository level):
+   - `MCP_CONFIRMED_LIFECYCLE=declarative-sqlite` (the worker declares only the
+     two SQLite Durable Object classes `AccountStore` and `WorkspaceStore`; no
+     legacy migration, no other bindings, no secrets at runtime);
+   - `MCP_APPROVED_SHA=<main HEAD from the command above>`;
+   - after the first green commissioning: `MCP_AUTO_DEPLOY=enabled`.
+
+Before the first deploy confirm there is no existing worker named
+`aift-mcp-gateway` that would be replaced (there was none on 2026-12-08).
+
+## Commissioning run
+
+```bash
+gh workflow run federation-mcp-deploy.yml --ref main -f sha="$SHA" -f confirm=DEPLOY
+```
+
+The run: regression tests + Wrangler dry-run → (environment protection) →
+records the currently deployed version as the recovery version → deploys with
+`SOURCE_COMMIT=$SHA` → requires `/health` to report exactly `$SHA` → runs the
+live two-account acceptance (`scripts/mcp_acceptance.py`, 62 checks) → runs the
+Playwright browser end-to-end of the public web app (sign-up, book, chapter,
+edit/save, illustration upload, Aetherion, PDF/DOCX/EPUB/Markdown downloads,
+persistence, second-author isolation) → uploads the evidence artifact.
+
+## Routine releases (no manual intervention)
+
+With `MCP_AUTO_DEPLOY=enabled`, every push to `main` that touches
+`.github/federation-mcp-candidate/**`, `scripts/mcp_acceptance.py` or the deploy
+workflow runs the same pipeline automatically. `main` itself only accepts
+commits whose `validate`, `acceptance` and `Build and stage release` checks
+passed (ruleset 27999774).
+
+## Rollback
+
+If health, acceptance or the browser end-to-end fails after a deploy, the
+workflow runs `wrangler rollback <recovery-version>` and re-verifies `/health`
+(serving a commit other than the failed one). Storage is declarative SQLite
+with `CREATE TABLE IF NOT EXISTS` schemas and additive tables only, so a code
+rollback never requires a data migration. A failed *first* deploy has no
+recovery version: the run stops with an error for the owner.
+
+Manual rollback: `npx wrangler@4.171.0 deployments status` → pick the previous
+version id → `npx wrangler@4.171.0 rollback <version-id> -m "<reason>"`.
+
+## Independent verification
+
+`federation-mcp-acceptance.yml` (manual dispatch: base URL + expected SHA)
+re-runs the acceptance and the browser end-to-end against the live URL at any
+time, independent of the deploy run. Health is self-reported provenance; the
+acceptance and browser runs are the operational evidence.
+
+## Not claimed
+
+- No custom-domain route (`/mcp/*` on aifreedomtrust.com) — a separate owner act.
+- Aetherion here is a deterministic intent engine (`engine.llm: false`); no
+  language-model provider is commissioned for the hosted gateway.
+- Illustrations are author-supplied images; no hosted image generation.
+- The PDF is a portable reading PDF; LaTeX typesetting remains the canonical
+  Booksmith Runtime pipeline.

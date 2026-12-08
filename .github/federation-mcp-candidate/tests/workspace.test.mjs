@@ -151,8 +151,8 @@ test('sources, citations and figures stay book-scoped and validated', async () =
   assert.equal(empty.citations.length, 0);
 
   const fig = (await s.call('booksmith.prepare_figure', { bookSlug: 'research-book', caption: 'Canopy cross-section', description: 'Wide ink cross-section, green heart.' })).figure;
-  assert.equal(fig.status, 'pending-provider');
-  assert.match(fig.note, /No hosted illustration provider/);
+  assert.equal(fig.status, 'awaiting-image');
+  assert.match(fig.note, /attach_figure_image/);
 });
 
 test('scope enforcement: every tool declares and checks its scopes', async () => {
@@ -169,13 +169,13 @@ test('scope enforcement: every tool declares and checks its scopes', async () =>
   }
 });
 
-test('exports: markdown/epub/docx are real verifiable artifacts; pdf is honestly blocked', async () => {
+test('exports: markdown/epub/docx/pdf are real verifiable artifacts', async () => {
   const s = setup();
   await s.call('booksmith.create_book', { title: 'Export Book' });
   await s.call('booksmith.create_chapter', { bookSlug: 'export-book', title: 'Alpha', text: 'Alpha text with & an angle <tag>.' });
   await s.call('booksmith.create_chapter', { bookSlug: 'export-book', title: 'Beta', text: 'Beta text.' });
 
-  for (const format of ['markdown', 'epub', 'docx']) {
+  for (const format of ['markdown', 'epub', 'docx', 'pdf']) {
     const { job } = await s.call('booksmith.request_export', { bookSlug: 'export-book', format });
     assert.equal(job.status, 'succeeded', format);
     assert.ok(job.artifact.sha256.length === 64, format);
@@ -184,18 +184,16 @@ test('exports: markdown/epub/docx are real verifiable artifacts; pdf is honestly
     assert.equal(dl.sha256, job.artifact.sha256, `${format} digest matches job record`);
     const bytes = Buffer.from(dl.base64, 'base64');
     assert.equal(bytes.length, job.artifact.sizeBytes, format);
-    if (format !== 'markdown') {
+    if (format === 'pdf') {
+      assert.equal(bytes.subarray(0, 8).toString('binary'), '%PDF-1.4', 'pdf header');
+      assert.ok(bytes.toString('latin1').trimEnd().endsWith('%%EOF'), 'pdf trailer');
+    } else if (format !== 'markdown') {
       assert.equal(bytes.subarray(0, 2).toString('binary'), 'PK', `${format} is a zip`);
     } else {
       assert.ok(bytes.toString('utf8').includes('# Export Book'), 'markdown has the title');
     }
   }
 
-  const pdf = await s.call('booksmith.request_export', { bookSlug: 'export-book', format: 'pdf' });
-  assert.equal(pdf.job.status, 'blocked');
-  assert.match(pdf.job.detail.reason, /execution backend/);
-  assert.equal(pdf.job.artifact, null);
-  await assert.rejects(() => s.call('booksmith.download_export', { jobId: pdf.job.id }), (e) => e.code === 'not_an_export');
 });
 
 test('export determinism: identical manuscripts produce identical bytes', async () => {
@@ -264,12 +262,13 @@ test('workspace purge reports and clears everything', () => {
   }
 });
 
-test('the 16 registered tool names match the directive set', () => {
+test('the 20 registered tool names match the directive set', () => {
   assert.deepEqual([...TOOL_NAMES], [
     'booksmith.list_books', 'booksmith.create_book', 'booksmith.get_book', 'booksmith.get_chapter',
-    'booksmith.create_chapter', 'booksmith.propose_revision', 'booksmith.review_revision',
+    'booksmith.create_chapter', 'booksmith.propose_revision', 'booksmith.save_chapter', 'booksmith.review_revision',
     'booksmith.accept_revision', 'booksmith.reject_revision', 'booksmith.search_sources',
     'booksmith.add_source', 'booksmith.manage_citations', 'booksmith.prepare_figure',
+    'booksmith.attach_figure_image', 'booksmith.list_figures', 'booksmith.get_figure',
     'booksmith.request_export', 'booksmith.get_job_status', 'booksmith.download_export',
   ]);
 });

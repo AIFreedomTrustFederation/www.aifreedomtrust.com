@@ -10,8 +10,9 @@ export const SERVER_INFO = Object.freeze({ name: SERVICE, version: '0.1.0' });
 export const INSTRUCTIONS = [
   'Booksmith: the Federation\u2019s private authoring workspace.',
   'Every tool operates only on the signed-in author\u2019s own books. Revisions are proposals until you accept them;',
-  'acceptance re-verifies the chapter hash (author sovereignty). Exports are verifiable jobs; pdf stays honestly blocked',
-  'until a commissioned Booksmith execution backend exists. Nothing here publishes anything.',
+  'acceptance re-verifies the chapter hash (author sovereignty); save_chapter uses the same expected-hash check.',
+  'Illustrations are the author\u2019s own JPEG images attached to figure briefs. Exports (markdown, epub, docx, pdf) are',
+  'deterministic, verifiable jobs with the illustrations embedded. Nothing here publishes anything.',
 ].join(' ');
 
 function rpcResult(id, result, headers = {}) {

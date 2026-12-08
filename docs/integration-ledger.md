@@ -354,3 +354,45 @@ Route `/mcp/*` on the zone only after live acceptance passes; that is an owner/G
 ### Rollback
 
 `git revert --no-edit b0c7fd5 cd1d33b` (no force-push) removes the integration and the publish-check pin. The website then redeploys through the normal pipeline. No MCP production state exists to roll back.
+
+## Entry 7 — Booksmith AI public app: illustrations, PDF, Aetherion, web app, automated deploy/verify/rollback; integration into `main`
+
+| Field | Value |
+| --- | --- |
+| PR | none (standing rule: no new PRs). Continued on `feat/aetherion-mcp-booksmith` from `18d3e66` (already squash-integrated as `cd1d33b` + `b0c7fd5`, Entry 6); this entry's work lands as one squashed commit on top of `main` through the existing `integrate/aetherion-mcp-booksmith` branch, fast-forwarded into `main` only after `validate`, `acceptance` and `Build and stage release` passed on that exact commit (no bypass, no force-push). |
+| Author | Grok Engineering (Chief of Staff executor), 2026-12-08 PT |
+| Exact SHAs | Recorded on issue #82 (a file cannot name the commit that contains it). |
+
+### What changed
+
+- **Repository hygiene:** `53553c3` had committed `node_modules/playwright-core` and the gateway's local `.wrangler/` Miniflare state (dev SQLite, ~17.7 MB). They never reached `main` (squash integration); the feature branch untracks them in a normal commit.
+- **Illustrations:** `prepare_figure` (optional chapter placement), `attach_figure_image` (author JPEG, header-parsed, 400 KiB per image / 900 KiB per book), `list_figures`, `get_figure`. No image generation is claimed.
+- **Editing:** `save_chapter` — direct author save with the Runtime's expected-hash check (`BOOKSMITH_CONFLICT` + fresh `current`).
+- **Exports:** PDF is now real (`src/pdf.mjs`, dependency-free PDF 1.4, Helvetica/WinAnsi, pagination, JPEG DCTDecode images); EPUB gained `dcterms:modified` (epubcheck clean) and images; DOCX inline pictures; Markdown inline data-URI images. All deterministic with sha256.
+- **Aetherion:** `POST /aetherion/v1/message`, deterministic intent engine over the caller's scoped tools (`llm: false`).
+- **Public web app:** `/`, `/app.js`, `/app.css` served by the gateway with a strict CSP; sign-up/sign-in, library, editor, illustration upload, Aetherion chat, exports; itself an MCP client.
+- **Defect fixed:** `/health` used a 64-hex check for `SOURCE_COMMIT`, so a real 40-hex git SHA reported `UNSET` and the deploy workflow's exact-SHA health gate could never pass. Now `isGitCommit` (40 or 64 hex).
+- **Defect fixed:** `federation-mcp-acceptance.yml` passed a SHA to `--expect-commit`, which was a boolean flag (argparse would reject it). It now takes the exact expected commit.
+- **Validate gate:** `validate.yml` gains `workflow_dispatch` so the required `validate` check can run on an exact integration commit before it is pushed to `main` (same job, same steps; previously only `push: main` and `pull_request` produced it). The gateway `wrangler.toml` publication-scan pin landed separately in `b0c7fd5`.
+- **Automation:** `federation-mcp-deploy.yml` — dispatch (commissioning, exact `main` SHA) or push-to-`main` once `MCP_AUTO_DEPLOY=enabled`; regression tests + dry-run → protected environment → deploy → exact-SHA health → live acceptance → browser e2e → evidence artifact → automatic `wrangler rollback` to the recorded recovery version on failure. `federation-mcp-acceptance.yml` adds the browser e2e.
+- **Commissioning SHA correction:** `PRODUCTION-COMMISSIONING.md` defines the approved SHA as the verified `main` HEAD at dispatch (`inputs.sha == GITHUB_SHA == vars.MCP_APPROVED_SHA`), with the exact commands. Entry 5's `53553c3` is superseded. This entry changes the gateway source and deploy workflow, so Entry 6's verified gateway revision `b0c7fd5` is superseded too: the gateway source is re-verified at this entry's integration commit, and its exact SHA and hosted runs are recorded on #82 and in the follow-up below.
+
+### Evidence (local workerd via `wrangler dev`, this head's code)
+
+| Check | Result |
+| --- | --- |
+| Gateway unit tests | **37/37** |
+| `scripts/mcp_acceptance.py` (two accounts) | **62/62** |
+| Official MCP SDK client (`@modelcontextprotocol/sdk` 1.32.2, Streamable HTTP) | `initialize` (2025-06-18), `tools/list` (20), `tools/call` create/chapter/figure/attach/export ×4 |
+| Export validation | PDF: pypdf strict parse, 5 pages, 1 image, text extractable; DOCX: python-docx opens, 1 inline picture; EPUB: **epubcheck 5 — 0 errors / 0 warnings**; Markdown: UTF-8 with inline image |
+| Playwright web e2e (`e2e/web.e2e.mjs`) | **19/19** — sign-up, book, chapter, save, illustration upload, Aetherion edit/status, PDF/DOCX/EPUB/MD downloads, persistence, second-author isolation, no console errors |
+| Repository suites | `python -m unittest` 114 OK; validate node suites 54/54; AIFT-OS core/phase2/mcp node suites pass; registry/sitemap/published-site/staged-site checks pass |
+
+### Not claimed
+
+- **Live operation is not claimed here.** The worker cannot deploy until the owner creates `MCP_CLOUDFLARE_DEPLOY_TOKEN`, the `federation-mcp-production` environment and the commissioning variables (see `PRODUCTION-COMMISSIONING.md`). Live results are recorded on #82 only from real runs.
+- No custom-domain route; no LLM; no hosted image generation; PDF is not LaTeX typesetting.
+
+### Rollback
+
+Code: `git revert` of this entry's commits (no force-push). Worker: automatic `wrangler rollback` in the deploy workflow, or manually per `PRODUCTION-COMMISSIONING.md`. Storage is additive (`CREATE TABLE IF NOT EXISTS`), so code rollback needs no data migration.
