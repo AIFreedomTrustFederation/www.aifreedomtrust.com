@@ -47,6 +47,13 @@ jobs:
         run: node --test tests/aift-os-core.test.mjs
       - name: Phase II unit, integration and negative security tests
         run: node --test tests/aift-os-phase2.test.mjs
+      - name: Check gateway and identity browser syntax and generated assets
+        working-directory: .github/federation-mcp-candidate
+        run: |
+          set -euo pipefail
+          for f in src/*.js src/*.mjs ui/*.js e2e/*.mjs; do node --check "$f"; done
+          npm run build:ui
+          git diff --exit-code -- src/ui-assets.mjs
       - name: MCP candidate unit tests
         working-directory: .github/federation-mcp-candidate
         run: npm test
@@ -73,6 +80,28 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
+      - name: Federation identity and Booksmith acceptance (isolated local Worker)
+        env:
+          CI: "1"
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE/.github/federation-mcp-candidate"
+          (
+            cd "$root"
+            exec npx --yes wrangler@4.171.0 dev --local --ip 127.0.0.1 --port 8787 --persist-to "$RUNNER_TEMP/identity-state" --var "SOURCE_COMMIT:$(git rev-parse HEAD)"
+          ) >"$RUNNER_TEMP/identity-worker.log" 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8787/health >/dev/null; then ready=1; break; fi
+            if ! kill -0 "$worker" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then echo "::error::Isolated identity worker did not start"; exit 1; fi
+          node "$root/e2e/web.e2e.mjs" http://127.0.0.1:8787 artifacts/aift-os/identity
+          echo "Identity browser acceptance used local workerd at $(git rev-parse HEAD); not a production deployment." >> "$GITHUB_STEP_SUMMARY"
       - name: Serve the staged public site locally (with _headers, so the CSP is enforced)
         run: |
           python scripts/stage_public_site.py --out _site
