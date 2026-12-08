@@ -1,0 +1,41 @@
+name: Federation MCP Acceptance
+# Live two-account acceptance against a deployed aift-mcp-gateway.
+# Manual dispatch only: base URL + the exact commit the worker reports.
+# Tracking: issue #82. Does not deploy; acceptance only.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Base URL of the deployed gateway (e.g. https://aift-mcp-gateway.aifreedomtrust.workers.dev)"
+        required: true
+        type: string
+      expected_sha:
+        description: "Exact 40-hex commit the deployment must report as SOURCE_COMMIT"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: federation-mcp-acceptance
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Validate inputs and run live acceptance
+        env:
+          BASE: ${{ inputs.base_url }}
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE" == https://* ]]
+          [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+          python3 scripts/mcp_acceptance.py --base "$BASE" --expect-commit "$EXPECTED" | tee /tmp/mcp-acceptance.txt
+          tail -n 3 /tmp/mcp-acceptance.txt >> "$GITHUB_STEP_SUMMARY"

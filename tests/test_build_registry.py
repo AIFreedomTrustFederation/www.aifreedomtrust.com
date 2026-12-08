@@ -249,5 +249,75 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(registry["licensing"]["asserted"] + registry["licensing"]["notAsserted"], registry["count"])
 
 
+class McpManifestTests(unittest.TestCase):
+    """The optional Federation MCP block: schema shape plus the builder rules."""
+
+    def mcp_manifest(self, **over):
+        m = manifest("org.aift.booksmith-library")
+        for k, v in over.items():
+            if k in ("identity", "endpoint", "scopes", "tools"):
+                if k == "identity":
+                    m["identity"]["required"] = v
+                elif k == "endpoint":
+                    m["mcp"]["endpoint"] = v
+                elif k == "scopes":
+                    m["mcp"]["authScopes"] = v
+                elif k == "tools":
+                    m["mcp"]["tools"] = v
+            else:
+                m[k] = v
+        return m
+
+    def test_booksmith_registration_is_valid_and_complete(self):
+        m = manifest("org.aift.booksmith-library")
+        self.assertEqual(br.validate(m, SCHEMA), [])
+        self.assertEqual(br.validate_mcp(m), [])
+        self.assertEqual(m["identity"]["required"], "participant")
+        self.assertEqual(m["mcp"]["endpoint"], "/mcp/booksmith")
+        self.assertEqual(m["mcp"]["protocol"], "aift-mcp/0.1")
+        self.assertEqual(m["mcp"]["transport"], "streamable-http")
+        self.assertEqual(m["storage"]["kind"], "server")
+        names = [t["name"] for t in m["mcp"]["tools"]]
+        self.assertEqual(len(names), 16)
+        self.assertEqual(len(set(names)), 16)
+        self.assertTrue(all(n.startswith("booksmith.") for n in names))
+        self.assertTrue(set(m["mcp"]["authScopes"]) <= br.MCP_SCOPES)
+        # the committed registry must carry the block through unchanged
+        registry, errors = br.build()
+        self.assertEqual(errors, [])
+        entry = next(a for a in registry["apps"] if a["id"] == "org.aift.booksmith-library")
+        self.assertEqual(entry["mcp"]["endpoint"], "/mcp/booksmith")
+        self.assertEqual(entry["identity"]["required"], "participant")
+        self.assertEqual(len(entry["mcp"]["tools"]), 16)
+
+    def test_mcp_requires_a_real_identity(self):
+        for identity in ("guest", "none"):
+            m = self.mcp_manifest(identity=identity)
+            self.assertEqual(br.validate(m, SCHEMA), [])  # the schema alone cannot see the rule
+            errs = br.validate_mcp(m)
+            self.assertTrue(any("participant" in e for e in errs), identity)
+            self.assertTrue(br.validate(m, SCHEMA) + br.validate_mcp(m))
+
+    def test_mcp_endpoint_shape(self):
+        for endpoint in ("/mcp/Booksmith", "/mcp/", "/mcp/a/b", "https://x/mcp/a", "/mcp/a?x=1", ""):
+            with self.subTest(endpoint=endpoint):
+                self.assertTrue(br.validate_mcp(self.mcp_manifest(endpoint=endpoint)))
+
+    def test_mcp_scope_allowlist(self):
+        for scopes in (["booksmith:finance"], [], ["booksmith:read", "booksmith:finance"], None):
+            with self.subTest(scopes=scopes):
+                self.assertTrue(br.validate_mcp(self.mcp_manifest(scopes=scopes)))
+
+    def test_mcp_tools_shape(self):
+        for tools in ([], [{"name": "booksmith.a"}], [{"name": "booksmith.a", "title": "t"}],
+                      [{"name": "booksmith.a"}, {"name": "booksmith.a"}],
+                      [{"name": 42, "title": "t", "description": "d"}],
+                      [{"name": "booksmith.a", "title": "t", "description": "d", "extra": 1}]):
+            with self.subTest(tools=tools):
+                self.assertTrue(br.validate_mcp(self.mcp_manifest(tools=tools)))
+        good = manifest("org.aift.booksmith-library")["mcp"]["tools"]
+        self.assertEqual(br.validate_mcp(self.mcp_manifest(tools=good)), [])
+
+
 if __name__ == "__main__":
     unittest.main()

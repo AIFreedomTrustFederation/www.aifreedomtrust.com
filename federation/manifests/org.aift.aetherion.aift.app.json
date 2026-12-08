@@ -2,7 +2,7 @@
   "manifestVersion": "0.1",
   "id": "org.aift.aetherion",
   "name": "Aetherion",
-  "description": "Native intelligence panel. After you allow it, it uses only the authenticated Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound, revocable token; ready/live/offline; edition badge; streaming with Stop). Otherwise a labelled deterministic mode, with no AI.",
+  "description": "Native intelligence panel. After you allow it, it uses only the authenticated Aetherion gateway on 127.0.0.1:8796 (paired, origin-bound, revocable token; ready/live/offline; edition badge; streaming with Stop). Its Federation MCP section signs in with an MCP account and calls the same-origin Booksmith MCP endpoint (/mcp/booksmith). Otherwise a labelled deterministic mode, with no AI.",
   "type": "intelligence-provider",
   "categories": [
     "artificial-intelligence",
@@ -14,7 +14,8 @@
     "commit": "self",
     "releaseVersion": null,
     "paths": [
-      "os/js/apps/aetherion.mjs"
+      "os/js/apps/aetherion.mjs",
+      "os/js/mcp.mjs"
     ]
   },
   "icon": {
@@ -48,6 +49,11 @@
       "required": true
     },
     {
+      "id": "network.same-origin",
+      "reason": "Calls the Federation MCP gateway on this same origin at /mcp/booksmith (the Booksmith Library app) after you sign in with an MCP account. No third-party origins, no cookies, no other routes.",
+      "required": false
+    },
+    {
       "id": "storage.local",
       "reason": "Keeps the gateway pairing token in this browser, namespaced to Aetherion; removed by Disconnect & revoke or Settings → Clear.",
       "required": false
@@ -60,16 +66,18 @@
   ],
   "network": {
     "origins": [
+      "self",
       "http://127.0.0.1:8796"
     ],
-    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. No external AI provider and no API keys."
+    "notes": "Loopback only, after your explicit grant and the browser's loopback permission. Only the authenticated Aetherion gateway (8796) is contacted; the legacy companion (8794) and legacy model server (8080) are not, and the gateway's key-protected model server (18080) is never called. `self` covers the same-origin Federation MCP endpoint (/mcp/booksmith). No external AI provider and no API keys."
   },
   "storage": {
     "kind": "localStorage",
     "keys": [
-      "aift-os.app.org.aift.aetherion.gatewayToken"
+      "aift-os.app.org.aift.aetherion.gatewayToken",
+      "aift-os.app.org.aift.aetherion.mcpToken"
     ],
-    "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796). A token left by the removed legacy companion path is deleted on Disconnect & revoke and never sent."
+    "notes": "Origin-bound session token from the gateway pairing flow (sent only to 127.0.0.1:8796). A token left by the removed legacy companion path is deleted on Disconnect & revoke and never sent. The MCP token is the signed-in account's bearer token for the same-origin /mcp/booksmith endpoint (sent only to this origin, never to a third party); it is revoked on Sign out and on Disconnect & revoke."
   },
   "identity": {
     "required": "guest",

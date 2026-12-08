@@ -10,6 +10,7 @@
 // key-protected model server is never called.
 import { deterministicReply, loopbackPermission } from '../aetherion-core.mjs';
 import { createGateway, validToken, GATEWAY_BASE, automationSummary } from '../gateway.mjs';
+import { createMcpClient } from '../mcp.mjs';
 import { evaluateDevice } from '../webgpu-eval.mjs';
 import { escapeHtml } from '../markdown.mjs';
 import { preloadAll, searchLoaded } from './library.mjs';
@@ -43,6 +44,26 @@ export async function mount(body, ctx) {
       <p class="small muted">Optional read-only observation of aggregate queue counts. Requires a paired browser and separate device-owner authorization. Does not start the model or execute tasks.</p>
       <button type="button" class="ae-os-check">Check local automation</button>
       <p class="ae-os-result small" role="status">Not checked in this session.</p></details>
+    <details class="ae-mcp"><summary>Federation MCP — Booksmith</summary>
+      <p class="small muted">The Federation's MCP interoperability layer. Sign in with an MCP account to call the Booksmith tools; the gateway re-proves your token on every call, the endpoint is same-origin, and nothing here publishes anything. PDF export stays blocked until a commissioned Booksmith execution backend exists.</p>
+      <p class="ae-mcp-status small" role="status">Checking…</p>
+      <div class="ae-mcp-auth small" hidden>
+        <label class="small" for="ae-mcp-user-${ctx.winId}">Username</label>
+        <input id="ae-mcp-user-${ctx.winId}" class="ae-mcp-user" autocomplete="username" spellcheck="false">
+        <label class="small" for="ae-mcp-pass-${ctx.winId}">Password</label>
+        <input id="ae-mcp-pass-${ctx.winId}" class="ae-mcp-pass" type="password" autocomplete="current-password">
+        <div class="small"><button type="button" class="ae-mcp-login primary">Sign in</button><button type="button" class="ae-mcp-register">Create account</button><button type="button" class="ae-mcp-signout" hidden>Sign out</button></div>
+      </div>
+      <div class="ae-mcp-tools small" hidden></div>
+      <form class="ae-mcp-run" hidden>
+        <label class="small" for="ae-mcp-tool-${ctx.winId}">Tool</label>
+        <select id="ae-mcp-tool-${ctx.winId}" class="ae-mcp-tool"></select>
+        <label class="small" for="ae-mcp-args-${ctx.winId}">Arguments (JSON)</label>
+        <textarea id="ae-mcp-args-${ctx.winId}" class="ae-mcp-args" rows="2" spellcheck="false">{}</textarea>
+        <button type="submit" class="primary ae-mcp-go">Run tool</button>
+      </form>
+      <div class="ae-mcp-out small" role="status"></div>
+    </details>
     <details class="ae-eval"><summary>In-browser inference check (WebGPU / WASM) — evaluation only</summary><p class="small muted">Detects what this device supports. No model is downloaded or run. See the plan in docs/aift-os/in-browser-inference.md.</p><button type="button" class="ae-eval-run">Check this device</button><pre class="ae-eval-out small"></pre></details>
     <ol class="ae-log" aria-label="Conversation" aria-live="polite"></ol>
     <div class="ae-attach small" hidden></div>
@@ -74,6 +95,42 @@ export async function mount(body, ctx) {
   // ---- runtime status (truthful: only what the gateway reports, validated)
   const gateway = createGateway((u, i) => ctx.fetch(u, i));
   const store = () => ctx.storage; // namespaced localStorage via the broker
+  // Federation MCP (Booksmith): same-origin, bearer-token, honest states.
+  const mcp = createMcpClient({ fetchImpl: (u, i) => ctx.fetch(u, i), storage: store() });
+  let mcpServer = null;
+  let mcpTools = [];
+  const mcpShow = (state, reason = '') => {
+    const s = state === 'blocked'
+      ? `Blocked by the desktop — ${reason}`
+      : state === 'unavailable'
+        ? `Unavailable — ${reason}`
+        : state === 'auth-required'
+          ? `Sign in — ${reason}`
+          : `Connected to ${mcpServer?.serverInfo?.name || 'aift-mcp-gateway'} · ${mcpTools.length} tools`;
+    $('.ae-mcp-status').textContent = s;
+    $('.ae-mcp-auth').hidden = state !== 'auth-required';
+    $('.ae-mcp-tools').hidden = state !== 'ready';
+    $('.ae-mcp-run').hidden = state !== 'ready';
+    $('.ae-mcp-signout').hidden = state !== 'ready';
+  };
+  const mcpRenderTools = () => {
+    $('.ae-mcp-tool').innerHTML = mcpTools.map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.title || t.name)}</option>`).join('');
+  };
+  const mcpOpen = async () => {
+    try {
+      const p = await mcp.probe();
+      if (p.state === 'unavailable') { mcpShow('unavailable', p.reason); return; }
+      if (p.state === 'auth-required') { mcpShow('auth-required', p.reason); return; }
+      const opened = await mcp.open();
+      mcpServer = opened.serverInfo; mcpTools = opened.tools;
+      mcpRenderTools();
+      mcpShow('ready');
+    } catch (e) {
+      if (e?.name === 'CapabilityError') mcpShow('blocked', e.message);
+      else if (e?.name === 'AuthRequiredError') { mcp.clearToken(); mcpShow('auth-required', 'the stored token was rejected; sign in again'); }
+      else mcpShow('unavailable', e.message);
+    }
+  };
   const rt = { state: 'not-connected', edition: null, model: null, via: null };
   let pairing = null; let poll = null; let streaming = null;
   const LABEL = { 'not-connected': 'Not connected', blocked: 'Blocked by browser', unreachable: 'Offline · nothing answered', offline: 'Offline · runtime not running',
@@ -181,6 +238,48 @@ export async function mount(body, ctx) {
   $('.ae-eval-run').addEventListener('click', async () => {
     const out = $('.ae-eval-out'); out.textContent = 'Checking…';
     const r = await evaluateDevice(); out.textContent = JSON.stringify(r, null, 2); body.dataset.evalVerdict = r.verdict;
+  });
+  $('.ae-mcp-login').addEventListener('click', async () => {
+    const u = $('.ae-mcp-user').value.trim(), p = $('.ae-mcp-pass').value;
+    if (!u || !p) { say('sys', 'MCP sign-in needs a username and password.'); return; }
+    try { await mcp.signIn(u, p); await mcpOpen(); say('sys', 'MCP account signed in.'); }
+    catch (e) { say('sys', `MCP sign-in failed: ${e.message}`); }
+  });
+  $('.ae-mcp-register').addEventListener('click', async () => {
+    const u = $('.ae-mcp-user').value.trim(), p = $('.ae-mcp-pass').value;
+    if (!u || !p) { say('sys', 'Creating an MCP account needs a username and password.'); return; }
+    try { await mcp.registerAndSignIn(u, p); await mcpOpen(); say('sys', `MCP account ${u} created and signed in.`); }
+    catch (e) { say('sys', `MCP account creation failed: ${e.message}`); }
+  });
+  $('.ae-mcp-signout').addEventListener('click', async () => {
+    try { await mcp.logout(); } catch { /* clear locally regardless */ }
+    mcpServer = null; mcpTools = [];
+    await mcpOpen();
+    say('sys', 'MCP account signed out. The token was revoked at the gateway and cleared from this browser.');
+  });
+  $('.ae-mcp-run').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!mcpTools.length) return;
+    const name = $('.ae-mcp-tool').value;
+    let args = {};
+    try {
+      args = JSON.parse($('.ae-mcp-args').value || '{}');
+      if (typeof args !== 'object' || args === null || Array.isArray(args)) throw new Error('arguments must be a JSON object');
+    } catch (err) { say('sys', `MCP arguments are not a JSON object: ${err.message}`); return; }
+    const li = say('ai', `Calling ${name}…`, 'Federation MCP');
+    try {
+      const r = await mcp.callTool(name, args);
+      const body = r.structuredContent ?? r.text;
+      const shown = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+      const msg = li.querySelector('.ae-msg');
+      msg.textContent = r.isError ? `Tool returned an error: ${shown}` : shown;
+      if (r.isError) msg.classList.add('ae-error');
+      li.append(Object.assign(document.createElement('small'), { textContent: `MCP · ${mcpServer?.name || 'aift-mcp-gateway'} · ${name}${r.isError ? ' (isError)' : ''}` }));
+    } catch (err) {
+      li.remove();
+      if (err?.name === 'AuthRequiredError') { mcp.clearToken(); await mcpOpen(); say('sys', 'The MCP token was rejected; sign in again.'); }
+      else say('sys', `MCP call failed: ${err.message}`);
+    }
   });
   $('.ae-connect').addEventListener('click', () => { $('.ae-consent').hidden = false; $('.ae-allow').focus(); });
   $('.ae-cancel').addEventListener('click', () => { $('.ae-consent').hidden = true; $('.ae-connect').focus(); });
@@ -290,4 +389,6 @@ export async function mount(body, ctx) {
   else showRuntime('not-connected', granted() ? 'press Check again' : 'permission not granted'), show(granted() ? 'not-probed' : 'not-granted', granted()
     ? 'Deterministic mode — press Check again to connect (your browser will ask for loopback permission).'
     : 'Deterministic mode — not connected. Local inference needs your permission first (nothing has been sent to your device).');
+  // Federation MCP (Booksmith): probe silently; nothing is sent without your sign-in.
+  mcpOpen();
 }

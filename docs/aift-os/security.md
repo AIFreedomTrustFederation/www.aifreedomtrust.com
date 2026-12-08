@@ -13,6 +13,7 @@ here changes the homepage or the other published pages.
 | App capabilities | Declared + implemented + (for loopback) granted by you; `financial`/`admin`/`device.actuators` never granted | `createBroker` |
 | Network | Origin must be in the manifest and in CSP `connect-src`; cross-origin requests omit credentials and refuse redirects; loopback uses `targetAddressSpace:'loopback'` | `broker.fetch` |
 | Local AI | Nothing contacts 127.0.0.1 until you allow it; the 8796 gateway uses a device-confirmed pairing code and an origin-bound, revocable bearer token; errors matched on `code`; inference ONLY through the 8796 gateway — the legacy 8794 companion / 8080 server fallbacks were removed from the client (the services on the device are untouched), and the broker, registry builder and CSP refuse every other loopback origin; the gateway's key-protected model server is never called; no API keys | `os/js/apps/aetherion.mjs`, `os/js/gateway.mjs`, `os/js/broker.mjs` |
+| Federation MCP | Same-origin only (relative `/mcp/` base, no absolute/third-party option); bearer token re-proven on every request, no cookies; token in broker-namespaced app storage; tool results shown verbatim including tool-level `isError`; three honest states (`unavailable`/`auth-required`/`ready`), never over-claimed; PDF export honestly blocked; the gateway has no shell/git/fs/fetch and cannot reach Federation manuscripts | `os/js/mcp.mjs`, `os/js/apps/aetherion.mjs`, manifest `mcp` block, `.github/federation-mcp-candidate/` |
 | Storage | Per-app namespaced keys `aift-os.app.<id>.*`; virtual folder `aift-os.vfs.v1` (256 KiB/file, 2 MiB, 500 entries, `..` refused); *Reset desktop* clears all `aift-os.*` | `broker`, `vfs.mjs`, `session.mjs` |
 | Pinned content | Every document and data file is checked against its SHA-256 pin before display; mismatches are shown as failures | `integrity.mjs`, `collection.mjs` |
 | Code execution | The only dynamic `import()` is the AetherCoin policy module, after its SHA-256 matches the pin; nothing from other repositories is executed | `os/js/apps/aethercoin.mjs` |
@@ -68,6 +69,34 @@ Direct page-script requests to `127.0.0.1:8794`, `:8080`, `:18080` and
 Gateway-only run (no gateway, decoys on 8794/8080): only 8796 is contacted and the
 decoys receive zero requests; with the gateway (emulator or real) only 8796 is
 contacted.
+
+## Federation MCP (aift-mcp/0.1) — boundaries
+
+The Booksmith MCP gateway (`aift-mcp-gateway`, candidate
+`.github/federation-mcp-candidate/`) and the desktop client (`os/js/mcp.mjs`)
+are implemented and locally tested but **not deployed and not routed**; the
+Booksmith manifest stays `planned` until the owner commissions the worker and
+routes `/mcp/*`.
+
+* **Authentication**: PBKDF2-HMAC-SHA256 with ≥ 100,000 iterations and a per-user
+  salt; tokens stored only as hashes, audience-pinned to `aift-mcp`, expiring
+  and revocable (logout, deletion, password/account change); login lockout and
+  a per-IP registration rate limit. The client sends `Authorization: Bearer`
+  only, with `credentials: omit`, and never stores a cookie or an API key.
+* **Isolation**: tools execute inside the caller's per-author `WorkspaceStore`
+  Durable Object; scope is checked before validation before execution; a
+  second author structurally cannot read or accept another author's revisions.
+* **Tool surface limits**: no shell, git, filesystem paths, arbitrary HTTP
+  fetching, no access to Federation-owned manuscripts; exports are deterministic
+  author-owned artifacts; PDF returns `blocked` with its exact reason rather
+  than a fake render; nothing is published.
+* **Client honesty**: `unavailable` / `auth-required` / `ready` reflect observed
+  responses (404 vs 401 vs initialize success); a malformed response or a desktop
+  capability refusal is surfaced as such, never as a silent success or a false
+  "connected". Tool errors are shown as the gateway returned them, including
+  `isError` and `BOOKSMITH_CONFLICT` with its fresh `current` record.
+* **Not claimed**: no Cloudflare deployment, no zone routing, no hosted CI yet,
+  no production acceptance, no third-party origin, no Federation-owned data.
 
 ## Reporting
 

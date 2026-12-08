@@ -50,6 +50,13 @@ does not apply). Key rules:
 * `verification.evidence[]` records exact evidence (`ci`, `local-test`,
   `browser-acceptance`, `http-probe`, `content-hash`, `review`) with a date and
   `pass`/`fail`/`pending`.
+* `mcp` (optional, v0.1) declares a Federation MCP registration: the
+  Streamable HTTP endpoint (`^/mcp/[a-z][a-z0-9-]*/?$`), protocol
+  `aift-mcp/0.1`, the auth scopes the author may grant, and the tool surface
+  (`name`/`title`/`description`). It is a declaration only: declaring it never
+  starts or deploys anything, and the builder additionally requires
+  `identity.required` to be `participant` or stronger (an MCP endpoint must
+  authenticate its caller).
 
 ## 3. Readiness computation (builder)
 
@@ -221,6 +228,72 @@ acceptance"): with no gateway and decoy listeners on 8794 and 8080 that answer
 everything with permissive CORS, the desktop must contact only 8796, the decoys
 must receive zero requests, and direct page-script requests to 8794/8080/18080
 must be blocked by the CSP.
+
+### 5.3 Federation MCP gateway — `aift-mcp/0.1` (Booksmith, first application)
+
+**Status: implemented and locally tested; not deployed and not routed.** The
+worker candidate is `.github/federation-mcp-candidate/` (worker
+`aift-mcp-gateway`, two SQLite Durable Objects). Deployment, commissioning and
+zone routing are owner acts; the manifest for
+`org.aift.booksmith-library` keeps `status: planned` until then. The client
+module is `os/js/mcp.mjs`, used by the Aetherion panel's "Federation MCP —
+Booksmith" section.
+
+* **Transport.** MCP Streamable HTTP over JSON-RPC 2.0, one message per
+  `POST /mcp/<app>`, protocol version `2025-06-18`, methods `initialize`,
+  `notifications/initialized`, `ping`, `tools/list`, `tools/call`. Errors use
+  `-32600` (invalid request), `-32601` (method not found) and `-32602`
+  (invalid params/unknown tool); a tool-level failure is an `isError` result
+  with structured content, not a protocol error. Sessions are correlation
+  handles only — the bearer token is re-proven on every request, so nothing is
+  gained by holding a session id. No cookies, no CORS.
+* **Accounts.** `POST /accounts/v1/register|login|logout`, `GET /accounts/v1/me`,
+  `POST /accounts/v1/delete`. PBKDF2-HMAC-SHA256 (≥ 100,000 iterations), salted
+  hashes, tokens stored hashed with an audience of `aift-mcp` and scopes
+  `booksmith:read|write|export`; login lockout and a per-IP registration rate
+  limit; deletion revokes tokens and purges the author's workspace. Wrong
+  credentials and revoked/deleted accounts are `401`; registration collisions
+  `409`; abuse `429`.
+* **Isolation.** Every tool executes inside the caller's own
+  `WorkspaceStore` Durable Object (`idFromName("author:<id>")`). Scope is
+  checked before argument validation before execution, and the workspace object
+  a handler receives can only contain that author's data — cross-tenant access
+  is a structural impossibility, not a check. Revisions mirror the canonical
+  Booksmith Runtime: accept requires the base hash, and a stale revision returns
+  `409 BOOKSMITH_CONFLICT` with the fresh `current` record (the desktop client
+  carries `current` through the Durable-Object hop and the MCP error payload).
+* **Tools (16).** `booksmith.list_books … download_export`: books/chapters with
+  optimistic revisions, sources/citations/figures, allowlisted async job
+  records, deterministic markdown/EPUB/DOCX exports (verified sha256 + ZIP
+  structure), and a tool budget per author. PDF export returns
+  `status: "blocked"` with the exact reason — the hosted gateway does not fake
+  a rendering backend.
+* **Boundaries (never crossed).** No shell, git, filesystem paths, arbitrary
+  fetching, cookie sessions, or access to Federation-owned manuscripts; exports
+  are author-owned artifacts and nothing is published. The gateway never
+  contacts the local Aetherion gateway (127.0.0.1:8796).
+* **Desktop side.** The Aetherion panel shows three honest states —
+  `unavailable` (path not routed / nothing answers), `auth-required` (routed,
+  sign in), `ready` (initialized + tool list) — with a sign-in/create-account
+  control and a tool runner that prints results into the conversation log.
+  The token lives in the broker-namespaced app storage
+  (`aift-os.app.org.aift.aetherion.mcpToken`), sent only as `Authorization:
+  Bearer` with `credentials: omit`; the base is the relative same-origin path
+  `/mcp/booksmith` only, so the `/os/` CSP (`connect-src 'self'`) needs no
+  change. A desktop refusal (undeclared permission) is shown as *Blocked by the
+  desktop*, never as "unavailable".
+* **Manifest and builder.** `federation/manifests/org.aift.booksmith-library.aift.app.json`
+  carries the `mcp` block (16 tools, scopes, endpoint) with
+  `identity.required: "participant"` and `storage.kind: "server"`; the registry
+  builder validates the block (endpoint pattern, scope allowlist, unique
+  well-formed tools, and identity `participant` or stronger) and passes it
+  through to `os/data/registry.json`. The Aetherion manifest declares the
+  same-origin permission and `network.origins: ["self", "http://127.0.0.1:8796"]`.
+* **Evidence today.** Local unit tests (29 gateway + 10 client) and a
+  two-account workerd acceptance run (48/48, including cross-tenant negatives,
+  revocation, deletion, artifact hashes and the PDF-blocked assertion) are
+  recorded in the integration ledger. Neither is hosted CI, deployment or
+  production acceptance.
 
 ## 6. Hosting boundary
 

@@ -45,6 +45,51 @@ PRIVILEGED = ("financial", "admin", "device.actuators")
 # LOOPBACK_AI_ORIGINS and the /os/ CSP connect-src in _headers).
 GATEWAY_ORIGINS = {"http://127.0.0.1:8796"}
 LOOPBACK_ORIGIN = re.compile(r"^https?://(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?$")
+MCP_ENDPOINT = re.compile(r"^/mcp/[a-z][a-z0-9-]*/?$")
+MCP_SCOPES = {"booksmith:read", "booksmith:write", "booksmith:export"}
+
+
+def validate_mcp(m: dict) -> list[str]:
+    """Checks the schema does not express: endpoint shape, scope allowlist, and
+    an identity the gateway can authenticate against (never none/guest)."""
+    if "mcp" not in m:
+        return []
+    errs = []
+    mc = m["mcp"]
+    if not isinstance(mc, dict):
+        return [f"$: mcp must be an object"]
+    endpoint = mc.get("endpoint")
+    if not isinstance(endpoint, str) or not MCP_ENDPOINT.match(endpoint):
+        errs.append(f"$: mcp.endpoint must match {MCP_ENDPOINT.pattern}")
+    scopes = mc.get("authScopes")
+    if not isinstance(scopes, list) or not scopes or any(s not in MCP_SCOPES for s in scopes):
+        errs.append(f"$: mcp.authScopes must be a non-empty array from {sorted(MCP_SCOPES)}")
+    identity = (m.get("identity") or {}).get("required")
+    if identity in ("none", "guest"):
+        errs.append(f"$: mcp requires identity.required 'participant' or stronger (got {identity!r})")
+    tools = mc.get("tools")
+    if not isinstance(tools, list) or not tools:
+        errs.append("$: mcp.tools must be a non-empty array")
+    else:
+        seen = set()
+        for t in tools:
+            if not isinstance(t, dict):
+                errs.append("$: every mcp.tools entry must be an object")
+                continue
+            name = t.get("name")
+            if not isinstance(name, str) or not name:
+                errs.append("$: every mcp.tools entry needs a string name")
+                continue
+            if name in seen:
+                errs.append("$: duplicate mcp.tools names")
+            seen.add(name)
+            for field in ("title", "description"):
+                if not isinstance(t.get(field), str) or not t[field].strip():
+                    errs.append(f"$: mcp.tools entry {name!r} needs a non-empty string {field}")
+            extra = set(t) - {"name", "title", "description"}
+            if extra:
+                errs.append(f"$: mcp.tools entry {name!r} has unexpected properties {sorted(extra)}")
+    return errs
 # Entry kinds a repository may declare for itself. builtin/static-view run code or
 # serve files from *this* site, so only a reviewed central manifest may use them.
 REPO_ENTRY_KINDS = {"external-url", "local-service", "native", "none"}
@@ -253,7 +298,7 @@ def load_repo_manifest(central: dict | None, app_id: str, lock: dict, schema: di
     except (OSError, ValueError) as exc:
         reason = f"unreadable repo manifest: {exc.__class__.__name__}"
     if reason is None:
-        errs = validate(m, schema)
+        errs = validate(m, schema) + validate_mcp(m)
         if errs:
             reason = "schema: " + "; ".join(errs[:3])
         elif m["id"] != app_id:
@@ -283,7 +328,7 @@ def build(as_of: str | None = None) -> tuple[dict, list[str]]:
     apps, errors, seen, central = [], [], set(), {}
     for f in sorted(MANIFESTS.glob("*.aift.app.json")):
         m = json.loads(f.read_text(encoding="utf-8"))
-        errs = validate(m, schema)
+        errs = validate(m, schema) + validate_mcp(m)
         if f.name != f"{m.get('id')}.aift.app.json":
             errs.append(f"file name must be <id>.aift.app.json")
         if m.get("id") in central:

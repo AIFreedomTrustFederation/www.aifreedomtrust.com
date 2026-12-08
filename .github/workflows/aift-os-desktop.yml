@@ -47,6 +47,12 @@ jobs:
         run: node --test tests/aift-os-core.test.mjs
       - name: Phase II unit, integration and negative security tests
         run: node --test tests/aift-os-phase2.test.mjs
+      - name: MCP candidate unit tests
+        working-directory: .github/federation-mcp-candidate
+        run: npm test
+      - name: MCP candidate Wrangler dry-run
+        working-directory: .github/federation-mcp-candidate
+        run: npx --yes wrangler@4.171.0 deploy --dry-run --outdir "$RUNNER_TEMP/mcp-build" --var "SOURCE_COMMIT:$(git rev-parse HEAD)"
 
   browser:
     name: Browser acceptance (desktop + Pixel 7)
