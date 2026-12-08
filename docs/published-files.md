@@ -20,6 +20,7 @@ The site has no build step. Two hosts publish `main`:
 | `os/` | AIFT-OS desktop preview: shell, builtin apps, manifest schema, generated `registry.json`, hash-pinned Covenant Library content. Static only, no secrets. |
 | `gateway/` | Gateway preview page (static, no scripts). |
 | `booksmith/` | Public Booksmith AI landing page and styles; authoring is handled by the existing MCP gateway. |
+| `infinitarian-press/` | Infinitarian Press (proposed imprint) publishing-house home and visual identity pages; shared design system in `assets/infinitarian/`. |
 | `library/` | Generated Library pages (`node scripts/build-library-pages.mjs`) from `data/library/sources/` |
 | `tree/` | Generated Tree of Emergence pages (`node scripts/build-tree-pages.mjs`) from `data/tree-of-emergence/tree.manifest.json` |
 

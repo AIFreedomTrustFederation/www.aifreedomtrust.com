@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="t">
+  <title id="t">Infinitarian Press emblem (monochrome): an open book whose living stem rises into an infinity loop</title>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 42 C70 26 96 24 98 40 C100 56 72 58 60 42 C48 26 22 24 22 40 C20 56 50 58 60 42 Z" stroke="currentColor" stroke-width="4.4"/>
+    <path d="M60 42 V72" stroke="currentColor" stroke-width="3.2"/>
+    <path d="M60 64 C57 60 53 58 47 58 M60 68 C63 64 67 62 73 62" stroke="currentColor" stroke-width="2.4"/>
+    <path d="M60 72 C48 64 30 62 14 64 V92 C30 90 48 92 60 100 C72 92 90 90 106 92 V64 C90 62 72 64 60 72 Z M60 72 V100" stroke="currentColor" stroke-width="3.2"/>
+    <path d="M54 78 C46 73 34 71 21 72 M54 84 C46 79 34 77 21 78 M54 90 C46 85 34 83 21 84 M66 78 C74 73 86 71 99 72 M66 84 C74 79 86 77 99 78 M66 90 C74 85 86 83 99 84" stroke="currentColor" stroke-width="1.5" opacity=".55"/>
+  </g>
+  <circle cx="60" cy="42" r="3.4" fill="currentColor" stroke="currentColor" stroke-width="1.8"/>
+</svg>

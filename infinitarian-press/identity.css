@@ -1,0 +1,55 @@
+/* Infinitarian Press — identity page only. Shared tokens live in assets/infinitarian/press.css. */
+.id-hero .ip-wrap { grid-template-columns: 1fr; }
+.id-hero h1 { max-width: 16ch; }
+
+.id-marks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.id-marks li { display: grid; justify-items: center; gap: 14px; padding: 32px 16px 20px; border-radius: var(--ip-radius); border: 1px solid var(--rule); }
+.id-marks li.night { background: #070A12; color: #EEF2FF; }
+.id-marks li.paper { background: #F6F1E7; color: #1C1A16; }
+.id-marks li.ink svg { color: #1C1A16; }
+.id-marks li.light svg { color: #EEF2FF; }
+.id-marks img, .id-marks svg { width: min(100%, 150px); height: auto; }
+.id-marks span { font: 600 11.5px var(--ip-text); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+
+.id-lockups { display: grid; grid-template-columns: 1.3fr 1fr .7fr; gap: 16px; margin-top: 16px; }
+.id-lockup { margin: 0; display: grid; grid-template-rows: 1fr auto; gap: 12px; }
+.id-lockup > div { display: grid; place-items: center; min-height: 300px; border: 1px solid var(--rule); border-radius: var(--ip-radius); background: var(--surface); padding: 24px; }
+.id-lockup figcaption { font-size: 14px; color: var(--muted); }
+.id-titlepage { background: #FBF8F2 !important; color: #1C1A16; text-align: center; grid-template-rows: auto auto 1fr auto; gap: 10px; }
+.id-titlepage .t { font: 400 26px/1.2 var(--ip-display); margin-top: 12px; }
+.id-titlepage .a { font: italic 400 16px var(--ip-display); color: #514B42; }
+.id-titlepage .p { align-self: end; font: 500 10px var(--ip-text); letter-spacing: .3em; text-transform: uppercase; }
+.id-titlepage svg { order: 4; margin-top: 18px; }
+.id-spine { background: linear-gradient(90deg, #2A060E, #6E1023 40%, #4A0B18) !important; color: #F6EBD7; width: 64px; justify-self: center; grid-template-rows: 1fr auto; padding: 18px 0 !important; border-radius: 3px !important; }
+.id-spine span { writing-mode: vertical-rl; font: 400 17px var(--ip-display); letter-spacing: .04em; }
+.id-spine svg { color: #D9B26A; }
+
+.id-swatches { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
+.id-swatches li { display: grid; gap: 2px; }
+.id-swatches .sw { height: 84px; border-radius: var(--ip-radius); border: 1px solid var(--rule); margin-bottom: 10px; }
+.id-swatches strong { font: 400 19px var(--ip-display); }
+.id-swatches span:not(.sw) { color: var(--muted); font-size: 14px; }
+.id-swatches code { font: 13px var(--ip-mono); color: var(--muted); }
+.sw[data-c="black"] { background: #020305; } .sw[data-c="red"] { background: #E0213F; } .sw[data-c="green"] { background: #00C853; }
+.sw[data-c="blue"] { background: #2F6BFF; } .sw[data-c="violet"] { background: #A12BF0; } .sw[data-c="white"] { background: #F5F8FF; }
+.sw[data-c="paper"] { background: #F6F1E7; } .sw[data-c="night"] { background: #070A12; }
+
+.id-type { display: grid; gap: 18px; border-left: 1px solid var(--rule); padding-left: clamp(20px, 3vw, 40px); }
+.id-type p { margin: 0; }
+.id-type .d1 { font: 400 clamp(40px, 5vw, 60px)/1.05 var(--ip-display); }
+.id-type .d2 { font: italic 400 24px/1.3 var(--ip-display); color: var(--muted); }
+.id-type .body { font: 400 19px/1.7 var(--ip-display); max-width: 46ch; }
+.id-type .ui { font: 500 15px var(--ip-text); }
+.id-type .label { font: 600 12px var(--ip-text); letter-spacing: var(--ip-track); text-transform: uppercase; color: var(--muted); }
+
+.id-shelf { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.id-components { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+@media (max-width: 1100px) { .id-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .id-marks, .id-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .id-lockups { grid-template-columns: 1fr 1fr; }
+  .id-lockups .id-lockup:first-child { grid-column: 1 / -1; }
+  .id-type { border-left: 0; padding-left: 0; }
+}
+@media (max-width: 560px) { .id-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .id-lockup > div { min-height: 240px; } }
