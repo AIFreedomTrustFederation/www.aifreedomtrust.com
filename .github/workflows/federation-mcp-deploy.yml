@@ -186,13 +186,22 @@ jobs:
         id: health
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 12); do
+          # A new version reaches the edge gradually: one matching response can be
+          # followed by one from the previous version. Require 10 consecutive exact
+          # matches (about 20 s) before acceptance starts; any mismatch resets the streak.
+          streak=0
+          for attempt in $(seq 1 120); do
             if curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" -o "$RUNNER_TEMP/mcp-health.json" &&
               node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(h.status!=="ok"||h.service!=="aift-mcp-gateway"||h.sourceCommit!==process.env.GITHUB_SHA)process.exit(1)' "$RUNNER_TEMP/mcp-health.json"; then
-              echo "Health and reported source SHA matched ($GITHUB_SHA)." >> "$GITHUB_STEP_SUMMARY"
+              streak=$((streak + 1))
+            else
+              streak=0
+            fi
+            if [ "$streak" -ge 10 ]; then
+              echo "Health and reported source SHA matched ($GITHUB_SHA) on 10 consecutive requests." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            sleep 5
+            sleep 2
           done
           echo "::error::Deployment health/provenance unconfirmed."
           exit 1
