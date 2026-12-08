@@ -112,8 +112,7 @@ body:not([data-view="studio"]) .house-studio, body[data-view="studio"] .house-id
 body[data-view="identity"] { background: radial-gradient(ellipse 70% 55% at 18% 0%, color-mix(in srgb, var(--green) 9%, transparent), transparent 70%), radial-gradient(ellipse 60% 50% at 100% 100%, color-mix(in srgb, var(--violet) 7%, transparent), transparent 70%), var(--bg); }
 .identity { width: min(100% - 2 * clamp(16px, 5vw, 48px), 1100px); margin: 0 auto; padding: clamp(var(--f4), 6vw, var(--f6)) 0 clamp(var(--f4), 5vw, var(--f6)); display: grid; grid-template-columns: minmax(0, 1.618fr) minmax(340px, 1fr); gap: clamp(var(--f4), 5vw, var(--f6)); align-items: center; }
 .identity-intro { position: relative; isolation: isolate; }
-.identity-orbit { position: absolute; z-index: -1; left: -89px; top: -110px; width: 610px; height: 377px; opacity: .55; pointer-events: none; animation: orbit 144s linear infinite; transform-origin: 50% 50%; }
-@keyframes orbit { to { transform: rotate(360deg); } }
+.identity-orbit { position: absolute; z-index: -1; left: -89px; top: -110px; width: 610px; height: 377px; opacity: .5; pointer-events: none; }
 .identity-mark { width: 55px; height: 55px; display: block; margin-bottom: var(--f3); border-radius: 13px; box-shadow: 0 0 0 1px var(--rule), 0 13px 34px color-mix(in srgb, var(--green) 14%, transparent); }
 .identity h1 { font-size: clamp(34px, 3.9vw, 55px); line-height: 1.08; letter-spacing: -.01em; margin: var(--f1) 0 var(--f3); }
 .lede { font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 50ch; }
@@ -348,6 +347,7 @@ input[type="file"]::file-selector-button { font: 500 13px var(--text); color: va
 .state.warn { color: var(--gold-ink); border-color: color-mix(in srgb, var(--gold) 50%, transparent); background: color-mix(in srgb, var(--gold) 9%, transparent); }
 .key-reveal { margin-top: var(--f2); padding: var(--f3); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--gold) 7%, var(--surface)); }
 .key-reveal p { font-size: 14px; line-height: 1.55; }
+.key-hidden { margin: 0 0 var(--f2); font-size: 13px; color: var(--muted); }
 .key { display: block; margin: 0 0 var(--f2); padding: var(--f2); font: 600 16px/1.5 var(--mono); letter-spacing: .03em; word-break: break-all; color: var(--ink); background: var(--field); border: 1px dashed var(--rule-strong); border-radius: 6px; user-select: all; }
 .danger h3 { color: var(--err); }
 button.destructive { background: transparent; color: var(--err); border-color: color-mix(in srgb, var(--err) 60%, transparent); font-weight: 600; }
@@ -357,4 +357,3 @@ button.destructive:hover { background: color-mix(in srgb, var(--err) 10%, transp
   .sec-head, .sec { padding-left: var(--f3); padding-right: var(--f3); }
   .security > .msg { margin-left: var(--f3); margin-right: var(--f3); }
 }
-@media (prefers-reduced-motion: reduce) { .identity-orbit { animation: none; } }

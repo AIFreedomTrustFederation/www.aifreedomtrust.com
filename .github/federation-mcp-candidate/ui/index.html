@@ -114,12 +114,15 @@
         <h2 id="recover-title" class="panel-title">Recover your account</h2>
         <p class="hint-line">Enter the recovery key you saved when you set it up, then choose a new password. The key works once, and every device signed in to your account will be signed out.</p>
         <label for="recover-key">Recovery key</label>
-        <input id="recover-key" name="recoveryKey" class="mono" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="recover-key-help">
+        <div class="secret">
+          <input id="recover-key" name="recoveryKey" type="password" class="mono" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="recover-key-help">
+          <button type="button" class="reveal" data-reveal="recover-key" data-reveal-label="recovery key" aria-pressed="false" aria-label="Show recovery key">Show</button>
+        </div>
         <p class="hint-line" id="recover-key-help">43 letters, digits, hyphens and underscores.</p>
         <label for="recover-password">New password</label>
         <div class="secret">
           <input id="recover-password" name="newPassword" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
-          <button type="button" class="reveal" data-reveal="recover-password" aria-pressed="false" aria-label="Show new password">Show</button>
+          <button type="button" class="reveal" data-reveal="recover-password" data-reveal-label="new password" aria-pressed="false" aria-label="Show new password">Show</button>
         </div>
         <label for="recover-confirm">Confirm new password</label>
         <input id="recover-confirm" name="confirmation" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
@@ -170,7 +173,7 @@
 
     <section class="sec" aria-labelledby="sec-recovery">
       <h3 id="sec-recovery">Recovery key <span class="state" id="recovery-state">Checking…</span></h3>
-      <p class="sec-lede">A recovery key is the only way back in if you forget your password. It is shown once, works once, and is replaced whenever you create a new one or change your password.</p>
+      <p class="sec-lede">A recovery key is the only way back in if you forget your password. You can see it only when you create it; it works once, and it is replaced whenever you create a new one or change your password.</p>
       <form id="recovery-form" class="sec-form">
         <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
         <div class="sec-actions">
@@ -179,10 +182,12 @@
         </div>
       </form>
       <div id="recovery-reveal" class="key-reveal" hidden>
-        <p><b>Save this recovery key now.</b> It will not be shown again. Keep it in your password manager or on paper, somewhere only you can reach. Anyone holding it can reset your password.</p>
-        <p id="recovery-key" class="key" tabindex="0" aria-label="Your recovery key, shown once"></p>
+        <p><b>Your new recovery key is ready.</b> It is available only here, only until you leave this screen. Save it in your password manager or on paper, somewhere only you can reach. Anyone holding it can reset your password.</p>
+        <p class="key-hidden" id="recovery-key-hint">The key is hidden. Choose “Show key” to see it, or “Copy key” to copy it without showing it.</p>
+        <p id="recovery-key" class="key" tabindex="-1" aria-label="Your recovery key" hidden></p>
         <div class="sec-actions">
-          <button type="button" id="recovery-copy">Copy</button>
+          <button type="button" id="recovery-show" aria-controls="recovery-key" aria-expanded="false">Show key</button>
+          <button type="button" id="recovery-copy">Copy key</button>
           <button type="button" id="recovery-done" class="primary">I have saved it</button>
         </div>
       </div>

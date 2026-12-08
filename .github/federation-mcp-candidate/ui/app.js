@@ -76,6 +76,7 @@ function setMode(mode) {
   document.querySelector('#auth .tabs').hidden = recovering;
   $('consent').hidden = mode !== 'signup'; $('recover-row').hidden = mode !== 'signin';
   if (!recovering) $('recover-form').reset();
+  resetReveals($('auth'));
   $('tab-signup').setAttribute('aria-selected', String(mode === 'signup'));
   $('tab-signin').setAttribute('aria-selected', String(mode === 'signin'));
   // Roving tabindex: only the selected tab is in the Tab order; arrows move between tabs.
@@ -87,6 +88,15 @@ function setMode(mode) {
   $('password').value = '';
   setReveal(false);
   $('password-help').textContent = 'Your device’s password manager can save and fill this.';
+}
+
+// Every secret field returns to masked whenever a form is left, reset or reopened.
+function resetReveals(scope) {
+  for (const b of scope.querySelectorAll('[data-reveal]')) {
+    $(b.dataset.reveal).type = 'password';
+    b.textContent = 'Show'; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', `Show ${b.dataset.revealLabel || 'password'}`);
+  }
 }
 
 // Show/hide the password inside its field; the accessible name always says what pressing does.
@@ -204,7 +214,15 @@ function showRecoveryStatus(rk) {
 }
 function clearRecoveryReveal() {
   $('recovery-key').textContent = '';
+  setKeyShown(false);
   $('recovery-reveal').hidden = true;
+}
+// The key is disclosed only when the author asks; focus then moves to it so a
+// screen reader reads it on request, never as an unsolicited announcement.
+function setKeyShown(show) {
+  $('recovery-key').hidden = !show; $('recovery-key-hint').hidden = show;
+  $('recovery-show').textContent = show ? 'Hide key' : 'Show key';
+  $('recovery-show').setAttribute('aria-expanded', String(show));
 }
 async function onRecoveryKey(e) {
   e.preventDefault();
@@ -218,9 +236,10 @@ async function onRecoveryKey(e) {
     if (op === 'enroll') {
       const out = await api('/accounts/v1/enroll-recovery-key', { method: 'POST', body: { password } });
       $('recovery-key').textContent = out.recoveryKey;
+      setKeyShown(false);
       $('recovery-reveal').hidden = false; form.hidden = true;
       msg($('security-message'), 'A new recovery key was created. Any earlier key no longer works.', 'ok');
-      $('recovery-copy').focus();
+      $('recovery-show').focus();
     } else {
       await api('/accounts/v1/revoke-recovery-key', { method: 'POST', body: { password } });
       msg($('security-message'), 'Your recovery key was removed. Without one, a forgotten password cannot be recovered.', 'ok');
@@ -571,6 +590,11 @@ async function boot() {
     $('security-sessions').replaceChildren(); $('security-apps').replaceChildren();
   });
   $('recovery-form').addEventListener('submit', onRecoveryKey);
+  $('recovery-show').addEventListener('click', () => {
+    const show = $('recovery-key').hidden;
+    setKeyShown(show);
+    if (show) $('recovery-key').focus();
+  });
   $('delete-form').addEventListener('submit', onDeleteAccount);
   $('recovery-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('recovery-key').textContent); msg($('security-message'), 'Copied. Paste it into your password manager now, then clear your clipboard.', 'ok'); }
@@ -583,8 +607,10 @@ async function boot() {
   for (const b of document.querySelectorAll('[data-reveal]')) b.addEventListener('click', () => {
     const f = $(b.dataset.reveal); const show = f.type === 'password';
     f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show';
-    b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} new password`);
+    b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${b.dataset.revealLabel || 'password'}`);
   });
+  // Pages restored from the back/forward cache come back masked too.
+  addEventListener('pageshow', () => { resetReveals(document); setReveal(false); });
   $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
   $('security-password').addEventListener('submit', e => securitySubmit(e, true));
   $('signout').addEventListener('click', () => {

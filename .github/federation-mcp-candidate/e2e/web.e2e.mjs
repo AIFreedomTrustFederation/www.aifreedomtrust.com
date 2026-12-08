@@ -184,6 +184,11 @@ try {
   await page.fill('#recovery-form input[name=password]', users[0].p);
   await page.click('#recovery-enroll');
   await page.waitForSelector('#recovery-reveal:not([hidden])');
+  check('new recovery key stays hidden until the author asks to see it', await page.locator('#recovery-key').isHidden() &&
+    await page.getAttribute('#recovery-show', 'aria-expanded') === 'false' && await page.getAttribute('#recovery-key', 'aria-live') === null);
+  await page.click('#recovery-show');
+  check('Show key discloses it and moves focus to it', await page.locator('#recovery-key').isVisible() &&
+    await page.evaluate(() => document.activeElement?.id) === 'recovery-key');
   const recoveryKey = (await page.textContent('#recovery-key')).trim();
   check('recovery key is displayed once in the expected format', /^[A-Za-z0-9_-]{43}$/.test(recoveryKey));
   const leaked = await page.evaluate((k) => [location.href, JSON.stringify(sessionStorage), JSON.stringify(localStorage)].some((v) => v.includes(k)), recoveryKey);
@@ -199,6 +204,12 @@ try {
   await page.waitForSelector('#auth:not([hidden])');
   await page.goto(`${base}/login#recover`, { waitUntil: 'networkidle' });
   check('recovery panel opens from /login#recover', await page.locator('#recover-form').isVisible() && await page.locator('#auth-form').isHidden());
+  check('recovery-key entry is masked by default', await page.getAttribute('#recover-key', 'type') === 'password');
+  await page.click('[data-reveal=recover-key]');
+  const shownKeyField = await page.getAttribute('#recover-key', 'type');
+  await page.click('#recover-cancel'); await page.click('#recover-open');
+  check('leaving and reopening the recovery form masks it again', shownKeyField === 'text' && await page.getAttribute('#recover-key', 'type') === 'password' &&
+    await page.getAttribute('[data-reveal=recover-key]', 'aria-pressed') === 'false');
   const recovered = 'pw-' + crypto.randomUUID();
   await page.fill('#recover-key', recoveryKey);
   await page.fill('#recover-password', recovered); await page.fill('#recover-confirm', recovered);
@@ -251,8 +262,19 @@ try {
     }
   }
 
-  // cleanup: delete both accounts
-  for (const [u, t] of [[users[0], tokenA], [users[1], tokenB]]) {
+  // Account deletion from the security center (second author): typed username +
+  // password; every session ends and the credentials no longer work.
+  await pb.click('#security-open');
+  await pb.fill('#delete-form input[name=confirmName]', users[1].u);
+  await pb.fill('#delete-form input[name=password]', users[1].p);
+  await pb.click('#delete-form button[type=submit]');
+  await pb.waitForFunction(() => /were deleted/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
+  const deletedBearer = (await ctxB.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + tokenB } })).status();
+  const deletedLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[1].u, password: users[1].p }) });
+  check('account deletion from the security center revokes sessions and credentials', deletedBearer === 401 && deletedLogin.status === 401, `${deletedBearer}/${deletedLogin.status}`);
+
+  // cleanup: delete the remaining account
+  for (const [u, t] of [[users[0], tokenA]]) {
     const r = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ password: u.p }) });
     check(`cleanup: ${u.u} deleted`, r.status === 200, r.status);
   }
