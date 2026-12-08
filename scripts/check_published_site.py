@@ -47,6 +47,13 @@ SENSITIVE_NAME_PATTERNS = (
 # change must receive a fresh review; all content checks still apply.
 REVIEWED_INTERNAL_CONFIG = ".github/federation-verifier-candidate/wrangler.toml"
 REVIEWED_INTERNAL_CONFIG_SHA256 = "e3810661d3b48c071663e5f965f8f7d1eaa4f587dbef092baad6582411639899"
+# Every reviewed internal config, each pinned to the exact bytes reviewed.
+# The MCP gateway config (reviewed 2026-12-08, #82) holds no secrets: Worker
+# name, pinned public account id, DO bindings, provenance vars, observability.
+REVIEWED_INTERNAL_CONFIGS = {
+    REVIEWED_INTERNAL_CONFIG: REVIEWED_INTERNAL_CONFIG_SHA256,
+    ".github/federation-mcp-candidate/wrangler.toml": "e09c435f5d7dc57d1dd891028e0772d5876601fc43235dd6f3e9c10025e20387",
+}
 SECRET_CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b")),
@@ -180,12 +187,12 @@ def check_publication(
         path = root / name
         reviewed = (
             allow_reviewed_internal_config
-            and name == REVIEWED_INTERNAL_CONFIG
+            and name in REVIEWED_INTERNAL_CONFIGS
             and path.is_file()
             and not path.is_symlink()
             and path.resolve() == root.resolve() / name
             and path.stat().st_size <= 4096
-            and hashlib.sha256(path.read_bytes()).hexdigest() == REVIEWED_INTERNAL_CONFIG_SHA256
+            and hashlib.sha256(path.read_bytes()).hexdigest() == REVIEWED_INTERNAL_CONFIGS[name]
         )
         for pattern in SENSITIVE_NAME_PATTERNS:
             if pattern.search(name) and not reviewed:
