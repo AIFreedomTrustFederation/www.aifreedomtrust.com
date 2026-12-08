@@ -78,8 +78,7 @@ try {
 
   const login = await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   check('canonical login path opens sign-in mode without caching', login.status() === 200 &&
-    /(^|,\s*)no-store(\s*,|$)/.test(login.headers()['cache-control'] || '') &&
-    /(^|,\s*)no-transform(\s*,|$)/.test(login.headers()['cache-control'] || '') &&
+    login.headers()['cache-control'] === 'no-store' &&
     await page.getAttribute('#tab-signin', 'aria-selected') === 'true');
   if (base.startsWith('https:')) check('HTTPS login declares HSTS', /max-age=31536000/.test(login.headers()['strict-transport-security'] || ''));
   check('password autofill uses current-password on sign-in', await page.getAttribute('#password', 'autocomplete') === 'current-password');

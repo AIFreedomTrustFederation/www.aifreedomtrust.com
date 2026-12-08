@@ -127,13 +127,9 @@ async function route(request, env) {
     return json(errBody('https_required', 'HTTPS is required'), 400);
   }
   const assetPath = path === '/login' ? '/' : path;
-  // The app document is never cached and never transformed in transit:
-  // `no-transform` stops proxy rewriting such as automatic Web Analytics
-  // beacon injection, keeping third-party script out of the identity pages
-  // without any zone change (https://developers.cloudflare.com/web-analytics/get-started/).
   if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
     const asset = UI_ASSETS[assetPath];
-    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...uiHeaders(env), ...(assetPath === '/' ? { 'cache-control': 'no-store, no-transform' } : {}), ...(url.protocol === 'https:' ? { 'strict-transport-security': 'max-age=31536000' } : {}) } });
+    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...uiHeaders(env), ...(assetPath === '/' ? { 'cache-control': 'no-store' } : {}), ...(url.protocol === 'https:' ? { 'strict-transport-security': 'max-age=31536000' } : {}) } });
   }
 
   if (path === '/aetherion/v1/message') {
