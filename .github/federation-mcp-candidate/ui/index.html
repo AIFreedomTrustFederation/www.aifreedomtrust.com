@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Booksmith AI — the author’s studio</title>
+<title>Sign in · AI Freedom Trust Federation</title>
 <meta name="description" content="Booksmith AI by the AI Freedom Trust: a private, account-based studio to write, illustrate, edit, save and export your own books, with the Aetherion writing companion and a standard MCP endpoint.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23070A12'/%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='6'%3E%3Cpath d='M60 42C70 26 96 24 98 40C100 56 72 58 60 42C48 26 22 24 22 40C20 56 50 58 60 42Z' stroke='%232F6BFF'/%3E%3Cpath d='M60 42V72' stroke='%2300C853'/%3E%3Cpath d='M60 72C48 64 30 62 14 64V92C30 90 48 92 60 100C72 92 90 90 106 92V64C90 62 72 64 60 72ZM60 72V100' stroke='%23E5A000'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
 <script type="module" src="/app.js"></script>
 </head>
-<body>
-<a class="skip" href="#main">Skip to the studio</a>
+<body data-view="identity">
+<a class="skip" href="#main">Skip to main content</a>
 <svg class="defs" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="bs-spectrum" x1="14" y1="0" x2="106" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#E0213F"/><stop offset=".3" stop-color="#E5A000"/><stop offset=".5" stop-color="#00B34A"/><stop offset=".72" stop-color="#2F6BFF"/><stop offset="1" stop-color="#9A2BE6"/>
     </linearGradient>
+    <linearGradient id="fed-spectrum" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#E0213F"/><stop offset=".25" stop-color="#F5B700"/><stop offset=".45" stop-color="#00C853"/><stop offset=".7" stop-color="#2F6BFF"/><stop offset=".88" stop-color="#A12BF0"/><stop offset="1" stop-color="#F5F8FF"/>
+    </linearGradient>
+    <linearGradient id="orbit-spectrum" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E0213F" stop-opacity=".0"/><stop offset=".35" stop-color="#00C853" stop-opacity=".55"/><stop offset=".7" stop-color="#2F6BFF" stop-opacity=".5"/><stop offset="1" stop-color="#A12BF0" stop-opacity=".0"/>
+    </linearGradient>
+    <!-- The Federation's Tree of Emergence mark (aifreedomtrust.com/assets/living-spectrum/icon.svg) -->
+    <symbol id="federation" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#020305"/>
+      <g fill="none" stroke="url(#fed-spectrum)" stroke-width="2.4" stroke-linecap="round"><path d="M32 52V14"/><path d="M32 38C20 30 12 20 22 12c6-4 10 2 10 8"/><path d="M32 38c12-8 20-18 10-26-6-4-10 2-10 8"/><path d="M32 40c-8 4-14 10-10 14 3 3 8 0 10-4"/><path d="M32 40c8 4 14 10 10 14-3 3-8 0-10-4"/></g>
+      <circle cx="32" cy="39" r="3.2" fill="#00C853"/>
+    </symbol>
     <symbol id="emblem" viewBox="0 0 120 120">
       <g fill="none" stroke-linecap="round" stroke-linejoin="round">
         <path d="M60 42 C70 26 96 24 98 40 C100 56 72 58 60 42 C48 26 22 24 22 40 C20 56 50 58 60 42 Z" stroke="url(#bs-spectrum)" stroke-width="4.4"/>
@@ -31,72 +43,229 @@
 </svg>
 
 <header class="top">
-  <a class="house" href="https://aifreedomtrust.com/booksmith/" aria-label="Booksmith AI — about the studio">
+  <a class="house house-identity" href="https://aifreedomtrust.com/" aria-label="AI Freedom Trust Federation — home">
+    <svg class="mark" aria-hidden="true"><use href="#federation"/></svg>
+    <span class="house-name"><strong>AI Freedom Trust</strong><small>Federation Identity</small></span>
+  </a>
+  <a class="house house-studio" href="https://aifreedomtrust.com/booksmith/" aria-label="Booksmith AI — about the studio">
     <svg class="mark" aria-hidden="true"><use href="#emblem"/></svg>
     <span class="house-name"><strong>Booksmith AI</strong><small>Infinitarian Press</small></span>
   </a>
   <div class="tools">
     <button type="button" class="ghost" id="focus-toggle" data-focus-toggle aria-pressed="false" hidden title="Hide the library and Aetherion while you write (Esc to leave)">Focus</button>
     <button type="button" class="ghost" id="appearance-toggle" data-appearance-toggle>Paper</button>
-    <div class="who" id="who" hidden><span id="who-name"></span> <button type="button" id="security-open" class="ghost">Account security</button> <button type="button" id="signout" class="ghost">Sign out</button></div>
+    <a class="welcome-only signin-link" id="welcome-signin" href="/login">Sign in</a>
+    <div class="who" id="who" hidden><span id="who-name"></span> <button type="button" id="security-open" class="ghost" aria-haspopup="dialog" title="Account security: sessions, password, recovery key">Account</button> <button type="button" id="signout" class="ghost">Sign out</button></div>
   </div>
 </header>
 
 <main id="main">
-  <section id="auth" class="welcome" aria-labelledby="auth-title">
-    <div class="title-page">
-      <svg class="title-mark" aria-hidden="true"><use href="#emblem"/></svg>
-      <p class="eyebrow">AI Freedom Trust · Federation Identity</p>
-      <h1 id="auth-title">One identity. A living universe of possibilities.</h1>
-      <p class="lede">Sign in with your Federation account to access your authorized applications. Booksmith AI is the first connected studio; its private manuscripts remain yours. Other applications will connect as their authorization contracts are verified.</p>
-      <ul class="rooms-list">
-        <li data-room="library"><b>Living Library</b> Your private shelf of books and chapters.</li>
-        <li data-room="studio"><b>Author’s Studio</b> A quiet manuscript page that never silently overwrites your work.</li>
-        <li data-room="aetherion"><b>Aetherion</b> A writing companion whose drafts stay proposals until you accept them.</li>
-        <li data-room="illustration"><b>Illustration Studio</b> Your own pictures, captioned and placed with each chapter.</li>
-        <li data-room="publishing"><b>Publishing House</b> Real PDF, DOCX, EPUB and Markdown files.</li>
-      </ul>
+  <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
+    <div class="welcome-intro">
+      <p class="eyebrow" data-room="studio">Booksmith AI · Infinitarian Press</p>
+      <h1 id="welcome-title">Write the book only you can write.</h1>
+      <p class="lede">A quiet studio for writing, illustrating and publishing your own books, with Aetherion beside you as a writing companion. Your manuscripts stay private to you.</p>
+      <div class="welcome-actions">
+        <a class="button primary" id="welcome-open" href="/login">Open your library</a>
+        <a class="button" id="welcome-create" href="/login#create">Create an account</a>
+      </div>
+      <p class="fine">You sign in with your AI Freedom Trust Federation account. Just looking? <a href="https://aifreedomtrust.com/library/">Read the Federation’s published works</a> or <a href="https://aifreedomtrust.com/booksmith/">see how Booksmith AI works</a>.</p>
+    </div>
+    <figure class="spread" aria-labelledby="spread-cap">
+      <div class="leaf leaf-text">
+        <p class="chapter-no">Chapter One</p>
+        <p class="spread-title">The Lamplighter of Vell</p>
+        <span class="flourish" aria-hidden="true"></span>
+        <p class="spread-text">The lamplighter came to the hill before dawn, as she had every morning for forty years. Below her the valley still slept under a quilt of fog, and above her the last stars were going out one by one.</p>
+      </div>
+      <div class="leaf leaf-plate">
+        <svg class="plate-art" viewBox="0 0 233 144" role="img" aria-label="Line drawing: a lamp on a hill above a fog-filled valley, under fading stars">
+          <defs><linearGradient id="hill-spectrum" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E0213F"/><stop offset=".3" stop-color="#E5A000"/><stop offset=".5" stop-color="#00B34A"/><stop offset=".72" stop-color="#2F6BFF"/><stop offset="1" stop-color="#9A2BE6"/></linearGradient></defs>
+          <g fill="none" stroke-linecap="round">
+            <path d="M8 118 C55 96 89 89 132 98 C170 106 196 101 225 92" stroke="url(#hill-spectrum)" stroke-width="2"/>
+            <path d="M8 128 C60 120 110 122 160 126 C190 128 210 126 225 122" stroke="url(#hill-spectrum)" stroke-width="1.2" opacity=".55"/>
+            <path d="M20 108 C48 104 70 106 96 110 M120 112 C150 108 176 110 206 106" stroke="currentColor" stroke-width="1" opacity=".3" stroke-dasharray="2 5"/>
+            <path d="M144 99 V60 M144 60 h9" stroke="currentColor" stroke-width="1.6" opacity=".8"/>
+          </g>
+          <circle cx="155" cy="64" r="4" fill="#E5A000"/><circle cx="155" cy="64" r="11" fill="#E5A000" opacity=".16"/>
+          <g fill="currentColor"><circle cx="34" cy="24" r="1.3" opacity=".7"/><circle cx="72" cy="14" r="1" opacity=".45"/><circle cx="104" cy="34" r="1.2" opacity=".6"/><circle cx="188" cy="20" r="1" opacity=".35"/><circle cx="214" cy="40" r=".9" opacity=".25"/><circle cx="58" cy="48" r=".8" opacity=".3"/></g>
+        </svg>
+        <p class="plate-cap"><b>Plate 1</b> The hill above the valley</p>
+      </div>
+      <figcaption id="spread-cap">A sample page. Your own chapters and illustrations live in your private library.</figcaption>
+    </figure>
+    <ul class="rooms" aria-label="The five rooms of the studio">
+      <li data-room="library"><b>Living Library</b><span>Your private shelf of books and chapters.</span></li>
+      <li data-room="studio"><b>Author’s Studio</b><span>A manuscript page that never overwrites your work.</span></li>
+      <li data-room="aetherion"><b>Aetherion</b><span>A companion whose drafts stay proposals until you accept them.</span></li>
+      <li data-room="illustration"><b>Illustration Studio</b><span>Your own pictures, captioned beside each chapter.</span></li>
+      <li data-room="publishing"><b>Publishing House</b><span>Real PDF, EPUB, DOCX and Markdown files.</span></li>
+    </ul>
+  </section>
+
+  <section id="auth" class="identity" aria-labelledby="auth-title">
+    <div class="identity-intro">
+      <svg class="identity-orbit" aria-hidden="true" focusable="false" viewBox="0 0 610 377">
+        <g fill="none" stroke="url(#orbit-spectrum)" stroke-width="1">
+          <ellipse cx="305" cy="188" rx="290" ry="89"/><ellipse cx="305" cy="188" rx="233" ry="144" opacity=".7"/><ellipse cx="305" cy="188" rx="144" ry="176" opacity=".45"/>
+        </g>
+      </svg>
+      <svg class="identity-mark" aria-hidden="true"><use href="#federation"/></svg>
+      <p class="eyebrow" data-room="aetherion">Federation Identity</p>
+      <h1 id="auth-title">One identity.<br>A living universe.</h1>
+      <p class="lede">One AI Freedom Trust account for the Federation’s applications. Your private work stays yours; everything public stays open to guests.</p>
+      <div class="apps" aria-labelledby="apps-title">
+        <h2 id="apps-title" class="apps-title">Connected applications</h2>
+        <ul>
+          <li class="app">
+            <svg class="app-mark" aria-hidden="true"><use href="#emblem"/></svg>
+            <span><b>Booksmith AI</b> Write, illustrate and export your own books.</span>
+            <span class="state on">Connected · public preview</span>
+          </li>
+          <li class="app">
+            <span class="app-mark app-mark-empty" aria-hidden="true"></span>
+            <span><b>Universal Desktop</b> AIFT-OS and Aetherion in one workspace.</span>
+            <span class="state">Not yet connected</span>
+          </li>
+        </ul>
+        <p class="apps-note">More applications join as their authorization contracts are verified.</p>
+      </div>
     </div>
     <div class="card auth">
+      <p class="continue"><svg aria-hidden="true"><use href="#emblem"/></svg><span>Continue to <b>Booksmith AI</b><small>Signing in keeps your manuscripts private to you.</small></span></p>
       <div class="tabs" role="tablist" aria-label="Account">
-        <button type="button" role="tab" id="tab-signup" aria-selected="true">Create account</button>
-        <button type="button" role="tab" id="tab-signin" aria-selected="false">Sign in</button>
+        <button type="button" role="tab" id="tab-signin" aria-selected="false" aria-controls="auth-form">Sign in</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="true" aria-controls="auth-form">Create account</button>
       </div>
       <form id="auth-form" autocomplete="on">
-        <label>Username <input id="username" name="username" required minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{2,31}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="lowercase letters, digits, hyphens"></label>
-        <label>Password <input id="password" name="password" type="password" required minlength="10" maxlength="1024" autocomplete="new-password" placeholder="at least 10 characters"></label>
-        <div class="credential-tools">
-          <button type="button" id="password-visibility" class="ghost" aria-pressed="false">Show password</button>
-          <button type="button" id="password-generate" class="ghost">Generate secure password</button>
+        <label for="username">Username</label>
+        <input id="username" name="username" required minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{2,31}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. river-writer">
+        <label for="password">Password</label>
+        <div class="secret">
+          <input id="password" name="password" type="password" required minlength="10" maxlength="1024" autocomplete="new-password" placeholder="at least 10 characters" aria-describedby="password-help">
+          <button type="button" id="password-visibility" class="reveal" aria-pressed="false" aria-label="Show password">Show</button>
         </div>
-        <p id="password-help" class="fine" role="status" aria-live="polite">You can use your device’s password manager to save or autofill your password.</p>
+        <div class="credential-tools">
+          <p id="password-help" class="hint-line" role="status" aria-live="polite">Your device’s password manager can save and fill this.</p>
+          <button type="button" id="password-generate" class="linkish">Suggest a strong password</button>
+        </div>
+        <p class="consent" id="consent">Creating an account stores your username, a salted hash of your password and the work you save. No email address, cookies or tracking; sign-ups are counted per network address each hour to limit abuse. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a></p>
+        <div id="turnstile-auth" class="turnstile" hidden></div>
         <button type="submit" id="auth-submit" class="primary">Create account</button>
         <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
+        <p class="alt-row" id="recover-row"><button type="button" class="linkish" id="recover-open">Forgot your password? Use your recovery key</button></p>
       </form>
-      <p class="fine">Existing username accounts are supported. Verified email, passkeys and account recovery are not yet available.</p>
-      <p class="fine"><a href="https://aifreedomtrust.com/">Continue as a guest — explore the Federation</a></p>
+      <form id="recover-form" class="recover" hidden aria-labelledby="recover-title" autocomplete="off">
+        <h2 id="recover-title" class="panel-title">Recover your account</h2>
+        <p class="hint-line">Enter the recovery key you saved when you set it up, then choose a new password. The key works once, and every device signed in to your account will be signed out.</p>
+        <label for="recover-key">Recovery key</label>
+        <div class="secret">
+          <input id="recover-key" name="recoveryKey" type="password" class="mono" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" aria-describedby="recover-key-help">
+          <button type="button" class="reveal" data-reveal="recover-key" data-reveal-label="recovery key" aria-pressed="false" aria-label="Show recovery key">Show</button>
+        </div>
+        <p class="hint-line" id="recover-key-help">43 letters, digits, hyphens and underscores.</p>
+        <label for="recover-password">New password</label>
+        <div class="secret">
+          <input id="recover-password" name="newPassword" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
+          <button type="button" class="reveal" data-reveal="recover-password" data-reveal-label="new password" aria-pressed="false" aria-label="Show new password">Show</button>
+        </div>
+        <label for="recover-confirm">Confirm new password</label>
+        <input id="recover-confirm" name="confirmation" type="password" required minlength="10" maxlength="1024" autocomplete="new-password">
+        <div id="turnstile-recover" class="turnstile" hidden></div>
+        <button type="submit" id="recover-submit" class="primary">Reset password</button>
+        <p class="msg" id="recover-msg" role="status" aria-live="polite"></p>
+        <p class="alt-row"><button type="button" class="linkish" id="recover-cancel">Back to sign in</button></p>
+      </form>
+      <p class="or"><span>or</span></p>
+      <a class="guest" href="https://aifreedomtrust.com/">Continue as a guest</a>
+      <p class="fine">Username accounts work today. Passkeys, two-factor sign-in, verified email and email recovery are not yet available. If you forget your password, only a recovery key you set up beforehand can restore access.</p>
     </div>
   </section>
 
-  <dialog id="security-dialog" aria-labelledby="security-title">
-    <h2 id="security-title">Federation account security</h2>
-    <p>Manage access to your account. Changing your password signs out all sessions.</p>
-    <h3>Active sessions</h3>
-    <ul id="security-sessions"></ul>
-    <form id="security-revoke">
-      <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
-      <button type="submit" class="ghost">Sign out other sessions</button>
-      <button type="submit" class="ghost" name="all" value="yes">Sign out everywhere</button>
-    </form>
-    <h3>Change password</h3>
-    <form id="security-password">
-      <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label>
-      <label>New password <input name="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
-      <label>Confirm new password <input name="confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
-      <button type="submit" class="primary">Change password and sign out</button>
-    </form>
+  <dialog id="security-dialog" class="security" aria-labelledby="security-title">
+    <div class="sec-head">
+      <div>
+        <p class="eyebrow" data-room="aetherion">Federation Identity</p>
+        <h2 id="security-title">Account security</h2>
+        <p class="muted small" id="security-account"></p>
+      </div>
+      <button type="button" id="security-close" class="ghost">Close</button>
+    </div>
     <p id="security-message" class="msg" role="status" aria-live="polite"></p>
-    <button type="button" id="security-close" class="ghost">Close</button>
+
+    <section class="sec" aria-labelledby="sec-sessions">
+      <h3 id="sec-sessions">Signed-in sessions</h3>
+      <p class="sec-lede">Each browser or app you sign in with holds its own session.</p>
+      <ul id="security-sessions" class="sessions"></ul>
+      <form id="security-revoke" class="sec-form">
+        <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <div class="sec-actions">
+          <button type="submit">Sign out other sessions</button>
+          <button type="submit" name="all" value="yes">Sign out everywhere</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="sec" aria-labelledby="sec-password">
+      <h3 id="sec-password">Password</h3>
+      <p class="sec-lede">Changing your password signs out every session, including this one.</p>
+      <form id="security-password" class="sec-form">
+        <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <label>New password <input name="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
+        <label>Confirm new password <input name="confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
+        <div class="sec-actions"><button type="submit" class="primary">Change password and sign out</button></div>
+      </form>
+    </section>
+
+    <section class="sec" aria-labelledby="sec-recovery">
+      <h3 id="sec-recovery">Recovery key <span class="state" id="recovery-state">Checking…</span></h3>
+      <p class="sec-lede">A recovery key is the only way back in if you forget your password. You can see it only when you create it; it works once, and it is replaced whenever you create a new one or change your password.</p>
+      <form id="recovery-form" class="sec-form">
+        <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <div class="sec-actions">
+          <button type="submit" name="op" value="enroll" id="recovery-enroll">Create a recovery key</button>
+          <button type="submit" name="op" value="revoke" id="recovery-revoke" hidden>Remove recovery key</button>
+        </div>
+      </form>
+      <div id="recovery-reveal" class="key-reveal" hidden>
+        <p><b>Your new recovery key is ready.</b> It is available only here, only until you leave this screen. Save it in your password manager or on paper, somewhere only you can reach. Anyone holding it can reset your password.</p>
+        <p class="key-hidden" id="recovery-key-hint">The key is hidden. Choose “Show key” to see it, or “Copy key” to copy it without showing it.</p>
+        <p id="recovery-key" class="key" tabindex="-1" aria-label="Your recovery key" hidden></p>
+        <div class="sec-actions">
+          <button type="button" id="recovery-show" aria-controls="recovery-key" aria-expanded="false">Show key</button>
+          <button type="button" id="recovery-copy">Copy key</button>
+          <button type="button" id="recovery-done" class="primary">I have saved it</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" aria-labelledby="sec-apps">
+      <h3 id="sec-apps">Application permissions</h3>
+      <p class="sec-lede">Each application receives only the permissions it needs. Other Federation applications are not yet connected.</p>
+      <ul id="security-apps" class="perm-list"></ul>
+    </section>
+
+    <section class="sec" aria-labelledby="sec-later">
+      <h3 id="sec-later">Not yet available</h3>
+      <ul class="later">
+        <li><b>Passkeys and device sign-in</b><span class="state">Not yet available</span></li>
+        <li><b>Two-factor authentication</b><span class="state">Not yet available</span></li>
+        <li><b>Verified email and email recovery</b><span class="state">Not yet available</span></li>
+        <li><b>Account activity history</b><span class="state">Not yet available</span></li>
+        <li><b>Whole-account export</b><span class="state">Not yet available</span></li>
+      </ul>
+      <p class="sec-lede">Your books export today from each book’s Publishing House (PDF, EPUB, DOCX and Markdown). No cookies, trackers or analytics run in Booksmith AI.</p>
+    </section>
+
+    <section class="sec danger" aria-labelledby="sec-delete">
+      <h3 id="sec-delete">Delete your account</h3>
+      <p class="sec-lede">Permanently deletes your account, every book, chapter and illustration, and signs out every session. This cannot be undone; export anything you want to keep first.</p>
+      <form id="delete-form" class="sec-form">
+        <label>Type your username to confirm <input name="confirmName" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="32"></label>
+        <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <div class="sec-actions"><button type="submit" class="destructive">Delete account and manuscripts</button></div>
+      </form>
+    </section>
   </dialog>
 
   <section id="studio" class="studio" data-room="desk" hidden>
@@ -197,8 +366,9 @@
 </main>
 
 <footer class="foot">
-  <p>Private by design: no cookies, no trackers. Your session token stays in this browser tab only. MCP clients connect at <code id="mcp-url">/mcp/booksmith</code> (Streamable HTTP, bearer token). <a href="https://aifreedomtrust.com/booksmith/">About Booksmith AI</a> · <a href="https://www.aifreedomtrust.com/">aifreedomtrust.com</a></p>
-  <p class="muted small">Infinitarian Press is a proposed imprint name of the AI Freedom Trust Federation, pending clearance; no trademark rights are claimed. Using Booksmith AI never requires publishing with it.</p>
+  <p class="identity-only">Private by design: no cookies, no trackers, and your session stays in this browser tab only. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a> · <a href="https://aifreedomtrust.com/">aifreedomtrust.com</a></p>
+  <p class="studio-only">Private by design: no cookies, no trackers. Your session token stays in this browser tab only. MCP clients connect at <code id="mcp-url">/mcp/booksmith</code> (Streamable HTTP, bearer token). <a href="https://aifreedomtrust.com/booksmith/">About Booksmith AI</a> · <a href="https://www.aifreedomtrust.com/">aifreedomtrust.com</a></p>
+  <p class="muted small press-line">Infinitarian Press is a proposed imprint name of the AI Freedom Trust Federation, pending clearance; no trademark rights are claimed. Using Booksmith AI never requires publishing with it.</p>
   <p class="muted small" id="build"></p>
 </footer>
 </body>

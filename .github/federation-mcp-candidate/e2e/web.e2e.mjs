@@ -5,11 +5,18 @@
 // (PNG upload, converted to JPEG in the browser) -> Aetherion conversation ->
 // export PDF/DOCX/EPUB/Markdown (real downloads, signature checks) -> sign out
 // -> sign in again (persistence) -> second user sees nothing (isolation) ->
-// both accounts deleted. Exit 0 only if every step passes.
+// both accounts deleted. Also: Federation Identity layout at six widths in both
+// appearances, and the recovery-key journey (enrol -> sign out -> reset -> sign in).
+// Recovery keys are held only in memory here and are never printed or captured.
+// Exit 0 only if every step passes.
 import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+// Direct API calls made by this harness carry Cloudflare's documented dummy
+// Turnstile token. Only Cloudflare TEST secrets accept it (isolated runs with
+// Turnstile enforced); when Turnstile is disabled the server ignores the field.
+const TEST_HUMAN_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 import { CF_EXCEPTION_HOST, cloudflareInjectedHashes, classifyConsoleError } from './csp-exception.mjs';
 
 const require = createRequire(join(process.cwd(), 'noop.js'));
@@ -65,12 +72,19 @@ try {
   check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
   check('build stamp shows the served commit', /Build [0-9a-f]{12}|Build UNSET/.test(await page.locator('#build').textContent({ timeout: 10000 }).catch(() => '')), await page.locator('#build').textContent().catch(() => ''));
 
+  check('signed-out visitors at / see the Booksmith welcome, not a credential form',
+    await page.locator('#welcome').isVisible() && await page.locator('#auth').isHidden() &&
+    await page.locator('.house-studio').isVisible() && await page.getAttribute('#welcome-open', 'href') === '/login');
+
   const login = await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   check('canonical login path opens sign-in mode without caching', login.status() === 200 &&
     login.headers()['cache-control'] === 'no-store' &&
     await page.getAttribute('#tab-signin', 'aria-selected') === 'true');
   if (base.startsWith('https:')) check('HTTPS login declares HSTS', /max-age=31536000/.test(login.headers()['strict-transport-security'] || ''));
   check('password autofill uses current-password on sign-in', await page.getAttribute('#password', 'autocomplete') === 'current-password');
+  await page.focus('#tab-signin'); await page.keyboard.press('ArrowRight');
+  check('account tabs follow arrow keys with roving focus', await page.getAttribute('#tab-signup', 'aria-selected') === 'true' &&
+    await page.evaluate(() => document.activeElement?.id) === 'tab-signup' && await page.getAttribute('#tab-signin', 'tabindex') === '-1');
   await page.click('#tab-signup');
   check('registration supports password manager generation', await page.getAttribute('#password', 'autocomplete') === 'new-password');
   await page.click('#password-generate');
@@ -91,7 +105,7 @@ try {
 
   // Account-wide session management (the same account, a second bearer).
   const otherSession = await page.evaluate(async u => {
-    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p }) });
+    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }) });
     if (!res.ok) throw new Error('second session failed');
     return (await res.json()).token;
   }, users[0]);
@@ -170,12 +184,61 @@ try {
   await page.click('#books button');
   await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
   check('manuscript persists across sign-out / sign-in', true);
+
+  // Recovery key: enrol in the security center, shown once, never persisted.
+  await page.click('#security-open');
+  await page.waitForFunction(() => /Not set up/.test(document.querySelector('#recovery-state')?.textContent || ''), null, { timeout: 15000 });
+  check('security center reports no recovery key yet', true);
+  await page.fill('#recovery-form input[name=password]', users[0].p);
+  await page.click('#recovery-enroll');
+  await page.waitForSelector('#recovery-reveal:not([hidden])');
+  check('new recovery key stays hidden until the author asks to see it', await page.locator('#recovery-key').isHidden() &&
+    await page.getAttribute('#recovery-show', 'aria-expanded') === 'false' && await page.getAttribute('#recovery-key', 'aria-live') === null);
+  await page.click('#recovery-show');
+  check('Show key discloses it and moves focus to it', await page.locator('#recovery-key').isVisible() &&
+    await page.evaluate(() => document.activeElement?.id) === 'recovery-key');
+  const recoveryKey = (await page.textContent('#recovery-key')).trim();
+  check('recovery key is displayed once in the expected format', /^[A-Za-z0-9_-]{43}$/.test(recoveryKey));
+  const leaked = await page.evaluate((k) => [location.href, JSON.stringify(sessionStorage), JSON.stringify(localStorage)].some((v) => v.includes(k)), recoveryKey);
+  check('recovery key is not in the URL or browser storage', !leaked);
+  await page.click('#recovery-done');
+  check('recovery key is removed from the page after confirmation', (await page.textContent('#recovery-key')) === '' && await page.locator('#recovery-reveal').isHidden());
+  await page.waitForFunction(() => /^Set up/.test(document.querySelector('#recovery-state')?.textContent || ''), null, { timeout: 15000 });
+  check('security center reports the recovery key as set up', true);
+  await page.click('#security-close');
+
+  // Forgot password: reset with the key from the signed-out Federation Identity screen.
+  await page.click('#signout');
+  await page.waitForSelector('#auth:not([hidden])');
+  await page.goto(`${base}/login#recover`, { waitUntil: 'networkidle' });
+  check('recovery panel opens from /login#recover', await page.locator('#recover-form').isVisible() && await page.locator('#auth-form').isHidden());
+  check('recovery-key entry is masked by default', await page.getAttribute('#recover-key', 'type') === 'password');
+  await page.click('[data-reveal=recover-key]');
+  const shownKeyField = await page.getAttribute('#recover-key', 'type');
+  await page.click('#recover-cancel'); await page.click('#recover-open');
+  check('leaving and reopening the recovery form masks it again', shownKeyField === 'text' && await page.getAttribute('#recover-key', 'type') === 'password' &&
+    await page.getAttribute('[data-reveal=recover-key]', 'aria-pressed') === 'false');
+  const recovered = 'pw-' + crypto.randomUUID();
+  await page.fill('#recover-key', recoveryKey);
+  await page.fill('#recover-password', recovered); await page.fill('#recover-confirm', recovered);
+  await page.click('#recover-submit');
+  await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
+  check('password reset with the recovery key returns to sign-in', await page.locator('#auth-form').isVisible() && (await page.inputValue('#recover-key')) === '');
+  const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID(), turnstileToken: TEST_HUMAN_TOKEN }) });
+  check('a used recovery key cannot be used again', reused.status === 401, reused.status);
+  users[0].p = recovered;
+  await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+  await page.click('#books button');
+  await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
+  check('manuscript and account survive a recovery-key reset', true);
   const tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
 
   // second user: isolation
   const ctxB = await browser.newContext();
   const pb = await ctxB.newPage();
-  await pb.goto(`${base}/`);
+  await pb.goto(`${base}/login#create`, { waitUntil: 'networkidle' });
   await pb.fill('#username', users[1].u); await pb.fill('#password', users[1].p);
   await pb.click('#auth-submit');
   await enterStudio(pb);
@@ -183,8 +246,49 @@ try {
   check('a second author sees an empty, private library', (await pb.textContent('#books')).includes('No books yet'), await pb.textContent('#books'));
   const tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
 
-  // cleanup: delete both accounts
-  for (const [u, t] of [[users[0], tokenA], [users[1], tokenB]]) {
+  // Federation Identity layout: six widths x paper/night. No horizontal overflow,
+  // WCAG 2.2 target size (>= 24px) on the controls, a restrained heading, and the
+  // Federation (not the application) brand while signed out. Screenshots kept.
+  for (const width of [360, 375, 430, 768, 1024, 1440]) {
+    for (const scheme of ['dark', 'light']) {
+      const lc = await browser.newContext({ viewport: { width, height: width < 768 ? 800 : 900 }, colorScheme: scheme });
+      const lp = await lc.newPage();
+      lp.on('pageerror', (e) => errors.push(`pageerror (${width} ${scheme}): ${e.message}`));
+      await lp.goto(`${base}/`, { waitUntil: 'networkidle' });
+      const w = await lp.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth,
+        open: Math.min(...['#welcome-open', '#welcome-create', '#welcome-signin'].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; })),
+        h1: parseFloat(getComputedStyle(document.querySelector('#welcome-title')).fontSize) }));
+      await lp.screenshot({ path: join(outDir, `welcome-${width}-${scheme === 'dark' ? 'night' : 'paper'}.png`), fullPage: true });
+      check(`booksmith welcome layout ${width}px ${scheme === 'dark' ? 'night' : 'paper'}`, w.overflow <= 0 && w.open >= 24 && w.h1 <= 56, JSON.stringify(w));
+      await lp.goto(`${base}/login`, { waitUntil: 'networkidle' });
+      const m = await lp.evaluate(() => {
+        const size = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; };
+        return { overflow: document.documentElement.scrollWidth - innerWidth,
+          targets: Math.min(...['#tab-signin', '#tab-signup', '#auth-submit', '#password-visibility', '#recover-open', 'a.guest'].map(size)),
+          h1: parseFloat(getComputedStyle(document.querySelector('#auth-title')).fontSize),
+          federation: !!document.querySelector('.house-identity')?.offsetParent && !document.querySelector('.house-studio')?.offsetParent };
+      });
+      await lp.screenshot({ path: join(outDir, `identity-${width}-${scheme === 'dark' ? 'night' : 'paper'}.png`), fullPage: true });
+      await lp.click('#recover-open');
+      const recOverflow = await lp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check(`identity layout ${width}px ${scheme === 'dark' ? 'night' : 'paper'}`, m.overflow <= 0 && recOverflow <= 0 && m.targets >= 24 && m.h1 <= 56 && m.federation, JSON.stringify({ ...m, recOverflow }));
+      await lc.close();
+    }
+  }
+
+  // Account deletion from the security center (second author): typed username +
+  // password; every session ends and the credentials no longer work.
+  await pb.click('#security-open');
+  await pb.fill('#delete-form input[name=confirmName]', users[1].u);
+  await pb.fill('#delete-form input[name=password]', users[1].p);
+  await pb.click('#delete-form button[type=submit]');
+  await pb.waitForFunction(() => /were deleted/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
+  const deletedBearer = (await ctxB.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + tokenB } })).status();
+  const deletedLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[1].u, password: users[1].p, turnstileToken: TEST_HUMAN_TOKEN }) });
+  check('account deletion from the security center revokes sessions and credentials', deletedBearer === 401 && deletedLogin.status === 401, `${deletedBearer}/${deletedLogin.status}`);
+
+  // cleanup: delete the remaining account
+  for (const [u, t] of [[users[0], tokenA]]) {
     const r = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ password: u.p }) });
     check(`cleanup: ${u.u} deleted`, r.status === 200, r.status);
   }

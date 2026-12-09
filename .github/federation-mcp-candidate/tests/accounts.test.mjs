@@ -298,3 +298,63 @@ test('password rotation rejects different strings with identical effective UTF-8
   }), e => e.code === 'invalid_password');
   assert.ok(await s.store.authorize(a.token));
 });
+
+test('recovery key is opt-in, hashed, single-use, preserves account and revokes sessions', async () => {
+  const s = setup();
+  const old = 'original-password-1', next = 'replacement-password-2';
+  const reg = await s.register('recovery-author', old);
+  const session = await s.login('recovery-author', old);
+  await assert.rejects(() => s.store.enrollRecoveryKey(session.token, {password: 'wrong'}), e => e.code === 'invalid_password');
+  const {recoveryKey} = await s.store.enrollRecoveryKey(session.token, {password: old});
+  assert.match(recoveryKey, /^[A-Za-z0-9_-]{43}$/);
+  const rows = s.store.sql.exec('SELECT * FROM recovery_keys_v1').toArray();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].account_id, reg.accountId);
+  assert.match(rows[0].key_hash, /^[a-f0-9]{64}$/);
+  assert.notEqual(rows[0].key_hash, recoveryKey);
+  await assert.rejects(() => s.store.recoverPassword({recoveryKey: 'A'.repeat(43), newPassword: next}), e => e.code === 'invalid_recovery_key');
+  const results = await Promise.allSettled([s.store.recoverPassword({recoveryKey, newPassword: next}), s.store.recoverPassword({recoveryKey, newPassword: next})]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find(r => r.status === 'rejected').reason.code, 'invalid_recovery_key');
+  await assert.rejects(() => s.store.authorize(session.token), e => e.code === 'token_revoked');
+  await assert.rejects(() => s.login('recovery-author', old), e => e.code === 'invalid_credentials');
+  assert.equal((await s.login('recovery-author', next)).accountId, reg.accountId);
+  await assert.rejects(() => s.store.recoverPassword({recoveryKey, newPassword: old}), e => e.code === 'invalid_recovery_key');
+});
+
+test('recovery rotation, revocation, password change and account deletion invalidate keys', async () => {
+  const s = setup(), old = 'original-password-1', next = 'replacement-password-2';
+  await s.register('key-rotation', old);
+  const session = await s.login('key-rotation', old);
+  const enroll = (token, password) => s.store.enrollRecoveryKey(token, {password});
+  const invalid = key => assert.rejects(() => s.store.recoverPassword({recoveryKey: key, newPassword: next}), e => e.code === 'invalid_recovery_key');
+  const a = await enroll(session.token, old);
+  const b = await enroll(session.token, old);
+  await invalid(a.recoveryKey);
+  await s.store.revokeRecoveryKey(session.token, {password: old});
+  await invalid(b.recoveryKey);
+  const c = await enroll(session.token, old);
+  await s.store.changePassword(session.token, {currentPassword: old, newPassword: next});
+  await invalid(c.recoveryKey);
+  const fresh = await s.login('key-rotation', next);
+  const d = await enroll(fresh.token, next);
+  await s.store.delete(fresh.token, {password: next});
+  await invalid(d.recoveryKey);
+});
+
+test('me reports recovery-key status without exposing the key or its digest', async () => {
+  const s = setup();
+  const pw = 'status-password-one';
+  await s.register('status-author', pw);
+  const session = await s.login('status-author', pw);
+  assert.deepEqual((await s.store.me(session.token)).recoveryKey, { enrolled: false, createdAt: null });
+  const { recoveryKey } = await s.store.enrollRecoveryKey(session.token, { password: pw });
+  const me = await s.store.me(session.token);
+  assert.equal(me.recoveryKey.enrolled, true);
+  assert.equal(typeof me.recoveryKey.createdAt, 'string');
+  const serialized = JSON.stringify(me);
+  const [row] = s.store.sql.exec('SELECT key_hash FROM recovery_keys_v1').toArray();
+  assert.ok(!serialized.includes(recoveryKey) && !serialized.includes(row.key_hash));
+  await s.store.revokeRecoveryKey(session.token, { password: pw });
+  assert.equal((await s.store.me(session.token)).recoveryKey.enrolled, false);
+});

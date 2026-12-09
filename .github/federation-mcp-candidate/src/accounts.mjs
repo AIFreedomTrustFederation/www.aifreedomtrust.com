@@ -23,6 +23,20 @@ export const LOCKOUT_MS = 15 * 60 * 1000;
 export const REGISTER_PER_IP_PER_HOUR = 10;
 export const SECURITY_ATTEMPTS_PER_WINDOW = 8;
 export const SECURITY_WINDOW_MS = 15 * 60 * 1000;
+// FIAM-03 II.7: per-client limits taken atomically BEFORE any hashing, and a
+// ceiling on concurrent key-derivation work in this single account store.
+export const LOGIN_PER_CLIENT_PER_WINDOW = 30;
+export const LOGIN_CLIENT_WINDOW_MS = 15 * 60 * 1000;
+export const RECOVER_PER_CLIENT_PER_HOUR = 10;
+export const MAX_CONCURRENT_KDF = 4;
+export const MAX_KDF_QUEUE = 64;
+export const MAX_ITERATIONS = 1000000;
+// Algorithm identifiers stored beside every verifier so each can be rotated
+// (e.g. a future post-quantum or memory-hard scheme) without a schema change.
+// These name what is stored; they make no quantum-resistance claim.
+export const PASSWORD_KDF = 'pbkdf2-sha256';
+export const TOKEN_HASH_ALG = 'sha256';
+export const RECOVERY_KEY_HASH_ALG = 'sha256';
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS accounts_v1 (
@@ -41,9 +55,78 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS session_containment_attempts_v1 (
     token_hash TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS session_containment_window_v1 ON session_containment_attempts_v1(window_start_ms)`,
+  `CREATE TABLE IF NOT EXISTS recovery_keys_v1 (
+    account_id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS client_limits_v1 (
+    bucket TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_ms INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS client_limits_expiry_v1 ON client_limits_v1(expires_ms)`,
   `CREATE TABLE IF NOT EXISTS register_windows_v1 (
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
 ];
+
+// FIAM-03 II.7 (review finding: IPv6 /64 rotation bypass). Per-client limiter
+// keys must not let one network mint unlimited budgets by changing address.
+//  - IPv4: per address (unchanged key form).
+//  - IPv4-mapped IPv6 (::ffff:a.b.c.d): the embedded IPv4 address.
+//  - Other IPv6: the /64 prefix, canonical lowercase hex, so compressed,
+//    expanded, upper-case and zone-id spellings of one network share a key.
+//  - Anything unparseable (or missing): one shared 'unknown' bucket, so
+//    varying garbage can never create fresh budgets.
+const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const HEX_GROUP_RE = /^[0-9a-f]{1,4}$/;
+
+function parseIpv6(text) {
+  // returns 8 sixteen-bit groups, or null
+  let t = text;
+  let tail = [];
+  const lastColon = t.lastIndexOf(':');
+  if (t.includes('.')) {
+    const v4 = t.slice(lastColon + 1);
+    if (!IPV4_RE.test(v4)) return null;
+    const o = v4.split('.').map(Number);
+    tail = [(o[0] << 8) | o[1], (o[2] << 8) | o[3]];
+    t = t.slice(0, lastColon + 1) + '0:0'; // placeholder groups, replaced below
+  }
+  const halves = t.split('::');
+  if (halves.length > 2) return null;
+  const parse = (part) => (part === '' ? [] : part.split(':'));
+  const head = parse(halves[0]);
+  const rest = halves.length === 2 ? parse(halves[1]) : [];
+  const all = head.concat(rest);
+  if (!all.every((g) => HEX_GROUP_RE.test(g))) return null;
+  let groups;
+  if (halves.length === 2) {
+    const missing = 8 - all.length;
+    if (missing < 1) return null; // '::' must stand for at least one group
+    groups = head.concat(Array(missing).fill('0'), rest);
+  } else {
+    if (all.length !== 8) return null;
+    groups = head;
+  }
+  const n = groups.map((g) => parseInt(g, 16));
+  if (tail.length) { n[6] = tail[0]; n[7] = tail[1]; }
+  return n;
+}
+
+export function clientKey(ip) {
+  if (typeof ip !== 'string') return 'unknown';
+  let t = ip.trim().toLowerCase();
+  if (!t || t.length > 128) return 'unknown';
+  if (t.startsWith('[') && t.endsWith(']')) t = t.slice(1, -1);
+  if (IPV4_RE.test(t)) return t;
+  if (!t.includes(':')) return 'unknown';
+  const pct = t.indexOf('%');
+  if (pct !== -1) {
+    if (pct === t.length - 1) return 'unknown'; // empty zone id
+    t = t.slice(0, pct);
+  }
+  const g = parseIpv6(t);
+  if (!g) return 'unknown';
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+  }
+  return `v6:${g.slice(0, 4).map((x) => x.toString(16)).join(':')}/64`;
+}
 
 export class AccountsLogic {
   constructor(storage, { clock = Date.now, uuid = () => crypto.randomUUID(), iterations = DEFAULT_ITERATIONS, ttlMs = TOKEN_TTL_MS } = {}) {
@@ -51,18 +134,64 @@ export class AccountsLogic {
     this.sql = storage.sql;
     this.clock = clock;
     this.uuid = uuid;
-    this.iterations = Math.max(MIN_ITERATIONS, Number(iterations) | 0);
+    this.iterations = Math.min(MAX_ITERATIONS, Math.max(MIN_ITERATIONS, Number(iterations) | 0));
+    this.kdfInFlight = 0;
+    this.kdfQueue = [];
     this.ttlMs = Number(ttlMs) || TOKEN_TTL_MS;
     for (const stmt of SCHEMA_STATEMENTS) this.sql.exec(stmt);
+    // Additive, rollback-safe columns on existing tables (constant defaults;
+    // older code ignores them and its inserts receive the defaults).
+    this._ensureColumn('accounts_v1', 'kdf', `TEXT NOT NULL DEFAULT '${PASSWORD_KDF}'`);
+    this._ensureColumn('tokens_v1', 'hash_alg', `TEXT NOT NULL DEFAULT '${TOKEN_HASH_ALG}'`);
+    this._ensureColumn('recovery_keys_v1', 'key_alg', `TEXT NOT NULL DEFAULT '${RECOVERY_KEY_HASH_ALG}'`);
+  }
+
+  _ensureColumn(table, column, decl) {
+    const cols = this.sql.exec(`PRAGMA table_info(${table})`).toArray().map((c) => c.name);
+    if (!cols.includes(column)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${decl}`);
+  }
+
+  // Fixed-window per-client counter. Synchronous (no await between read and
+  // write), so concurrent requests in this Durable Object cannot overshoot it.
+  _takeClientSlot(kind, ip, limit, windowMs) {
+    const now = this.clock();
+    const idx = Math.floor(now / windowMs);
+    const bucket = `${kind}:${clientKey(ip)}:${idx}`;
+    this.sql.exec('DELETE FROM client_limits_v1 WHERE expires_ms <= ?', now);
+    const row = this.sql.exec('SELECT n FROM client_limits_v1 WHERE bucket = ?', bucket).toArray()[0];
+    if (row && row.n >= limit) {
+      throw new PolicyError(429, 'rate_limited', 'too many attempts from this network; try again later');
+    }
+    this.sql.exec('INSERT INTO client_limits_v1(bucket, n, expires_ms) VALUES(?, 1, ?) ON CONFLICT(bucket) DO UPDATE SET n = n + 1',
+      bucket, (idx + 1) * windowMs);
+  }
+
+  // Bounded key-derivation work: at most MAX_CONCURRENT_KDF hashes run at once
+  // and at most MAX_KDF_QUEUE wait; beyond that a request is refused at once
+  // (503 busy) instead of growing an unbounded backlog behind a flood.
+  async _hash(password, salt, iterations) {
+    if (this.kdfInFlight >= MAX_CONCURRENT_KDF) {
+      if (this.kdfQueue.length >= MAX_KDF_QUEUE) {
+        throw new PolicyError(503, 'busy', 'the sign-in service is busy; try again in a moment');
+      }
+      await new Promise((resolve) => this.kdfQueue.push(resolve));
+    } else {
+      this.kdfInFlight++;
+    }
+    try { return await passwordHash(password, salt, Math.min(MAX_ITERATIONS, iterations)); }
+    finally {
+      const next = this.kdfQueue.shift();
+      if (next) next(); else this.kdfInFlight--;
+    }
   }
 
   _account(username) {
-    return this.sql.exec('SELECT id, username, password_hash, salt, iterations, created_at, deleted_at FROM accounts_v1 WHERE username = ?', username).toArray()[0] ?? null;
+    return this.sql.exec('SELECT id, username, password_hash, salt, iterations, created_at, deleted_at, kdf FROM accounts_v1 WHERE username = ?', username).toArray()[0] ?? null;
   }
 
   _registerWindow(ip) {
     const hour = Math.floor(this.clock() / 3600000);
-    return `ip:${String(ip).slice(0, 64)}:${hour}`;
+    return `ip:${clientKey(ip)}:${hour}`;
   }
 
   _checkRegistrationRate(w) {
@@ -85,7 +214,7 @@ export class AccountsLogic {
     }
     const id = this.uuid();
     const salt = randomToken(16);
-    const hash = await passwordHash(password, salt, this.iterations);
+    const hash = await this._hash(password, salt, this.iterations);
     const created = nowIso(this.clock());
     // Hashing yields to other requests. Re-check both admission conditions
     // and commit the account and rate counter together, without an await.
@@ -97,14 +226,14 @@ export class AccountsLogic {
       if (this._account(username)) {
         throw new PolicyError(409, 'username_taken', 'that username is already registered');
       }
-      this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at) VALUES(?,?,?,?,?,?)',
-        id, username, hash, salt, this.iterations, created);
+      this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at, kdf) VALUES(?,?,?,?,?,?,?)',
+        id, username, hash, salt, this.iterations, created, PASSWORD_KDF);
       this._bumpRegistrationRate(window);
     });
     return { accountId: id, username, createdAt: created };
   }
 
-  async login({ username, password }) {
+  async login({ username, password }, ip = 'unknown') {
     if (typeof username !== 'string' || typeof password !== 'string' || password.length > 1024) {
       throw new PolicyError(400, 'invalid_credentials', 'username and password are required');
     }
@@ -115,10 +244,12 @@ export class AccountsLogic {
     const readLock = () => this.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', username).toArray()[0];
     const lockedError = () => new PolicyError(429, 'rate_limited', 'too many failed attempts; this account name is locked for a few minutes');
     if ((readLock()?.locked_until_ms ?? 0) > this.clock()) throw lockedError();
+    // Per-client budget before any hashing: rotating usernames cannot bypass it.
+    this._takeClientSlot('login', ip, LOGIN_PER_CLIENT_PER_WINDOW, LOGIN_CLIENT_WINDOW_MS);
     const account = this._account(username);
-    const active = account && !account.deleted_at;
+    const active = account && !account.deleted_at && account.kdf === PASSWORD_KDF;
     // Unknown and deleted accounts take the same hash path as active ones.
-    const candidate = await passwordHash(password, active ? account.salt : randomToken(16),
+    const candidate = await this._hash(password, active ? account.salt : randomToken(16),
       active ? account.iterations : this.iterations);
     const ok = active && constantTimeEqual(candidate, account.password_hash);
     const token = ok ? randomToken(32) : null;
@@ -145,8 +276,8 @@ export class AccountsLogic {
       }
       this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', username);
       const expiresMs = now + this.ttlMs;
-      this.sql.exec('INSERT INTO tokens_v1(token_hash, account_id, audience, scopes, created_at, expires_ms) VALUES(?,?,?,?,?,?)',
-        tokenHash, current.id, AUDIENCE, JSON.stringify([...DEFAULT_SCOPES]), nowIso(now), expiresMs);
+      this.sql.exec('INSERT INTO tokens_v1(token_hash, account_id, audience, scopes, created_at, expires_ms, hash_alg) VALUES(?,?,?,?,?,?,?)',
+        tokenHash, current.id, AUDIENCE, JSON.stringify([...DEFAULT_SCOPES]), nowIso(now), expiresMs, TOKEN_HASH_ALG);
       return { expiresMs };
     });
     if (outcome.locked) throw lockedError();
@@ -171,9 +302,9 @@ export class AccountsLogic {
 
   _authorizeHash(tokenHash, now = this.clock()) {
     const row = this.sql.exec(
-      'SELECT t.account_id, t.audience, t.scopes, t.expires_ms, t.revoked_at, a.username, a.deleted_at, a.salt, a.password_hash, a.iterations FROM tokens_v1 t JOIN accounts_v1 a ON a.id = t.account_id WHERE t.token_hash = ?',
+      'SELECT t.account_id, t.audience, t.scopes, t.expires_ms, t.revoked_at, t.hash_alg, a.username, a.deleted_at, a.salt, a.password_hash, a.iterations FROM tokens_v1 t JOIN accounts_v1 a ON a.id = t.account_id WHERE t.token_hash = ?',
       tokenHash).toArray()[0];
-    if (!row) throw new PolicyError(401, 'invalid_token', 'unknown or malformed token');
+    if (!row || row.hash_alg !== TOKEN_HASH_ALG) throw new PolicyError(401, 'invalid_token', 'unknown or malformed token');
     if (row.audience !== AUDIENCE) throw new PolicyError(401, 'invalid_audience', 'token was issued for a different audience');
     if (row.expires_ms <= now) throw new PolicyError(401, 'token_expired', 'this token has expired; sign in again');
     if (row.deleted_at) throw new PolicyError(401, 'account_deleted', 'this account no longer exists');
@@ -196,7 +327,10 @@ export class AccountsLogic {
   async me(bearer) {
     const auth = await this.authorize(bearer);
     const account = this.sql.exec('SELECT username, created_at FROM accounts_v1 WHERE id = ?', auth.accountId).toArray()[0];
-    return { accountId: auth.accountId, username: account?.username ?? auth.username, createdAt: account?.created_at ?? null, scopes: auth.scopes };
+    // Recovery-key status only (never the key or its digest), for the account security center.
+    const recovery = this.sql.exec('SELECT created_at FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId).toArray()[0];
+    return { accountId: auth.accountId, username: account?.username ?? auth.username, createdAt: account?.created_at ?? null, scopes: auth.scopes,
+      recoveryKey: { enrolled: !!recovery, createdAt: recovery?.created_at ?? null } };
   }
 
   // Account security actions require a current bearer AND current password.
@@ -233,7 +367,7 @@ export class AccountsLogic {
       return { auth, account: this._account(auth.username) };
     });
     const { auth, account } = snapshot;
-    const hash = await passwordHash(password, account.salt, account.iterations);
+    const hash = await this._hash(password, account.salt, account.iterations);
     if (!constantTimeEqual(hash, account.password_hash)) {
       throw new PolicyError(401, 'invalid_password', 'password does not match');
     }
@@ -292,14 +426,66 @@ export class AccountsLogic {
     // TextEncoder replaces isolated surrogates; compare the effective UTF-8 password.
     if (newPassword.toWellFormed() === currentPassword.toWellFormed()) throw new PolicyError(400, 'invalid_password', 'choose a different password');
     const salt = randomToken(16);
-    const hash = await passwordHash(newPassword, salt, this.iterations);
+    const hash = await this._hash(newPassword, salt, this.iterations);
     return this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
-      this.sql.exec('UPDATE accounts_v1 SET password_hash = ?, salt = ?, iterations = ? WHERE id = ?',
-        hash, salt, this.iterations, auth.accountId);
+      this.sql.exec('UPDATE accounts_v1 SET password_hash = ?, salt = ?, iterations = ?, kdf = ? WHERE id = ?',
+        hash, salt, this.iterations, PASSWORD_KDF, auth.accountId);
       this.sql.exec('UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL',
         nowIso(this.clock()), auth.accountId);
       this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', auth.username);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
+      return { changed: true, reauthenticationRequired: true };
+    });
+  }
+
+  // A recovery key is a 256-bit bearer secret, displayed once, never stored raw.
+  // Enrollment/rotation requires an active session and current password.
+  async enrollRecoveryKey(bearer, { password }) {
+    const proof = await this._passwordProof(bearer, password);
+    const recoveryKey = randomToken(32);
+    const hash = await sha256Hex(recoveryKey);
+    return this.storage.transactionSync(() => {
+      const auth = this._recheckPasswordProof(proof);
+      this.sql.exec('INSERT INTO recovery_keys_v1(account_id, key_hash, created_at, key_alg) VALUES(?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET key_hash = excluded.key_hash, created_at = excluded.created_at, key_alg = excluded.key_alg',
+        auth.accountId, hash, nowIso(this.clock()), RECOVERY_KEY_HASH_ALG);
+      return { recoveryKey };
+    });
+  }
+
+  async revokeRecoveryKey(bearer, { password }) {
+    const proof = await this._passwordProof(bearer, password);
+    return this.storage.transactionSync(() => {
+      const auth = this._recheckPasswordProof(proof);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
+      return { revoked: true };
+    });
+  }
+
+  // Recovery is opt-in. No username lookup, email claim, or low-entropy PIN.
+  // Unknown keys never cause expensive password hashing or account lockout.
+  // Recheck and consume the key atomically after hashing; concurrent requests
+  // cannot both succeed. Do not mint a session after resetting credentials.
+  async recoverPassword({ recoveryKey, newPassword }, ip = 'unknown') {
+    validatePassword(newPassword);
+    const invalid = () => new PolicyError(401, 'invalid_recovery_key', 'Recovery key is invalid or no longer available.');
+    if (typeof recoveryKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(recoveryKey)) throw invalid();
+    this._takeClientSlot('recover', ip, RECOVER_PER_CLIENT_PER_HOUR, 3600000);
+    const keyHash = await sha256Hex(recoveryKey);
+    const lookup = () => this.sql.exec('SELECT r.account_id, a.username, a.password_hash, a.salt, a.iterations FROM recovery_keys_v1 r JOIN accounts_v1 a ON a.id = r.account_id WHERE r.key_hash = ? AND r.key_alg = ? AND a.deleted_at IS NULL', keyHash, RECOVERY_KEY_HASH_ALG).toArray()[0];
+    const account = lookup();
+    if (!account) throw invalid();
+    const salt = randomToken(16);
+    const hash = await this._hash(newPassword, salt, this.iterations);
+    return this.storage.transactionSync(() => {
+      const current = lookup();
+      if (!current || current.account_id !== account.account_id || current.password_hash !== account.password_hash || current.salt !== account.salt || current.iterations !== account.iterations) throw invalid();
+      const now = nowIso(this.clock());
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', current.account_id);
+      this.sql.exec('UPDATE accounts_v1 SET password_hash = ?, salt = ?, iterations = ?, kdf = ? WHERE id = ?', hash, salt, this.iterations, PASSWORD_KDF, current.account_id);
+      this.sql.exec('UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL', now, current.account_id);
+      this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', current.username);
+      this.sql.exec('DELETE FROM security_attempts_v1 WHERE account_id = ?', current.account_id);
       return { changed: true, reauthenticationRequired: true };
     });
   }
@@ -313,6 +499,7 @@ export class AccountsLogic {
       const deletedAt = nowIso(this.clock());
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
       return { deleted: true, accountId: auth.accountId, deletedAt };
     });
   }

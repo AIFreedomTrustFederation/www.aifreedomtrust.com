@@ -71,16 +71,110 @@ function setRoom(room) {
 // ---------------------------------------------------------------- auth
 function setMode(mode) {
   state.mode = mode;
+  const recovering = mode === 'recover';
+  $('auth-form').hidden = recovering; $('recover-form').hidden = !recovering;
+  document.querySelector('#auth .tabs').hidden = recovering;
+  $('consent').hidden = mode !== 'signup'; $('recover-row').hidden = mode !== 'signin';
+  if (!recovering) $('recover-form').reset();
+  resetReveals($('auth'));
   $('tab-signup').setAttribute('aria-selected', String(mode === 'signup'));
   $('tab-signin').setAttribute('aria-selected', String(mode === 'signin'));
+  // Roving tabindex: only the selected tab is in the Tab order; arrows move between tabs.
+  $('tab-signup').tabIndex = mode === 'signup' ? 0 : -1;
+  $('tab-signin').tabIndex = mode === 'signup' ? -1 : 0;
   $('auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   $('password-generate').hidden = mode !== 'signup';
   $('password').value = '';
-  $('password').type = 'password';
-  $('password-visibility').textContent = 'Show password';
-  $('password-visibility').setAttribute('aria-pressed', 'false');
-  $('password-help').textContent = 'You can use your device’s password manager to save or autofill your password.';
+  setReveal(false);
+  $('password-help').textContent = 'Your device’s password manager can save and fill this.';
+}
+
+// Every secret field returns to masked whenever a form is left, reset or reopened.
+function resetReveals(scope) {
+  for (const b of scope.querySelectorAll('[data-reveal]')) {
+    $(b.dataset.reveal).type = 'password';
+    b.textContent = 'Show'; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', `Show ${b.dataset.revealLabel || 'password'}`);
+  }
+}
+
+// Show/hide the password inside its field; the accessible name always says what pressing does.
+function setReveal(show) {
+  $('password').type = show ? 'text' : 'password';
+  $('password-visibility').textContent = show ? 'Hide' : 'Show';
+  $('password-visibility').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  $('password-visibility').setAttribute('aria-pressed', String(show));
+}
+
+// Human check (Cloudflare Turnstile, FIAM-03 III). Inert unless the server
+// reports state "enforced" with a site key; then the CSP allows
+// challenges.cloudflare.com for script and frame only. Tokens are single-use:
+// each protected request gets a fresh one, and the widget is reset after use.
+const human = { siteKey: null, ready: null, widgets: {} };
+function loadTurnstile() {
+  if (human.ready) return human.ready;
+  human.ready = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true; s.onload = () => resolve(window.turnstile); s.onerror = () => reject(new Error('The human check could not load. Check your connection and try again.'));
+    document.head.append(s);
+  });
+  return human.ready;
+}
+async function humanToken(container, action) {
+  if (!human.siteKey) return undefined;
+  const ts = await loadTurnstile();
+  const el = $(container); el.hidden = false;
+  const w = human.widgets[container];
+  if (!w || w.action !== action) {
+    if (w) ts.remove(w.id);
+    human.widgets[container] = { action, id: ts.render(el, { sitekey: human.siteKey, action }) };
+  }
+  const { id } = human.widgets[container];
+  for (let i = 0; i < 240; i++) { // up to 60 s, for an interactive check
+    const t = ts.getResponse(id);
+    if (t) return t;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error('Complete the human check, then try again.');
+}
+function humanReset(container) {
+  const w = human.widgets[container];
+  if (w && window.turnstile) window.turnstile.reset(w.id);
+}
+async function initHumanCheck() {
+  try {
+    const c = await api('/accounts/v1/config');
+    if (c?.turnstile?.state === 'enforced' && c.turnstile.siteKey) { human.siteKey = c.turnstile.siteKey; await loadTurnstile(); }
+  } catch { /* the server enforces; a missing token is refused there */ }
+}
+
+// Recovery: the key goes straight from the field into one POST body. It is never
+// stored, logged, put in a URL or kept in state, and the form is cleared at once.
+async function onRecover(e) {
+  e.preventDefault();
+  const form = $('recover-form');
+  const key = $('recover-key').value.replace(/\s+/g, '');
+  const next = $('recover-password').value;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(key)) { msg($('recover-msg'), 'A recovery key is 43 letters, digits, hyphens and underscores. Check for a missing or extra character.', 'err'); $('recover-key').focus(); return; }
+  if (next !== $('recover-confirm').value) { msg($('recover-msg'), 'The new passwords do not match.', 'err'); $('recover-confirm').focus(); return; }
+  const btn = $('recover-submit'); btn.disabled = true;
+  msg($('recover-msg'), 'Resetting your password…');
+  try {
+    const turnstileToken = await humanToken('turnstile-recover', 'recover');
+    await api('/accounts/v1/recover-password', { method: 'POST', body: { recoveryKey: key, newPassword: next, turnstileToken } });
+    form.reset();
+    history.replaceState(null, '', location.pathname);
+    setMode('signin');
+    msg($('auth-msg'), 'Your password has been reset and every device was signed out. Sign in with your new password. Your recovery key has now been used; create a new one in Account security.', 'ok');
+    $('username').focus();
+  } catch (err) {
+    $('recover-key').value = '';
+    const text = err.code === 'invalid_recovery_key' ? 'That recovery key is not valid or has already been used.'
+      : err.code === 'not_found' || err.code === 'http_404' ? 'Account recovery is not available on this server yet.' : err.message;
+    msg($('recover-msg'), text, 'err');
+  } finally { humanReset('turnstile-recover'); btn.disabled = false; }
 }
 
 async function onAuth(e) {
@@ -91,15 +185,18 @@ async function onAuth(e) {
   btn.disabled = true;
   msg($('auth-msg'), state.mode === 'signup' ? 'Creating your account…' : 'Signing in…');
   try {
-    if (state.mode === 'signup') await api('/accounts/v1/register', { method: 'POST', body: { username, password } });
-    const s = await api('/accounts/v1/login', { method: 'POST', body: { username, password } });
+    if (state.mode === 'signup') {
+      const turnstileToken = await humanToken('turnstile-auth', 'register');
+      await api('/accounts/v1/register', { method: 'POST', body: { username, password, turnstileToken } });
+    }
+    const s = await api('/accounts/v1/login', { method: 'POST', body: { username, password, turnstileToken: await humanToken('turnstile-auth', 'login') } });
     state.token = s.token; state.user = s.username;
     sessionStorage.setItem('bs.token', s.token); sessionStorage.setItem('bs.user', s.username);
     $('password').value = '';
     await enterStudio();
   } catch (err) {
     msg($('auth-msg'), `${err.message}`, 'err');
-  } finally { btn.disabled = false; }
+  } finally { humanReset('turnstile-auth'); btn.disabled = false; }
 }
 
 let signingOut = false;
@@ -136,15 +233,92 @@ async function refreshSessions() {
   const list = $('security-sessions');
   list.replaceChildren();
   for (const s of result.sessions) {
-    list.append(el('li', { textContent: (s.current ? 'Current session — ' : 'Other session — ') +
-      'Expires ' + new Date(s.expiresAt).toLocaleString() }));
+    list.append(el('li', { className: s.current ? 'current' : '' },
+      el('b', { textContent: s.current ? 'This browser' : 'Another session' }),
+      el('span', { textContent: `Expires ${new Date(s.expiresAt).toLocaleString()}` })));
   }
+}
+
+const SCOPE_TEXT = { 'booksmith:read': 'Read your books', 'booksmith:write': 'Write and edit your books', 'booksmith:export': 'Export your books' };
+async function refreshAccount() {
+  const me = await api('/accounts/v1/me');
+  if (signingOut || !$('security-dialog').open) return;
+  $('security-account').textContent = `Signed in as ${me.username}${me.createdAt ? ` · member since ${new Date(me.createdAt).toLocaleDateString()}` : ''}`;
+  const apps = $('security-apps'); apps.replaceChildren();
+  apps.append(el('li', {}, el('b', { textContent: 'Booksmith AI' }),
+    el('span', { textContent: (me.scopes || []).map((x) => SCOPE_TEXT[x] || x).join(' · ') || 'No permissions' })));
+  showRecoveryStatus(me.recoveryKey);
+}
+function showRecoveryStatus(rk) {
+  const chip = $('recovery-state');
+  const supported = !!rk && typeof rk.enrolled === 'boolean';
+  $('recovery-form').hidden = !supported || !$('recovery-reveal').hidden;
+  if (!supported) { chip.textContent = 'Not yet available'; chip.className = 'state'; return; }
+  chip.textContent = rk.enrolled ? `Set up${rk.createdAt ? ` ${new Date(rk.createdAt).toLocaleDateString()}` : ''}` : 'Not set up';
+  chip.className = rk.enrolled ? 'state on' : 'state warn';
+  $('recovery-enroll').textContent = rk.enrolled ? 'Replace recovery key' : 'Create a recovery key';
+  $('recovery-revoke').hidden = !rk.enrolled;
+}
+function clearRecoveryReveal() {
+  $('recovery-key').textContent = '';
+  setKeyShown(false);
+  $('recovery-reveal').hidden = true;
+}
+// The key is disclosed only when the author asks; focus then moves to it so a
+// screen reader reads it on request, never as an unsolicited announcement.
+function setKeyShown(show) {
+  $('recovery-key').hidden = !show; $('recovery-key-hint').hidden = show;
+  $('recovery-show').textContent = show ? 'Hide key' : 'Show key';
+  $('recovery-show').setAttribute('aria-expanded', String(show));
+}
+async function onRecoveryKey(e) {
+  e.preventDefault();
+  if (securityPending || signingOut) return;
+  const form = e.currentTarget;
+  const op = e.submitter?.value === 'revoke' ? 'revoke' : 'enroll';
+  const password = new FormData(form).get('password');
+  form.reset();
+  securityPending = true;
+  try {
+    if (op === 'enroll') {
+      const out = await api('/accounts/v1/enroll-recovery-key', { method: 'POST', body: { password } });
+      $('recovery-key').textContent = out.recoveryKey;
+      setKeyShown(false);
+      $('recovery-reveal').hidden = false; form.hidden = true;
+      msg($('security-message'), 'A new recovery key was created. Any earlier key no longer works.', 'ok');
+      $('recovery-show').focus();
+    } else {
+      await api('/accounts/v1/revoke-recovery-key', { method: 'POST', body: { password } });
+      msg($('security-message'), 'Your recovery key was removed. Without one, a forgotten password cannot be recovered.', 'ok');
+    }
+    await refreshAccount();
+  } catch (err) {
+    msg($('security-message'), err.code === 'http_404' || err.code === 'not_found' ? 'Recovery keys are not available on this server yet.' : err.message, 'err');
+  } finally { securityPending = false; }
+}
+async function onDeleteAccount(e) {
+  e.preventDefault();
+  if (securityPending || signingOut) return;
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  form.reset();
+  if (String(data.get('confirmName')).trim().toLowerCase() !== state.user) { msg($('security-message'), 'Type your username exactly to confirm deletion.', 'err'); return; }
+  securityPending = true;
+  const buttons = [...$('security-dialog').querySelectorAll('button')];
+  buttons.forEach((b) => { b.disabled = true; });
+  try {
+    await api('/accounts/v1/delete', { method: 'POST', body: { password: data.get('password') } });
+    signOut(true, 'Your account and all of its manuscripts were deleted.');
+  } catch (err) {
+    msg($('security-message'), err.message, 'err');
+    buttons.forEach((b) => { b.disabled = false; });
+  } finally { securityPending = false; }
 }
 
 async function openSecurity() {
   msg($('security-message'), '');
   $('security-dialog').showModal();
-  try { await refreshSessions(); }
+  try { await Promise.all([refreshSessions(), refreshAccount()]); }
   catch (err) { msg($('security-message'), err.message, 'err'); }
 }
 
@@ -195,7 +369,8 @@ async function securitySubmit(e, change) {
 async function enterStudio() {
   await mcp('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'booksmith-web', version: '1.0.0' } });
   await api('/mcp/booksmith', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
-  $('auth').hidden = true; $('studio').hidden = false; $('who').hidden = false; $('focus-toggle').hidden = false;
+  $('auth').hidden = true; $('welcome').hidden = true; $('studio').hidden = false; $('who').hidden = false; $('focus-toggle').hidden = false;
+  document.body.dataset.view = 'studio'; document.title = 'Booksmith AI — the author’s studio';
   $('who-name').textContent = `Signed in as ${state.user}`;
   await loadBooks();
   setRoom(state.chapter ? 'desk' : 'library');
@@ -414,14 +589,14 @@ async function sendChat(text) {
 async function boot() {
   $('tab-signup').addEventListener('click', () => setMode('signup'));
   $('tab-signin').addEventListener('click', () => setMode('signin'));
-  $('auth-form').addEventListener('submit', onAuth);
-  $('password-visibility').addEventListener('click', () => {
-    const field = $('password');
-    const show = field.type === 'password';
-    field.type = show ? 'text' : 'password';
-    $('password-visibility').textContent = show ? 'Hide password' : 'Show password';
-    $('password-visibility').setAttribute('aria-pressed', String(show));
+  document.querySelector('#auth .tabs').addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 'signin' : e.key === 'End' ? 'signup' : (state.mode === 'signin' ? 'signup' : 'signin');
+    setMode(next); $(next === 'signin' ? 'tab-signin' : 'tab-signup').focus();
   });
+  $('auth-form').addEventListener('submit', onAuth);
+  $('password-visibility').addEventListener('click', () => setReveal($('password').type === 'password'));
   $('password-generate').addEventListener('click', () => {
     if (state.mode !== 'signup') return;
     try {
@@ -429,26 +604,66 @@ async function boot() {
       const bytes = crypto.getRandomValues(new Uint8Array(24));
       const field = $('password');
       field.value = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');
-      field.type = 'password';
-      $('password-visibility').textContent = 'Show password';
-      $('password-visibility').setAttribute('aria-pressed', 'false');
-      $('password-help').textContent = 'Secure password generated. Save it in your password manager before signing up.';
+      setReveal(false);
+      $('password-help').textContent = 'Strong password suggested. Save it in your password manager before you create the account.';
       field.dispatchEvent(new Event('input', { bubbles: true }));
       field.focus();
     } catch {
       $('password-help').textContent = 'Secure password generation is unavailable. Use your password manager instead.';
     }
   });
+  setMode('signup');
   if ((location.pathname.replace(/\/+$/, '') || '/') === '/login') setMode('signin');
+  // Fragments only choose a panel; they never carry credentials.
+  const panelFromHash = () => {
+    if ($('auth').hidden) return;
+    if (location.hash === '#recover') setMode('recover');
+    else if (location.hash === '#create') setMode('signup');
+    else if (location.hash === '#signin') setMode('signin');
+  };
+  panelFromHash();
+  addEventListener('hashchange', panelFromHash);
+  // Booksmith's own front door: visitors arriving at / without a session see the
+  // studio first; the Federation sign-in lives at /login.
+  if (!state.token && (location.pathname.replace(/\/+$/, '') || '/') === '/' && !location.hash) {
+    $('auth').hidden = true; $('welcome').hidden = false;
+    document.body.dataset.view = 'welcome'; document.title = 'Booksmith AI — write the book only you can write';
+  }
   const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
   if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
   $('security-open').addEventListener('click', openSecurity);
-  $('security-close').addEventListener('click', () => { if (!securityPending) $('security-dialog').close(); });
-  $('security-dialog').addEventListener('cancel', e => { if (securityPending) e.preventDefault(); });
+  const keyStillShown = () => !$('recovery-reveal').hidden;
+  const guardKey = () => { msg($('security-message'), 'Save your recovery key first, then choose “I have saved it”.', 'err'); $('recovery-done').focus(); };
+  $('security-close').addEventListener('click', () => { if (securityPending) return; if (keyStillShown()) return guardKey(); $('security-dialog').close(); });
+  $('security-dialog').addEventListener('cancel', e => { if (securityPending || keyStillShown()) { e.preventDefault(); if (keyStillShown()) guardKey(); } });
   $('security-dialog').addEventListener('close', () => {
     ++sessionListRequest;
-    $('security-revoke').reset(); $('security-password').reset(); $('security-sessions').replaceChildren();
+    clearRecoveryReveal();
+    for (const f of ['security-revoke', 'security-password', 'recovery-form', 'delete-form']) $(f).reset();
+    $('security-sessions').replaceChildren(); $('security-apps').replaceChildren();
   });
+  $('recovery-form').addEventListener('submit', onRecoveryKey);
+  $('recovery-show').addEventListener('click', () => {
+    const show = $('recovery-key').hidden;
+    setKeyShown(show);
+    if (show) $('recovery-key').focus();
+  });
+  $('delete-form').addEventListener('submit', onDeleteAccount);
+  $('recovery-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('recovery-key').textContent); msg($('security-message'), 'Copied. Paste it into your password manager now, then clear your clipboard.', 'ok'); }
+    catch { msg($('security-message'), 'Copying is not available here. Select the key and copy it by hand.', 'err'); }
+  });
+  $('recovery-done').addEventListener('click', () => { clearRecoveryReveal(); $('recovery-form').hidden = false; msg($('security-message'), 'Recovery key set up. Keep it somewhere safe.', 'ok'); });
+  $('recover-form').addEventListener('submit', onRecover);
+  $('recover-open').addEventListener('click', () => { setMode('recover'); msg($('auth-msg'), ''); $('recover-key').focus(); });
+  $('recover-cancel').addEventListener('click', () => { history.replaceState(null, '', location.pathname); setMode('signin'); $('username').focus(); });
+  for (const b of document.querySelectorAll('[data-reveal]')) b.addEventListener('click', () => {
+    const f = $(b.dataset.reveal); const show = f.type === 'password';
+    f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show';
+    b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${b.dataset.revealLabel || 'password'}`);
+  });
+  // Pages restored from the back/forward cache come back masked too.
+  addEventListener('pageshow', () => { resetReveals(document); setReveal(false); });
   $('security-revoke').addEventListener('submit', e => securitySubmit(e, false));
   $('security-password').addEventListener('submit', e => securitySubmit(e, true));
   $('signout').addEventListener('click', () => {
@@ -492,6 +707,7 @@ async function boot() {
   addEventListener('beforeunload', (e) => { if (state.token && isDirty()) e.preventDefault(); });
   $('mcp-url').textContent = `${location.origin}/mcp/booksmith`;
   api('/health').then((h) => { $('build').textContent = `Build ${String(h.sourceCommit).slice(0, 12)} · ${h.mcp.tools} MCP tools · ${h.protocol}`; }).catch(() => {});
+  initHumanCheck();
   if (state.token) { try { await enterStudio(); } catch { signOut(true); } }
 }
 boot();
