@@ -43,6 +43,13 @@ class PublicLegalPages(unittest.TestCase):
                     self.assertTrue(any(t == "a" and a.get("href") == "#main" for t, a in tags))
                     self.assertFalse(any(t in ("script", "iframe", "form") for t, _ in tags))
                     self.assertTrue(any(t == "link" and a.get("rel") == "canonical" and a.get("href") == f"https://aifreedomtrust.com/{route}/" for t, a in tags))
+                    self.assertTrue(any(t == "aside" and a.get("aria-label") == "In plain language" for t, a in tags))
+                    self.assertTrue(any(t == "details" and a.get("class") == "contents" for t, a in tags))
+                    ids = [a.get("id") for t, a in tags if t == "h2"]
+                    self.assertTrue(all(ids))
+                    self.assertEqual(len(ids), len(set(ids)))
+                    for section_id in ids:
+                        self.assertTrue(any(t == "a" and a.get("href") == f"#{section_id}" for t, a in tags))
                     for target in ROUTES:
                         self.assertTrue(any(t == "a" and a.get("href") == f"../{target}/" for t, a in tags))
             locations = {x.text for x in ElementTree.parse(out / "sitemap.xml").iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")}
