@@ -14,7 +14,7 @@ function makeStorage() {
   const sql = {
     exec(query, ...args) {
       const stmt = db.prepare(query);
-      if (/^SELECT/i.test(query)) return { toArray: () => stmt.all(...args) };
+      if (/^\s*(SELECT|PRAGMA)/i.test(query)) return { toArray: () => stmt.all(...args) };
       stmt.run(...args);
       return { toArray: () => [] };
     },
@@ -290,4 +290,57 @@ test('purge removes author content and retains deny marker across restart', asyn
   assert.deepEqual(restarted.purge(), {purged:true,tombstoned:true,remaining:0});
   other.assertActive();
   assert.equal(other.purgeSummary().books,1);
+});
+
+// Fault injection (independent review of www #101): a purge interrupted part
+// way through must roll back completely, leave no deny marker, and succeed on
+// retry; a request that arrives after erasure must be refused, never recreate data.
+function faultyStorage(failOn) {
+  const base = makeStorage();
+  let armed = true;
+  return {
+    sql: { exec(query, ...args) {
+      if (armed && failOn.test(query)) { armed = false; throw new Error('injected storage fault'); }
+      return base.sql.exec(query, ...args);
+    } },
+    transactionSync: base.transactionSync,
+  };
+}
+
+test('fault injection: interrupted purge rolls back and a retry erases everything', async () => {
+  const storage = faultyStorage(/^DELETE FROM figures_v1/);
+  const logic = new WorkspaceLogic(storage);
+  const book = await executeTool(findTool('booksmith.create_book'), logic, { title: 'Fault fixture' }, FULL_SCOPES);
+  const slug = book.structuredContent.slug;
+  await executeTool(findTool('booksmith.create_chapter'), logic, { bookSlug: slug, title: 'One', text: 'Synthetic text' }, FULL_SCOPES);
+  await executeTool(findTool('booksmith.add_source'), logic, { bookSlug: slug, title: 'Notes', text: 'Synthetic source' }, FULL_SCOPES);
+  const before = logic.purgeSummary();
+  assert.throws(() => logic.purge(), /injected storage fault/);
+  assert.deepEqual(logic.purgeSummary(), before, 'partial deletes must roll back');
+  logic.assertActive(); // no deny marker after a failed purge
+  assert.deepEqual(logic.purge(), { purged: true, tombstoned: true, remaining: 0 });
+  for (const n of Object.values(logic.purgeSummary())) assert.equal(n, 0);
+});
+
+test('fault injection: a stale authorized request after erasure cannot resurrect data', async () => {
+  const storage = makeStorage();
+  const logic = new WorkspaceLogic(storage);
+  await executeTool(findTool('booksmith.create_book'), logic, { title: 'Before erasure' }, FULL_SCOPES);
+  logic.purge();
+  const restarted = new WorkspaceLogic(storage);
+  assert.throws(() => restarted.assertActive(), (e) => e.status === 410 && e.code === 'workspace_erased');
+  // Even if a caller skipped the guard, the tombstone survives and a second purge stays clean.
+  assert.deepEqual(restarted.purge(), { purged: true, tombstoned: true, remaining: 0 });
+  for (const n of Object.values(restarted.purgeSummary())) assert.equal(n, 0);
+});
+
+test('purge covers every declared workspace table', () => {
+  const storage = makeStorage();
+  const logic = new WorkspaceLogic(storage);
+  const declared = storage.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").toArray().map((r) => r.name).sort();
+  logic.purge();
+  for (const table of declared) {
+    const n = storage.sql.exec(`SELECT COUNT(*) AS n FROM ${table}`).toArray()[0].n;
+    assert.equal(n, table === 'workspace_purge_v1' ? 1 : 0, `${table} not erased`);
+  }
 });

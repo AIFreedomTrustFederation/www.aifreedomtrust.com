@@ -11,7 +11,7 @@ function makeStorage() {
   const sql = {
     exec(query, ...args) {
       const stmt = db.prepare(query);
-      if (/^SELECT/i.test(query)) return { toArray: () => stmt.all(...args) };
+      if (/^\s*(SELECT|PRAGMA)/i.test(query)) return { toArray: () => stmt.all(...args) };
       stmt.run(...args);
       return { toArray: () => [] };
     },
@@ -32,7 +32,9 @@ function setup() {
   const clock = () => now;
   const uuid = () => `id-${String(++n).padStart(4, '0')}`;
   const mail = new TestEmailSender();
-  const store = new AccountsLogic(makeStorage(), { clock, uuid, iterations: 100000, ttlMs: 12 * 3600000, emailSender: mail, emailBaseUrl: 'https://mail.example.test' });
+  const storage = makeStorage();
+  const config = { clock, uuid, iterations: 100000, ttlMs: 12 * 3600000, emailSender: mail, emailBaseUrl: 'https://mail.example.test' };
+  const store = new AccountsLogic(storage, config);
   // FIAM-03 registration requires a verified email. The test helper keeps the
   // existing unit-test intent (account + login) by completing the verification
   // step through the same test double; the adversarial flows are covered in
@@ -50,7 +52,9 @@ function setup() {
     return { ...result, username, accountId: row?.id ?? null, email };
   }
   return {
-    store, mail, clock, uuid,
+    store, mail, clock, uuid, storage,
+    // A fresh AccountsLogic over the same durable storage (DO restart/eviction).
+    reopen() { return new AccountsLogic(storage, config); },
     advance(ms) { now += ms; },
     register,
     async login(username, password) { return store.login({ username, password }); },
@@ -379,42 +383,105 @@ test('me reports recovery-key status without exposing the key or its digest', as
 });
 
 test('erasure queue persists through transient failures and store re-instantiation', async () => {
-  const storage = makeStorage();
-  let now = 1700000000000;
-  const config = { clock: () => now, iterations: 100000 };
-  let store = new AccountsLogic(storage, config);
-  const account = await store.register({username: 'erase-retry', password: 'strong-password-123'}, '203.0.113.8');
-  const other = await store.register({username: 'other-author', password: 'another-password-123'}, '203.0.113.9');
-  const session = await store.login({username: 'erase-retry', password: 'strong-password-123'});
-  const otherSession = await store.login({username: 'other-author', password: 'another-password-123'});
-  await assert.rejects(() => store.delete(session.token, {password:'strong-password-123'}, async () => { throw new Error('alarm unavailable'); }), /alarm unavailable/);
-  assert.equal((await store.authorize(session.token)).accountId, account.accountId);
-  assert.equal(store.hasPendingPurges(), false);
+  const s = setup();
+  const account = await s.register('erase-retry', 'strong-password-123');
+  const other = await s.register('other-author', 'another-password-123');
+  const session = await s.login('erase-retry', 'strong-password-123');
+  const otherSession = await s.login('other-author', 'another-password-123');
+  // Fault: the alarm cannot be scheduled -> nothing is committed, account stays usable.
+  await assert.rejects(() => s.store.delete(session.token, { password: 'strong-password-123' }, async () => { throw new Error('alarm unavailable'); }), /alarm unavailable/);
+  assert.equal((await s.store.authorize(session.token)).accountId, account.accountId);
+  assert.equal(s.store.hasPendingPurges(), false);
   let scheduled = false;
-  const deleted = await store.delete(session.token, {password:'strong-password-123'}, async () => { scheduled = true; });
+  const deleted = await s.store.delete(session.token, { password: 'strong-password-123' }, async () => { scheduled = true; });
   assert.equal(scheduled, true);
   assert.equal(deleted.workspacePurge, 'pending');
-  assert.deepEqual(store.duePurges(), [account.accountId]);
-  store.deferPurge(account.accountId);
-  assert.deepEqual(store.duePurges(), []);
-  store = new AccountsLogic(storage, config);
+  assert.deepEqual(s.store.duePurges(), [account.accountId]);
+  // Fault: purge failed -> backoff, not due yet; survives a restart.
+  s.store.deferPurge(account.accountId);
+  assert.deepEqual(s.store.duePurges(), []);
+  let store = s.reopen();
   assert.equal(store.hasPendingPurges(), true);
-  now += 60000;
+  s.advance(60000);
   assert.deepEqual(store.duePurges(), [account.accountId]);
-  await assert.rejects(() => store.authorize(session.token), e => e.code === 'account_deleted');
+  await assert.rejects(() => store.authorize(session.token), (e) => e.code === 'account_deleted');
   assert.equal((await store.authorize(otherSession.token)).accountId, other.accountId);
   store.confirmPurge(account.accountId);
   assert.equal(store.hasPendingPurges(), false);
-  store = new AccountsLogic(storage, config);
+  store = s.reopen();
   assert.deepEqual(store.duePurges(), []);
 });
 
 test('previously disabled accounts are backfilled but active accounts are not', async () => {
-  const storage = makeStorage();
-  let store = new AccountsLogic(storage, {iterations:100000});
-  const old = await store.register({username:'old-delete',password:'strong-password-123'},'203.0.113.8');
-  await store.register({username:'still-active',password:'strong-password-456'},'203.0.113.8');
-  storage.sql.exec('UPDATE accounts_v1 SET deleted_at = ? WHERE id = ?', '2026-01-01T00:00:00Z', old.accountId);
-  store = new AccountsLogic(storage, {iterations:100000});
-  assert.deepEqual(store.duePurges(), [old.accountId]);
+  const s = setup();
+  const old = await s.register('old-delete', 'strong-password-123');
+  await s.register('still-active', 'strong-password-456');
+  s.storage.sql.exec('UPDATE accounts_v1 SET deleted_at = ? WHERE id = ?', '2026-01-01T00:00:00Z', old.accountId);
+  assert.deepEqual(s.reopen().duePurges(), [old.accountId]);
+});
+
+test('fault injection: retry backoff grows, caps at one hour and never schedules other authors', async () => {
+  const s = setup();
+  const a = await s.register('backoff-a', 'strong-password-aaa');
+  await s.register('backoff-b', 'strong-password-bbb');
+  const sa = await s.login('backoff-a', 'strong-password-aaa');
+  await s.store.delete(sa.token, { password: 'strong-password-aaa' });
+  const waits = [];
+  for (let i = 0; i < 9; i++) {
+    s.store.deferPurge(a.accountId);
+    const row = s.store.sql.exec('SELECT attempts, next_attempt_ms FROM workspace_erasure_v1 WHERE account_id = ?', a.accountId).toArray()[0];
+    waits.push(row.next_attempt_ms - s.clock());
+    assert.equal(row.attempts, i + 1);
+  }
+  assert.deepEqual(waits.slice(0, 3), [60000, 120000, 240000]);
+  assert.ok(waits.every((w) => w <= 3600000) && waits.at(-1) === 3600000);
+  s.advance(3600000);
+  assert.deepEqual(s.store.duePurges(), [a.accountId]);
+  // Defer/confirm on an unknown or other account is a no-op.
+  s.store.deferPurge('not-an-account');
+  s.store.confirmPurge('not-an-account');
+  assert.equal(s.store.sql.exec('SELECT COUNT(*) AS n FROM workspace_erasure_v1').toArray()[0].n, 1);
+});
+
+test('concurrent duplicate deletions commit exactly one erasure request', async () => {
+  const s = setup();
+  const a = await s.register('dup-delete', 'strong-password-dup');
+  const session = await s.login('dup-delete', 'strong-password-dup');
+  const results = await Promise.allSettled([
+    s.store.delete(session.token, { password: 'strong-password-dup' }),
+    s.store.delete(session.token, { password: 'strong-password-dup' }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const rejected = results.find((r) => r.status === 'rejected');
+  assert.ok(rejected && rejected.reason.status === 401, 'second delete must be refused, not crash');
+  assert.deepEqual(s.store.duePurges(), [a.accountId]);
+});
+
+test('deletion clears personal account data, email links and the mail destination; tombstone stays minimal', async () => {
+  const s = setup();
+  let forgotten = [];
+  s.mail.forget = async (email) => { forgotten.push(email); };
+  const a = await s.register('pii-author', 'strong-password-pii');
+  const b = await s.register('pii-neighbour', 'strong-password-nbr');
+  const session = await s.login('pii-author', 'strong-password-pii');
+  // A pending email-change link holds the target address.
+  s.store.sql.exec("INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES('h', ?, 'change_email', 'next@example.test', '2026-01-01T00:00:00Z', ?)", a.accountId, s.clock() + 3600000);
+  await s.store.delete(session.token, { password: 'strong-password-pii' });
+  const row = s.store.sql.exec('SELECT username, email, email_verified_at, password_hash, salt, deleted_at FROM accounts_v1 WHERE id = ?', a.accountId).toArray()[0];
+  assert.equal(row.username, 'pii-author');
+  assert.equal(row.email, null);
+  assert.equal(row.email_verified_at, null);
+  assert.equal(row.password_hash, '');
+  assert.equal(row.salt, '');
+  assert.ok(row.deleted_at);
+  assert.equal(s.store.sql.exec('SELECT COUNT(*) AS n FROM email_tokens_v1 WHERE account_id = ?', a.accountId).toArray()[0].n, 0);
+  assert.deepEqual(forgotten, [a.email]);
+  // The neighbour is untouched and can still sign in.
+  const nb = s.store.sql.exec('SELECT email, password_hash FROM accounts_v1 WHERE id = ?', b.accountId).toArray()[0];
+  assert.equal(nb.email, b.email);
+  assert.ok(nb.password_hash.length > 0);
+  assert.ok((await s.login('pii-neighbour', 'strong-password-nbr')).token);
+  // The erased account cannot sign in or be re-registered under the same username.
+  await assert.rejects(() => s.login('pii-author', 'strong-password-pii'));
+  await assert.rejects(() => s.register('pii-author', 'strong-password-new', { email: 'fresh@example.test' }));
 });
