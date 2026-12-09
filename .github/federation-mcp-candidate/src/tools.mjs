@@ -299,6 +299,13 @@ const TOOLS = [
 
 export const TOOL_NAMES = Object.freeze(TOOLS.map((t) => t.name));
 
+// Mutations that may overwrite, discard, remove or replace existing information.
+// Mixed citation operations use the conservative destructive classification.
+const DESTRUCTIVE_TOOLS = new Set([
+  'booksmith.save_chapter', 'booksmith.accept_revision', 'booksmith.reject_revision',
+  'booksmith.manage_citations', 'booksmith.attach_figure_image',
+]);
+
 export function toolsList() {
   return TOOLS.map((t) => ({
     name: t.name,
@@ -308,6 +315,10 @@ export function toolsList() {
     annotations: {
       title: t.title,
       readOnlyHint: t.readOnly === true,
+      destructiveHint: DESTRUCTIVE_TOOLS.has(t.name),
+      // The handlers are confined to the authenticated workspace and do not
+      // fetch external URLs or publish to outside services.
+      openWorldHint: false,
       requiredScopes: t.scopes,
     },
   }));
