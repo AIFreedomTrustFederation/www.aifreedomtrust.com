@@ -377,3 +377,44 @@ test('me reports recovery-key status without exposing the key or its digest', as
   await s.store.revokeRecoveryKey(session.token, { password: pw });
   assert.equal((await s.store.me(session.token)).recoveryKey.enrolled, false);
 });
+
+test('erasure queue persists through transient failures and store re-instantiation', async () => {
+  const storage = makeStorage();
+  let now = 1700000000000;
+  const config = { clock: () => now, iterations: 100000 };
+  let store = new AccountsLogic(storage, config);
+  const account = await store.register({username: 'erase-retry', password: 'strong-password-123'}, '203.0.113.8');
+  const other = await store.register({username: 'other-author', password: 'another-password-123'}, '203.0.113.9');
+  const session = await store.login({username: 'erase-retry', password: 'strong-password-123'});
+  const otherSession = await store.login({username: 'other-author', password: 'another-password-123'});
+  await assert.rejects(() => store.delete(session.token, {password:'strong-password-123'}, async () => { throw new Error('alarm unavailable'); }), /alarm unavailable/);
+  assert.equal((await store.authorize(session.token)).accountId, account.accountId);
+  assert.equal(store.hasPendingPurges(), false);
+  let scheduled = false;
+  const deleted = await store.delete(session.token, {password:'strong-password-123'}, async () => { scheduled = true; });
+  assert.equal(scheduled, true);
+  assert.equal(deleted.workspacePurge, 'pending');
+  assert.deepEqual(store.duePurges(), [account.accountId]);
+  store.deferPurge(account.accountId);
+  assert.deepEqual(store.duePurges(), []);
+  store = new AccountsLogic(storage, config);
+  assert.equal(store.hasPendingPurges(), true);
+  now += 60000;
+  assert.deepEqual(store.duePurges(), [account.accountId]);
+  await assert.rejects(() => store.authorize(session.token), e => e.code === 'account_deleted');
+  assert.equal((await store.authorize(otherSession.token)).accountId, other.accountId);
+  store.confirmPurge(account.accountId);
+  assert.equal(store.hasPendingPurges(), false);
+  store = new AccountsLogic(storage, config);
+  assert.deepEqual(store.duePurges(), []);
+});
+
+test('previously disabled accounts are backfilled but active accounts are not', async () => {
+  const storage = makeStorage();
+  let store = new AccountsLogic(storage, {iterations:100000});
+  const old = await store.register({username:'old-delete',password:'strong-password-123'},'203.0.113.8');
+  await store.register({username:'still-active',password:'strong-password-456'},'203.0.113.8');
+  storage.sql.exec('UPDATE accounts_v1 SET deleted_at = ? WHERE id = ?', '2026-01-01T00:00:00Z', old.accountId);
+  store = new AccountsLogic(storage, {iterations:100000});
+  assert.deepEqual(store.duePurges(), [old.accountId]);
+});
