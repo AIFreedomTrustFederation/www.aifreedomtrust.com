@@ -62,6 +62,17 @@ async function signupAndVerify(page, user) {
   await page.waitForSelector('#verify-pending:not([hidden])');
   check('registration requires email verification before studio access', await page.locator('#studio').isHidden());
   const link = await capture.takeLink(email, 'verify-email', base);
+  if (user === users[0]) {
+    // The sign-up "Resend verification email" button must call the resend API for
+    // the pending address and show the generic answer. Within the server's minimum
+    // resend interval no new link is issued, so the first link stays valid.
+    const resent = page.waitForResponse((r) => r.url().endsWith('/accounts/v1/resend-verification') && r.request().method() === 'POST');
+    await page.click('#verify-resend');
+    const response = await resent;
+    const sentBody = JSON.parse(response.request().postData() || '{}');
+    await page.waitForFunction(() => /new link has been sent/.test(document.querySelector('#auth-msg')?.textContent || ''));
+    check('sign-up resend button requests a new link for the pending address', response.status() === 202 && sentBody.email === email, response.status());
+  }
   user.lastVerificationAt = Date.now();
   // The token must never appear in CI error logs, screenshots or artifacts.
   try {

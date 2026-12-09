@@ -544,6 +544,36 @@ test('the UXI exposes the email verification, recovery and change controls', () 
   assert.ok(!html.includes('<b>Verified email and email recovery</b><span class="state">Not yet available</span>'));
 });
 
+test('the resend verification controls are wired to the resend API', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const html = readFileSync(join(root, 'ui/index.html'), 'utf8');
+  const js = readFileSync(join(root, 'ui/app.js'), 'utf8');
+  // Sign-up panel: #verify-resend has a click handler that posts the pending address.
+  assert.match(js, /\$\('verify-resend'\)\.addEventListener\('click', onVerifyResend\)/);
+  const handler = js.slice(js.indexOf('async function onVerifyResend'), js.indexOf('let signingOut'));
+  assert.ok(handler.length > 0, 'onVerifyResend is defined');
+  assert.match(handler, /const email = state\.pendingEmail;/);
+  assert.match(handler, /api\('\/accounts\/v1\/resend-verification', \{ method: 'POST', body: \{ email \} \}\)/);
+  assert.match(handler, /btn\.disabled = true/);
+  assert.match(handler, /finally \{ btn\.disabled = false; \}/);
+  // Account security: the resend submit button is identified by the event submitter
+  // (FormData(form) never contains the button), and it skips the password requirement.
+  const change = js.slice(js.indexOf('async function onEmailChange'), js.indexOf('async function onDeleteAccount'));
+  assert.match(change, /const resend = e\.submitter\?\.value === 'resend';/);
+  assert.match(change, /if \(resend\) \{\s*await api\('\/accounts\/v1\/resend-verification'/);
+  assert.doesNotMatch(change, /data\.get\('action'\)/);
+  assert.match(html, /<button type="submit" id="email-resend" name="action" value="resend" formnovalidate /);
+});
+
+test('FormData never carries the submit button, so the submitter decides the resend path', () => {
+  // Node's FormData mirrors the browser: a form's FormData has no submitter entry
+  // unless one is passed explicitly, which ui/app.js does not do.
+  const fd = new FormData();
+  fd.append('email', 'someone@example.test');
+  fd.append('password', '');
+  assert.equal(fd.get('action'), null);
+});
+
 test('registration and sends fail closed when public links are not configured', async () => {
   const s = setup({ emailBaseUrl: '' });
   await assert.rejects(() => s.register('no-link-user', OLD, 'nolink@example.test'), (e) => e.code === 'email_base_url_missing' && e.status === 503);

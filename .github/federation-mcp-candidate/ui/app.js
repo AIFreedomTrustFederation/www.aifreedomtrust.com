@@ -230,6 +230,22 @@ async function onAuth(e) {
   } finally { btn.disabled = false; }
 }
 
+// Sign-up "Resend verification email": asks for a fresh link for the address
+// just registered. The answer is generic whether or not a link was sent.
+async function onVerifyResend() {
+  const btn = $('verify-resend');
+  const email = state.pendingEmail;
+  if (!email) { msg($('auth-msg'), 'Create your account first, then resend the verification email.', 'err'); return; }
+  btn.disabled = true;
+  msg($('auth-msg'), 'Sending a new verification link…');
+  try {
+    const r = await api('/accounts/v1/resend-verification', { method: 'POST', body: { email } });
+    msg($('auth-msg'), (r && typeof r.message === 'string' && r.message) || 'If that address can receive a verification email, a new link has been sent.', 'ok');
+  } catch (err) {
+    msg($('auth-msg'), err.message, 'err');
+  } finally { btn.disabled = false; }
+}
+
 let signingOut = false;
 let securityPending = false;
 let sessionListRequest = 0;
@@ -330,13 +346,15 @@ async function onEmailChange(e) {
   if (securityPending || signingOut) return;
   const form = e.currentTarget;
   const data = new FormData(form);
+  // FormData(form) omits the submit button, so read which button was used from the event.
+  const resend = e.submitter?.value === 'resend';
   const email = String(data.get('email') || '').trim();
   if (!email) { msg($('security-message'), 'Enter an email address.', 'err'); return; }
   securityPending = true;
   const buttons = [...form.querySelectorAll('button')];
   buttons.forEach((b) => { b.disabled = true; });
   try {
-    if (data.get('action') === 'resend') {
+    if (resend) {
       await api('/accounts/v1/resend-verification', { method: 'POST', body: { email } });
       msg($('security-message'), 'Verification email sent if the address can receive it.', 'ok');
     } else {
@@ -728,6 +746,7 @@ async function boot() {
   $('recover-key-tab').addEventListener('click', () => setRecoverMode('key'));
   $('recover-email-tab').addEventListener('click', () => setRecoverMode('email'));
   $('recover-email-send').addEventListener('click', onRecoverEmail);
+  $('verify-resend').addEventListener('click', onVerifyResend);
   $('recover-open').addEventListener('click', () => { setMode('recover'); setRecoverMode('key'); msg($('auth-msg'), ''); $('recover-key').focus(); });
   $('recover-cancel').addEventListener('click', () => { history.replaceState(null, '', location.pathname); setMode('signin'); $('username').focus(); });
   for (const b of document.querySelectorAll('[data-reveal]')) b.addEventListener('click', () => {

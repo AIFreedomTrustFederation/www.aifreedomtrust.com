@@ -197,7 +197,7 @@
         <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
         <div class="sec-actions">
           <button type="submit">Send confirmation link</button>
-          <button type="submit" id="email-resend" name="action" value="resend" class="linkish" hidden>Resend verification email</button>
+          <button type="submit" id="email-resend" name="action" value="resend" formnovalidate class="linkish" hidden>Resend verification email</button>
         </div>
       </form>
       <p class="hint-line" id="email-change-msg" role="status" aria-live="polite"></p>
