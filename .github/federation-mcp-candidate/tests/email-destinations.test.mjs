@@ -120,14 +120,14 @@ test('no new destinations near the 200-address account limit, or with too many p
   assert.equal(busy.cf.calls.filter((c) => c.method === 'POST').length, 0);
 });
 
-test('unconfirmed destinations older than a day are pruned, freeing capacity', async () => {
+test('stale unconfirmed shared destinations are retained and still count against capacity', async () => {
   let now = T0;
   const g = gate({ clock: () => now });
   g.cf.seed(DESTINATION_MAX_PENDING, { verified: false, created: T0 });
   now = T0 + DESTINATION_PENDING_TTL_MS + 1000;
-  await assert.rejects(g.sender.send(msg('fresh@example.org')), (e) => e.code === 'email_destination_pending');
-  assert.equal(g.cf.rows.length, 1);
-  assert.equal(g.cf.rows[0].email, 'fresh@example.org');
+  await assert.rejects(g.sender.send(msg('fresh@example.org')), (e) => e.code === 'email_destination_busy');
+  assert.equal(g.cf.rows.length, DESTINATION_MAX_PENDING);
+  assert.equal(g.cf.calls.filter(c => c.method === 'DELETE' || c.method === 'POST').length, 0);
 });
 
 test('addresses Cloudflare cannot store (over 90 characters) are refused without an API write', async () => {
@@ -137,11 +137,12 @@ test('addresses Cloudflare cannot store (over 90 characters) are refused without
   assert.equal(cf.calls.length, 0);
 });
 
-test('forget removes the destination, is a no-op for unknown addresses and never throws', async () => {
+test('forget never deletes a pre-existing provider destination', async () => {
   const { cf, sender } = gate();
   cf.seed(1); const email = cf.rows[0].email;
-  assert.equal(await sender.forget(email), true);
-  assert.equal(cf.rows.length, 0);
+  assert.equal(await sender.forget(email), false);
+  assert.equal(cf.rows.length, 1);
+  assert.equal(cf.calls.filter(c => c.method === 'DELETE').length, 0);
   assert.equal(await sender.forget('nobody@example.org'), false);
   const broken = new VerifiedDestinationSender({ inner: new TestEmailSender(), destinations: new CloudflareDestinations({ accountId: ACCOUNT, token: TOKEN, fetchImpl: async () => { throw new Error('network'); } }), log: () => {} });
   assert.equal(await broken.forget(email), false);
@@ -195,7 +196,7 @@ function accounts() {
 }
 const tokenFrom = (m, prefix) => decodeURIComponent(new URL(m.url).hash.match(new RegExp(`^#${prefix}=(.+)$`))[1]);
 
-test('sign-up -> Cloudflare confirmation -> resend -> our link -> verified -> delete removes the destination', async () => {
+test('sign-up -> Cloudflare confirmation -> resend -> our link -> verified -> account deletion retains shared destination', async () => {
   const a = accounts();
   const errors = [];
   const origError = console.error; console.error = (...x) => errors.push(JSON.stringify(x));
@@ -222,12 +223,13 @@ test('sign-up -> Cloudflare confirmation -> resend -> our link -> verified -> de
     const s = await a.store.login({ username: 'founder', password: 'correct horse battery staple' });
     assert.ok(s.token);
     await a.store.delete(s.token, { password: 'correct horse battery staple' });
-    assert.equal(a.cf.rows.length, 0);
+    assert.equal(a.cf.rows.length, 1);
+    assert.equal(a.cf.calls.filter(c => c.method === 'DELETE').length, 0);
   } finally { console.error = origError; }
   for (const line of errors) assert.doesNotMatch(line, /founder@|example\.org/i);
 });
 
-test('confirming an email change retires the old destination address', async () => {
+test('confirming an email change retains provider destinations without exclusive ownership', async () => {
   const a = accounts();
   await a.store.register({ username: 'mem1', password: 'correct horse battery staple', email: 'old@example.org' }, '198.51.100.4');
   a.cf.verify('old@example.org');
@@ -241,7 +243,8 @@ test('confirming an email change retires the old destination address', async () 
   a.advance(61_000);
   await a.store.requestEmailChange(s.token, { email: 'new@example.org', password: 'correct horse battery staple' }, '198.51.100.4');
   await a.store.confirmEmailChange({ token: tokenFrom(a.inner.latest('new@example.org'), 'confirm-email') });
-  assert.deepEqual(a.cf.rows.map((r) => r.email), ['new@example.org']);
+  assert.deepEqual(a.cf.rows.map((r) => r.email), ['old@example.org', 'new@example.org']);
+  assert.equal(a.cf.calls.filter(c => c.method === 'DELETE').length, 0);
 });
 
 test('per-client limits key IPv6 on the /64 (ported from 276a9fec): rotating inside one /64 shares one budget', async () => {

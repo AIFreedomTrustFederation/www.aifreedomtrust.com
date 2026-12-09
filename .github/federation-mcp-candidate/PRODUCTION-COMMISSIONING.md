@@ -197,3 +197,8 @@ used: it would also stop JavaScript Detections. The CSP is not relaxed.
 ## Federation sender transition (candidate; not deployed)
 
 The gateway default is `AI Freedom Trust Federation <no-reply@mail.aifreedomtrust.com>`. Coordinate the explicit `EMAIL_FROM` and relay `MAIL_FROM` in one controlled commissioning window; the current relay requires exact equality and will reject a mismatch. Preserve the existing authenticated envelope address, provider allowlist, signing, limits and kill switches. The historic commissioning values above describe the prior configuration. Do not switch the public identity-link origin until the canonical Federation homepage login route actually processes verification and reset fragments; keep the functional origin until real inbox acceptance proves the replacement. App-specific senders require separately authorized workload-bound identities, not arbitrary From overrides.
+
+
+### Shared email destination safety and real-inbox acceptance
+
+The Cloudflare destination account may include existing operator and other service addresses. FIAM account deletion/email change must not remove those provider entries, and automatic stale-entry pruning is disabled until exclusive ownership and safe cleanup are implemented. All pending destinations count toward the capacity cap. Operator review must reconcile stale entries and privacy retention using the authorized provider path; no blind deletes. Pre-verified dedicated canary destinations must remain separate from operator and member addresses. The actual inbox-based production acceptance runner must be commissioned before FIAM-03 production integration; never point a production gateway at test capture or skip the release gate.

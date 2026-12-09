@@ -120,7 +120,7 @@
       <form id="recover-form" class="recover" hidden aria-labelledby="recover-title" autocomplete="off">
         <h2 id="recover-title" class="panel-title">Recover your account</h2>
         <p class="hint-line" id="recover-intro">Choose how you want to reset your password.</p>
-        <div class="tabs small-tabs" id="recover-tabs" role="tablist" aria-label="Recovery method">
+<div id="recover-tabs" class="tabs small-tabs" role="tablist" aria-label="Recovery method">
           <button type="button" role="tab" id="recover-key-tab" aria-selected="true" aria-controls="recover-key-panel" tabindex="0">Recovery key</button>
           <button type="button" role="tab" id="recover-email-tab" aria-selected="false" aria-controls="recover-email-panel" tabindex="-1">Email link</button>
         </div>
@@ -139,7 +139,7 @@
           <p class="hint-line">If you have a verified email address, we can send a reset link. It expires in 30 minutes.</p>
           <label for="recover-email">Email address</label>
           <input id="recover-email" name="email" type="email" autocomplete="email" required maxlength="254">
-          <button type="submit" id="recover-email-send" class="primary">Send reset link</button>
+<button type="button" id="recover-email-send" class="primary" disabled>Send reset link</button>
           <p class="hint-line" id="recover-email-msg" role="status" aria-live="polite"></p>
         </div>
 

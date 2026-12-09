@@ -126,6 +126,13 @@ function setRecoverMode(mode) {
   $('recover-email-panel').hidden = mode !== 'email';
   $('recover-password-panel').hidden = mode === 'email';
   $('recover-submit').hidden = mode === 'email';
+  $('recover-submit').disabled = mode === 'email';
+  $('recover-submit').type = mode === 'email' ? 'button' : 'submit';
+  $('recover-email-send').type = mode === 'email' ? 'submit' : 'button';
+  $('recover-email-send').disabled = mode !== 'email' || Boolean(state.recoverEmailBusy);
+  $('recover-tabs').hidden = mode === 'token';
+  $('recover-key-tab').tabIndex = mode === 'key' ? 0 : -1;
+  $('recover-email-tab').tabIndex = mode === 'email' ? 0 : -1;
   $('recover-key-tab').setAttribute('aria-selected', String(mode === 'key'));
   $('recover-email-tab').setAttribute('aria-selected', String(mode === 'email'));
   $('recover-key-tab').tabIndex = mode === 'key' ? 0 : -1;
@@ -152,7 +159,7 @@ function setRecoverMode(mode) {
 // form is cleared at once.
 async function onRecover(e) {
   e.preventDefault();
-  if (state.recoverMode === 'email') { await onRecoverEmail(e); return; }
+  if (state.recoverMode === 'email') return onRecoverEmail(e);
   const form = $('recover-form');
   const next = $('recover-password').value;
   if (next !== $('recover-confirm').value) { msg($('recover-msg'), 'The new passwords do not match.', 'err'); $('recover-confirm').focus(); return; }
@@ -191,14 +198,18 @@ async function onRecoverEmail(e) {
   e.preventDefault();
   const email = $('recover-email').value.trim();
   if (!email) { msg($('recover-email-msg'), 'Enter the email address on the account.', 'err'); $('recover-email').focus(); return; }
-  const btn = $('recover-email-send'); btn.disabled = true;
+  const btn = $('recover-email-send');
+  if (btn.disabled || state.recoverMode !== 'email') return;
+  if (!$('recover-email').reportValidity()) return;
+  state.recoverEmailBusy = true;
+  btn.disabled = true;
   msg($('recover-email-msg'), 'Sending…');
   try {
     await api('/accounts/v1/forgot-password', { method: 'POST', body: { email } });
     msg($('recover-email-msg'), 'If an account with a verified email exists, we have sent a reset link. It expires in 30 minutes.', 'ok');
   } catch (err) {
     msg($('recover-email-msg'), err.message, 'err');
-  } finally { btn.disabled = false; }
+  } finally { state.recoverEmailBusy = false; btn.disabled = state.recoverMode !== 'email'; }
 }
 
 async function onAuth(e) {
@@ -672,14 +683,6 @@ async function boot() {
     const next = e.key === 'Home' ? 'signin' : e.key === 'End' ? 'signup' : (state.mode === 'signin' ? 'signup' : 'signin');
     setMode(next); $(next === 'signin' ? 'tab-signin' : 'tab-signup').focus();
   });
-  $('recover-tabs').addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const next = e.key === 'Home' ? 'recover-key-tab' : e.key === 'End' ? 'recover-email-tab'
-      : (state.recoverMode === 'key' ? 'recover-email-tab' : 'recover-key-tab');
-    setRecoverMode(next === 'recover-key-tab' ? 'key' : 'email');
-    $(next).focus();
-  });
   $('auth-form').addEventListener('submit', onAuth);
   $('password-visibility').addEventListener('click', () => setReveal($('password').type === 'password'));
   $('password-generate').addEventListener('click', () => {
@@ -755,6 +758,14 @@ async function boot() {
   $('recover-form').addEventListener('submit', onRecover);
   $('recover-key-tab').addEventListener('click', () => setRecoverMode('key'));
   $('recover-email-tab').addEventListener('click', () => setRecoverMode('email'));
+  $('recover-tabs').addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    if (e.target !== $('recover-key-tab') && e.target !== $('recover-email-tab')) return;
+    e.preventDefault();
+    const mode = e.key === 'Home' ? 'key' : e.key === 'End' ? 'email' : state.recoverMode === 'key' ? 'email' : 'key';
+    setRecoverMode(mode);
+    $(mode === 'key' ? 'recover-key-tab' : 'recover-email-tab').focus();
+  });
   $('verify-resend').addEventListener('click', onVerifyResend);
   $('recover-open').addEventListener('click', () => { setMode('recover'); setRecoverMode('key'); msg($('auth-msg'), ''); $('recover-key').focus(); });
   $('recover-cancel').addEventListener('click', () => { history.replaceState(null, '', location.pathname); setMode('signin'); $('username').focus(); });
