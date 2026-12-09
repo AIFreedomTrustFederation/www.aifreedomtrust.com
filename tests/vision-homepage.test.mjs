@@ -24,7 +24,7 @@ test('Booksmith has a first-level menu link, homepage entry and canonical public
   assert.match(home, /href="booksmith\/index\.html"><strong>Booksmith AI<\/strong>/);
   const landing = read('booksmith/index.html');
   assert.match(landing, /rel="canonical" href="https:\/\/aifreedomtrust\.com\/booksmith\/"/);
-  assert.match(landing, /href="https:\/\/aift-mcp-gateway\.aifreedomtrust\.workers\.dev\/">Open Booksmith AI<\/a>/);
+  assert.match(landing, /href="https:\/\/booksmith\.aifreedomtrust\.com\/">Open Booksmith AI<\/a>/);
   assert.match(landing, /Open · Public Preview/);
   assert.match(landing, /Hosted drafting is open as a public preview/);
   assert.doesNotMatch(landing, /Opening soon|Hosted generative writing is not yet available/);

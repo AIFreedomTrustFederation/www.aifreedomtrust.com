@@ -38,7 +38,7 @@
   <div class="tools">
     <button type="button" class="ghost" id="focus-toggle" data-focus-toggle aria-pressed="false" hidden title="Hide the library and Aetherion while you write (Esc to leave)">Focus</button>
     <button type="button" class="ghost" id="appearance-toggle" data-appearance-toggle>Paper</button>
-    <div class="who" id="who" hidden><span id="who-name"></span> <button type="button" id="signout" class="ghost">Sign out</button></div>
+    <div class="who" id="who" hidden><span id="who-name"></span> <button type="button" id="security-open" class="ghost">Account security</button> <button type="button" id="signout" class="ghost">Sign out</button></div>
   </div>
 </header>
 
@@ -46,9 +46,9 @@
   <section id="auth" class="welcome" aria-labelledby="auth-title">
     <div class="title-page">
       <svg class="title-mark" aria-hidden="true"><use href="#emblem"/></svg>
-      <p class="eyebrow">Booksmith AI · The author’s studio</p>
-      <h1 id="auth-title">Write the book only you can write.</h1>
-      <p class="lede">Create an account to open a private workspace. Your manuscripts are visible only to you, and nothing is published unless you export it and share it yourself.</p>
+      <p class="eyebrow">AI Freedom Trust · Federation Identity</p>
+      <h1 id="auth-title">One identity. A living universe of possibilities.</h1>
+      <p class="lede">Sign in with your Federation account to access your authorized applications. Booksmith AI is the first connected studio; its private manuscripts remain yours. Other applications will connect as their authorization contracts are verified.</p>
       <ul class="rooms-list">
         <li data-room="library"><b>Living Library</b> Your private shelf of books and chapters.</li>
         <li data-room="studio"><b>Author’s Studio</b> A quiet manuscript page that never silently overwrites your work.</li>
@@ -65,12 +65,39 @@
       <form id="auth-form" autocomplete="on">
         <label>Username <input id="username" name="username" required minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{2,31}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="lowercase letters, digits, hyphens"></label>
         <label>Password <input id="password" name="password" type="password" required minlength="10" maxlength="1024" autocomplete="new-password" placeholder="at least 10 characters"></label>
+        <div class="credential-tools">
+          <button type="button" id="password-visibility" class="ghost" aria-pressed="false">Show password</button>
+          <button type="button" id="password-generate" class="ghost">Generate secure password</button>
+        </div>
+        <p id="password-help" class="fine" role="status" aria-live="polite">You can use your device’s password manager to save or autofill your password.</p>
         <button type="submit" id="auth-submit" class="primary">Create account</button>
         <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
       </form>
-      <p class="fine">No email address is needed, so there is no password recovery yet. Keep your password somewhere safe.</p>
+      <p class="fine">Existing username accounts are supported. Verified email, passkeys and account recovery are not yet available.</p>
+      <p class="fine"><a href="https://aifreedomtrust.com/">Continue as a guest — explore the Federation</a></p>
     </div>
   </section>
+
+  <dialog id="security-dialog" aria-labelledby="security-title">
+    <h2 id="security-title">Federation account security</h2>
+    <p>Manage access to your account. Changing your password signs out all sessions.</p>
+    <h3>Active sessions</h3>
+    <ul id="security-sessions"></ul>
+    <form id="security-revoke">
+      <label>Current password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <button type="submit" class="ghost">Sign out other sessions</button>
+      <button type="submit" class="ghost" name="all" value="yes">Sign out everywhere</button>
+    </form>
+    <h3>Change password</h3>
+    <form id="security-password">
+      <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <label>New password <input name="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
+      <label>Confirm new password <input name="confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="1024"></label>
+      <button type="submit" class="primary">Change password and sign out</button>
+    </form>
+    <p id="security-message" class="msg" role="status" aria-live="polite"></p>
+    <button type="button" id="security-close" class="ghost">Close</button>
+  </dialog>
 
   <section id="studio" class="studio" data-room="desk" hidden>
     <nav class="room-tabs" aria-label="Studio rooms">

@@ -104,3 +104,46 @@ revocation, deletion, and cleanup. It is stdlib-only.
 - Live status is recorded on issue #82 only from real deploy/acceptance runs.
   Deployment needs the owner's one-time setup in `PRODUCTION-COMMISSIONING.md`
   (deploy token secret, environment, variables).
+
+
+## Federation Identity — staged universal account integration (PR #92)
+
+Canonical public entry: `https://aifreedomtrust.com/login` (source candidate,
+not a production availability claim). Public browsing remains available to
+guests. The credential form is served by the existing gateway, never the
+static portal; `/login` selects sign-in, and registration reuses the same
+AccountStore and stable account IDs. Booksmith is the first connected client,
+not a separate identity provider.
+
+This increment adds password changes with current-password proof, bounded
+reauthentication attempts, atomic session revocation, an account-scoped
+session listing, HTTPS enforcement outside loopback development, no-store
+login responses, HSTS on HTTPS UI responses, secure client-side password
+generation and password-manager autocomplete. New endpoints:
+`GET /accounts/v1/sessions`, `POST /accounts/v1/change-password`,
+`POST /accounts/v1/revoke-sessions`. Existing bearer authentication and
+workspace isolation remain mandatory.
+
+Universal SSO is not yet implemented. The next integration must use a
+standards-based OpenID Connect authorization-code flow with PKCE, issuer and
+audience verification, exact registered redirects, single-use state and nonce,
+short-lived app-scoped credentials, and independently tested logout and
+revocation. Do not pass bearer tokens in URLs or share browser storage across
+origins. Do not remove application authorization, or grant Booksmith scopes
+to guests. Keep existing account IDs and manuscripts intact. Remove duplicate
+application credential prompts only after the replacement flow is proven.
+Passkeys/WebAuthn, TOTP, recovery codes, verified email and recovery, and
+genuine server-verified Turnstile remain subsequent gated increments.
+
+Transport release gate: verify actual HTTPS, HTTP-to-HTTPS edge redirection,
+TLS policy, certificates, HSTS, no-store responses, exact origin and callback
+allowlists, CSRF protections for any future cookies, and the production
+login-to-application journey. Any custom domain or Cloudflare zone change
+requires applicable authorization. Maintain cryptographic agility and assess
+provider-supported hybrid post-quantum TLS, standardized post-quantum key
+establishment/signature algorithms, and long-term data protection with
+independent verification; do not advertise quantum-proof authentication or
+replace established cryptography with unreviewed primitives.
+
+No production route, email provider, MFA enforcement, paid membership, wallet
+permission, or post-quantum security is commissioned by this source change.

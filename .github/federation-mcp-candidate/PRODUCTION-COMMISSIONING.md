@@ -1,8 +1,11 @@
 # Federation MCP gateway — production commissioning (Booksmith AI + Aetherion)
 
-Worker `aift-mcp-gateway` on account `3f55422f6f8c7dd8b74c8d938597dade`, served at
-`https://aift-mcp-gateway.aifreedomtrust.workers.dev` (workers.dev only — no zone
-route, no DNS change). It hosts the public Booksmith AI web app (`/`), the
+Worker `aift-mcp-gateway` on account `3f55422f6f8c7dd8b74c8d938597dade`. Canonical
+public address: **`https://booksmith.aifreedomtrust.com/`** — a Workers Custom
+Domain (proxied `AAAA 100::`, Cloudflare-managed certificate) approved by the owner
+on 2026-12-08 (#82). `https://aift-mcp-gateway.aifreedomtrust.workers.dev` stays
+enabled for backward compatibility and is the host the deploy pipeline verifies.
+No `aifreedomtrust.com` path routes exist. It hosts the public Booksmith AI web app (`/`), the
 Aetherion conversation endpoint (`/aetherion/v1/message`), the MCP endpoint
 (`/mcp/booksmith`) and the account API (`/accounts/v1/*`).
 
@@ -86,15 +89,32 @@ passed (ruleset 27999774).
 
 ## Rollback
 
-If health, acceptance or the browser end-to-end fails after a deploy, the
-workflow runs `wrangler rollback <recovery-version>` and re-verifies `/health`
-(serving a commit other than the failed one). Storage is declarative SQLite
-with `CREATE TABLE IF NOT EXISTS` schemas and additive tables only, so a code
-rollback never requires a data migration. A failed *first* deploy has no
-recovery version: the run stops with an error for the owner.
+After commissioning, every deployment requires a verified recovery baseline before
+publishing: a single Worker version receiving 100% of traffic, a healthy gateway,
+and a full source commit. Failure to query or validate that baseline stops the
+release; it is not treated as a first deployment. A new, uncommissioned Worker
+requires a separate reviewed commissioning procedure.
 
-Manual rollback: `npx wrangler@4.171.0 deployments status` → pick the previous
-version id → `npx wrangler@4.171.0 rollback <version-id> -m "<reason>"`.
+If the deploy command or subsequent operational checks fail, rollback targets the
+captured version. The pipeline checks both the actual Cloudflare deployment
+version and the exact prior source commit, and includes recovery receipts in the
+release artifact. A failed evidence upload is not a reason to revert an otherwise
+healthy deployment. Rollback preserves Durable Object data; it does not restore
+data or undo AI requests. Additive schemas still require compatibility review;
+destructive or irreversible migrations require a separate recovery plan.
+
+Live rollback has not yet been demonstrated. Before a controlled drill, verify
+the currently active version, previous version, storage compatibility, authorized
+synthetic test accounts, manuscript preservation checks, the abort procedure and
+the restoration target. Run under the existing production deployment concurrency
+lock, then verify exact version and commit, account isolation, manuscript
+persistence and exports before reporting success. Do not intentionally fail a
+routine production deployment merely to exercise rollback.
+
+Manual recovery is an operator action: inspect `npx wrangler@4.171.0 deployments status`,
+select the approved version, confirm storage compatibility, execute
+`npx wrangler@4.171.0 rollback <version-id> -m "<reason>"`, and repeat exact-version,
+health and operational acceptance verification.
 
 ## Independent verification
 
@@ -115,3 +135,19 @@ acceptance and browser runs are the operational evidence.
 - Illustrations are author-supplied images; no hosted image generation.
 - The PDF is a portable reading PDF; LaTeX typesetting remains the canonical
   Booksmith Runtime pipeline.
+
+## Browser acceptance on the custom domain — the one CSP exception
+
+The proxied custom domain receives Cloudflare edge injections that the app's
+strict CSP (`script-src 'self'`) blocks. The owner authorized exactly one
+exception (t89u, #82): the JavaScript Detections (bot detection) inline script
+(`__CF$cv$params`, `/cdn-cgi/challenge-platform/`) on `booksmith.aifreedomtrust.com`.
+`e2e/csp-exception.mjs` matches it by host, the exact `script-src 'self'` inline
+refusal, and the sha256 of an inline script in the served HTML carrying both
+signatures; it is printed as `[EXPECTED-WARN]` and counted in the summary. Every
+other CSP violation or console/page error still fails. The Cloudflare Web
+Analytics beacon (`static.cloudflareinsights.com/beacon.min.js`, injected for
+browser user agents) is **not** covered and fails the browser test on the custom
+domain until the owner either authorizes it or turns off Web Analytics snippet
+injection for the hostname. `Cache-Control: no-transform` is deliberately not
+used: it would also stop JavaScript Detections. The CSP is not relaxed.

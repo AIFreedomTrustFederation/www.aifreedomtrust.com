@@ -139,5 +139,5 @@
     ]
   },
   "status": "planned",
-  "statusReason": "Registration completed and the gateway protocol is implemented and locally tested, but the gateway is not commissioned: it is not deployed, /mcp/booksmith is not routed on any deployment, and no account or tool surface is live. Status stays planned until the owner commissions the worker and routes the endpoint."
+  "statusReason": "The hosted Booksmith AI gateway is commissioned and live at its canonical address https://booksmith.aifreedomtrust.com/ (the web studio, accounts and /mcp/booksmith; aift-mcp-gateway.aifreedomtrust.workers.dev stays available for existing integrations). This desktop slice still reaches MCP only same-origin, and /mcp/booksmith is not routed on aifreedomtrust.com, so its in-desktop MCP section stays unavailable and the status stays planned until that route is approved."
 }

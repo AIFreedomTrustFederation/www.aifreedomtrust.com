@@ -47,3 +47,12 @@ test('uses the shared site menu, with Our vision current', () => {
   assert.deepEqual(labels, MENU.map(([l]) => l));
   assert.match(nav, /aria-current="page">Our vision</);
 });
+
+test('two-column contents leave room for the second column\'s numbers', () => {
+  // List markers sit outside each item; in the second column they fall in the column gap,
+  // so the gap must include the list's marker indent or long titles run into the numbers.
+  const css = readFileSync(new URL('vision/vision.css', root), 'utf8');
+  const ol = css.match(/\.vision-contents ol\{([^}]*)\}/)[1];
+  const indent = ol.match(/padding-left:([\d.]+em)/)[1];
+  assert.match(ol, new RegExp(`column-gap:calc\\(${indent.replace('.', '\\.')} \\+ \\d+px\\)`));
+});

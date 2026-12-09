@@ -7,7 +7,8 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 test('every older root page carries the current shared site bar', () => {
   const listed = new Set(PAGES.map(([f]) => f));
-  const preserved = new Set(['index.html', 'pages.html', 'living-universe-full.html']);
+  // login.html is a deliberately isolated public authentication entry, not an older World page.
+  const preserved = new Set(['index.html', 'pages.html', 'living-universe-full.html', 'login.html']);
   for (const f of readdirSync(new URL('../', import.meta.url)).filter(f => f.endsWith('.html')))
     if (!preserved.has(f)) assert.ok(listed.has(f), `${f} has no site bar entry`);
   for (const [file, tag, text] of PAGES) {
@@ -32,4 +33,22 @@ test('pages.html lists every older page and is current', async () => {
   for (const [file] of PAGES) assert.ok(html.includes(`href="${file}"`), file);
   assert.ok(html.includes('href="living-universe-full.html"'));
   assert.match(html, /<h1>Every page on this site<\/h1>/);
+});
+
+test('Federation Identity entry is isolated and provides only approved navigation', () => {
+  const html = read('login.html');
+  assert.ok(!PAGES.some(([file]) => file === 'login.html'));
+  assert.doesNotMatch(html, /<script\b|<form\b|<input\b|<iframe\b|\son[a-z]+\s*=|assets\/world\/|aift:site-bar/i);
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/aifreedomtrust\.com\/login">/);
+  assert.match(html, /<a[^>]*href="https:\/\/aift-mcp-gateway\.aifreedomtrust\.workers\.dev\/login">Sign in<\/a>/);
+  assert.match(html, /<a[^>]*href="https:\/\/aift-mcp-gateway\.aifreedomtrust\.workers\.dev\/">Create an account<\/a>/);
+  assert.match(html, /<a[^>]*href="index\.html">Continue as a guest<\/a>/);
+  assert.match(html, /<a[^>]*href="index\.html">Federation home<\/a>/);
+  const approved = new Set(['#main', 'index.html', 'docs/security-and-privacy.md',
+    'https://aifreedomtrust.com/login', 'https://aift-mcp-gateway.aifreedomtrust.workers.dev/login',
+    'https://aift-mcp-gateway.aifreedomtrust.workers.dev/', 'assets/living-spectrum/icon.svg', 'login.css']);
+  for (const [, destination] of html.matchAll(/\b(?:href|src)="([^"]+)"/gi)) assert.ok(approved.has(destination), destination);
+  assert.match(read('pages.html'), /href="login\.html"/);
+  assert.match(read('sitemap.xml'), /<loc>https:\/\/aifreedomtrust\.com\/login<\/loc>/);
 });

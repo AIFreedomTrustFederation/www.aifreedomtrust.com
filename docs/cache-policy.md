@@ -11,6 +11,7 @@ Set in [`_headers`](../_headers) and enforced by `tests/test_cache_policy.py`.
 | What | Cache-Control | Effect |
 | --- | --- | --- |
 | HTML pages, `sitemap.xml`, `robots.txt`, JSON manifests and registries (`data/`, `assets/**/*.json`), every non-versioned CSS/JS/MJS file | `public, max-age=0, must-revalidate` | Browsers and Cloudflare keep a copy but ask before reusing it (ETag, usually a fast `304`). A deploy is visible on the next page load. |
+| Federation Identity entry (`/login`, `/login.html`) | `no-store` | No caching; no-referrer and script-free CSP. |
 | `release.json` (deployed commit + file hashes) | `no-cache, no-store, must-revalidate` | Always fresh. |
 | Non-versioned images and fonts (`*.png`, `*.jpg`, `*.webp`, `*.svg`, `*.woff2`) | `public, max-age=3600, stale-while-revalidate=86400` | Reused for an hour, then refreshed in the background. If an image changes meaning, give it a new file name. |
 | Fingerprinted files in `assets/immutable/` (content hash in the name, e.g. `app.3f9a2c1b.js`) | `public, max-age=31536000, immutable` | Cached for a year. The test refuses files there without a hash in the name. |
