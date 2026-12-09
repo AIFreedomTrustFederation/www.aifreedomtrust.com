@@ -272,3 +272,22 @@ test('the 20 registered tool names match the directive set', () => {
     'booksmith.request_export', 'booksmith.get_job_status', 'booksmith.download_export',
   ]);
 });
+
+test('purge removes author content and retains deny marker across restart', async () => {
+  const storage = makeStorage();
+  const logic = new WorkspaceLogic(storage);
+  const other = new WorkspaceLogic(makeStorage());
+  logic.assertActive();
+  const book = await executeTool(findTool('booksmith.create_book'), logic, {title:'Erasure fixture'}, FULL_SCOPES);
+  const slug = book.structuredContent.slug;
+  await executeTool(findTool('booksmith.create_chapter'), logic, {bookSlug:slug,title:'Private chapter',text:'Synthetic author data'}, FULL_SCOPES);
+  await executeTool(findTool('booksmith.create_book'), other, {title:'Other author'}, FULL_SCOPES);
+  assert.equal(logic.purgeSummary().chapters,1);
+  assert.deepEqual(logic.purge(), {purged:true,tombstoned:true,remaining:0});
+  for (const n of Object.values(logic.purgeSummary())) assert.equal(n,0);
+  const restarted = new WorkspaceLogic(storage);
+  assert.throws(() => restarted.assertActive(), e => e.code === 'workspace_erased');
+  assert.deepEqual(restarted.purge(), {purged:true,tombstoned:true,remaining:0});
+  other.assertActive();
+  assert.equal(other.purgeSummary().books,1);
+});
