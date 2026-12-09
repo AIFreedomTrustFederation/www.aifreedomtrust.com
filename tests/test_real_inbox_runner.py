@@ -183,6 +183,23 @@ class PureFunctionsTest(unittest.TestCase):
             self.assertFalse(self.orchestrator.purge_verified(200, body))
         self.assertFalse(self.orchestrator.purge_verified(500, {"purged": 9, "remaining": 0, "errors": []}))
 
+    def test_adapter_scope_requires_exact_digests_not_just_count(self):
+        addresses = ["a@example.test", "b@example.test"]
+        health = {"addressCount": 2, "addressDigests": sorted(self.orchestrator.address_digest(a) for a in addresses)}
+        self.assertTrue(self.orchestrator.adapter_scope_verified(health, addresses))
+        health["addressDigests"][0] = "0000000000000000"
+        self.assertFalse(self.orchestrator.adapter_scope_verified(health, addresses))
+        self.assertFalse(self.orchestrator.adapter_scope_verified({"addressCount": 2}, addresses))
+
+    def test_bearer_requests_refuse_non_loopback_and_redirects(self):
+        for url in ("http://example.test:8788/health", "http://127.0.0.1@example.test:8788/health",
+                    "http://127.0.0.1:8788/health?x=1", "https://127.0.0.1:8788/health"):
+            with self.assertRaises(RuntimeError):
+                self.orchestrator.http_json(url, "fixture")
+        self.assertTrue(self.orchestrator.loopback_adapter_url("http://127.0.0.1:8788/health"))
+        with self.assertRaisesRegex(RuntimeError, "redirect refused"):
+            self.orchestrator.RefuseRedirect().redirect_request(None, None, 302, "", {}, "http://example.test")
+
     def test_parse_counts_reads_json_summary(self):
         output = '{"passed": 3, "failed": 0, "total": 3}\n[INFO] done\n'
         self.assertEqual(self.orchestrator.parse_counts(output), (3, 0, 3))

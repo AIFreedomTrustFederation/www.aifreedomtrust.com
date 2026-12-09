@@ -35,6 +35,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -81,12 +82,42 @@ def sanitize(text: str) -> str:
     return text
 
 
+def loopback_adapter_url(url: str) -> bool:
+    try:
+        parsed = urlsplit(url)
+        return (parsed.scheme == "http" and parsed.hostname == "127.0.0.1"
+                and parsed.username is None and parsed.password is None
+                and parsed.port is not None and 1 <= parsed.port <= 65535
+                and not parsed.query and not parsed.fragment
+                and parsed.netloc == f"127.0.0.1:{parsed.port}")
+    except ValueError:
+        return False
+
+
+class RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("inbox adapter redirect refused")
+
+
+def adapter_scope_verified(health: Any, addresses: list[str]) -> bool:
+    return (isinstance(health, dict)
+            and type(health.get("addressCount")) is int
+            and health["addressCount"] == len(addresses)
+            and health.get("addressDigests") == sorted({address_digest(a) for a in addresses}))
+
+
 def http_json(url: str, token: str | None = None, timeout: float = 5.0, method: str = "GET") -> tuple[int, Any]:
     request = urllib.request.Request(url, method=method, headers={"user-agent": USER_AGENT, "accept": "application/json"})
     if token:
+        if not loopback_adapter_url(url):
+            raise RuntimeError("inbox bearer requires a canonical loopback endpoint")
         request.add_header("authorization", f"Bearer {token}")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), RefuseRedirect())
+        open_request = opener.open
+    else:
+        open_request = urllib.request.urlopen
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_request(request, timeout=timeout) as response:
             raw = response.read().decode("utf-8", "replace")
             return response.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as exc:
@@ -354,10 +385,15 @@ def main() -> int:
     if args.mode == "local" and not args.inbox_url and not args.imap_host and not args.allow_local:
         print("ERROR: local mode requires --imap-host or an ingest adapter", file=sys.stderr)
         return 2
+    if args.inbox_url and (args.mode == "real" or not loopback_adapter_url(args.inbox_url)
+                           or urlsplit(args.inbox_url).path not in ("", "/")):
+        print("ERROR: real mode requires its own adapter; local attachments require a canonical loopback origin", file=sys.stderr)
+        return 2
     inbox_url = args.inbox_url
     inbox_token = args.inbox_token
     adapter_process: subprocess.Popen[str] | None = None
     adapter_started = False
+    adapter_scope_ok = False
     adapter_mode = ""
     mailbox_digest = ""
     api_result: subprocess.CompletedProcess[str] | None = None
@@ -442,12 +478,14 @@ def main() -> int:
             if adapter_mode != expected_mode:
                 print(f"ERROR: adapter mode {adapter_mode!r} != expected {expected_mode!r}", file=sys.stderr)
                 return 2
-            if adapter_mode_body.get("addressCount") != len(addresses):
-                print(f"ERROR: adapter sees {adapter_mode_body.get('addressCount')} addresses, expected {len(addresses)}", file=sys.stderr)
-                return 2
             print(f"preflight: real inbox adapter mode={adapter_mode} mailbox={mailbox_digest[:12]}… addresses={len(addresses)} OK")
 
-        api_env = {key: value for key, value in os.environ.items() if key != "FIAM_INBOX_IMAP_PASSWORD"}
+        adapter_scope_ok = adapter_scope_verified(adapter_mode_body, addresses)
+        if not adapter_scope_ok:
+            print("ERROR: adapter address scope mismatch; cleanup refused", file=sys.stderr)
+            return 2
+
+        api_env = {key: value for key, value in os.environ.items() if key not in {"FIAM_INBOX_IMAP_PASSWORD", args.imap_password_env}}
         api_command = [
             sys.executable, str(API_SCRIPT),
             "--base", args.base,
@@ -474,7 +512,7 @@ def main() -> int:
             write_evidence(1)
             return 1
 
-        browser_env = {key: value for key, value in os.environ.items() if key != "FIAM_INBOX_IMAP_PASSWORD"}
+        browser_env = {key: value for key, value in os.environ.items() if key not in {"FIAM_INBOX_IMAP_PASSWORD", args.imap_password_env}}
         browser_env.update({
             "FIAM_REAL_INBOX": "1",
             "FIAM_INBOX_URL": inbox_url,
@@ -548,7 +586,7 @@ def main() -> int:
         write_evidence(1)
         return 1
     finally:
-        if args.purge_mail and inbox_url and adapter_mode and purge_result is None:
+        if args.purge_mail and inbox_url and adapter_scope_ok and purge_result is None:
             try:
                 status, purge_body = http_json(inbox_url + "/purge", args.inbox_token, timeout=20, method="POST")
                 if status == 200 and isinstance(purge_body, dict):
