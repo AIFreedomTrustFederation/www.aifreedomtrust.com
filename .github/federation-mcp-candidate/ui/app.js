@@ -134,6 +134,13 @@ function setRecoverMode(mode) {
       ? 'Choose a new password using the link we emailed.'
       : 'Enter the recovery key you saved when you set it up, then choose a new password.';
   $('recover-key').required = mode === 'key';
+  $('recover-key').disabled = mode !== 'key';
+  $('recover-email').required = mode === 'email';
+  $('recover-email').disabled = mode !== 'email';
+  for (const id of ['recover-password', 'recover-confirm']) {
+    $(id).required = mode !== 'email';
+    $(id).disabled = mode === 'email';
+  }
   if (mode !== 'token') $('reset-token').value = '';
   if (mode === 'token') { $('recover-key').value = ''; $('recover-email').value = ''; $('recover-password').focus(); }
 }
@@ -673,7 +680,7 @@ async function boot() {
     else if (location.hash === '#signin') setMode('signin');
     else {
       const reset = location.hash.match(/^#reset-password=([A-Za-z0-9_-]+)$/);
-      if (reset) { setMode('recover'); setRecoverMode('token'); $('reset-token').value = reset[1]; msg($('recover-msg'), 'Choose a new password using the link we emailed.', 'ok'); }
+      if (reset) { setMode('recover'); setRecoverMode('token'); $('reset-token').value = reset[1]; history.replaceState(null, '', location.pathname); msg($('recover-msg'), 'Choose a new password using the link we emailed.', 'ok'); }
     }
   };
   panelFromHash();

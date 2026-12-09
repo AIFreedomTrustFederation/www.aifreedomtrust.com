@@ -62,6 +62,7 @@ async function signupAndVerify(page, user) {
   await page.waitForSelector('#verify-pending:not([hidden])');
   check('registration requires email verification before studio access', await page.locator('#studio').isHidden());
   const link = await capture.takeLink(email, 'verify-email', base);
+  user.lastVerificationAt = Date.now();
   // The token must never appear in CI error logs, screenshots or artifacts.
   try {
     await page.goto(link, { waitUntil: 'networkidle' });
@@ -241,6 +242,37 @@ try {
   await page.click('#books button');
   await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
   check('manuscript and account survive a recovery-key reset', true);
+  // Real UI path using the isolated transport: email reset is independent of the recovery key.
+  await page.click('#signout');
+  await page.waitForSelector('#auth:not([hidden])');
+  await page.click('#recover-open');
+  await page.click('#recover-email-tab');
+  const email = users[0].u + '@example.test';
+  await page.fill('#recover-email', email);
+  // Keep the production resend/rate-limit policy intact.
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, 61000 - (Date.now() - users[0].lastVerificationAt))));
+  await page.click('#recover-email-send');
+  const resetLink = await capture.takeLink(email, 'reset-password', base);
+  const emailResetPassword = 'pw-' + crypto.randomUUID();
+  try {
+    await page.goto(resetLink, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !location.hash && !document.querySelector('#recover-password-panel').hidden);
+    await page.fill('#recover-password', emailResetPassword);
+    await page.fill('#recover-confirm', emailResetPassword);
+    await page.click('#recover-submit');
+    await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''));
+  } catch { throw new Error('emailed password reset did not complete'); }
+  const resetToken = new URL(resetLink).hash.slice('#reset-password='.length);
+  const resetReplay = await fetch(`${base}/accounts/v1/reset-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: resetToken, newPassword: 'pw-' + crypto.randomUUID() }) });
+  check('emailed password reset link is single-use', resetReplay.status === 410, resetReplay.status);
+  const oldLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[0].u, password: users[0].p }) });
+  check('previous password rejected after email reset', oldLogin.status === 401, oldLogin.status);
+  users[0].p = emailResetPassword;
+  await page.fill('#username', users[0].u);
+  await page.fill('#password', users[0].p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+  check('email password reset permits sign-in with new password', true);
   const tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
 
   // second user: isolation
