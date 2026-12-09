@@ -192,3 +192,8 @@ browser user agents) is **not** covered and fails the browser test on the custom
 domain until the owner either authorizes it or turns off Web Analytics snippet
 injection for the hostname. `Cache-Control: no-transform` is deliberately not
 used: it would also stop JavaScript Detections. The CSP is not relaxed.
+
+
+## Federation sender transition (candidate; not deployed)
+
+The gateway default is `AI Freedom Trust Federation <no-reply@mail.aifreedomtrust.com>`. Coordinate the explicit `EMAIL_FROM` and relay `MAIL_FROM` in one controlled commissioning window; the current relay requires exact equality and will reject a mismatch. Preserve the existing authenticated envelope address, provider allowlist, signing, limits and kill switches. The historic commissioning values above describe the prior configuration. Do not switch the public identity-link origin until the canonical Federation homepage login route actually processes verification and reset fragments; keep the functional origin until real inbox acceptance proves the replacement. App-specific senders require separately authorized workload-bound identities, not arbitrary From overrides.

@@ -550,3 +550,11 @@ test('registration and sends fail closed when public links are not configured', 
   assert.equal(s.account('no-link-user'), null);
   assert.equal(s.mail.size, 0);
 });
+
+test('Federation sender is the default and an explicit sender remains supported', () => {
+  const options = { url: 'https://example.test/email', secret: 'test-secret' };
+  const expected = 'AI Freedom Trust Federation <no-reply@mail.aifreedomtrust.com>';
+  assert.equal(new FetchEmailSender(options).from, expected);
+  assert.equal(buildEmailSender({ EMAIL_WEBHOOK_URL: options.url, EMAIL_WEBHOOK_SECRET: options.secret }).from, expected);
+  assert.equal(buildEmailSender({ EMAIL_WEBHOOK_URL: options.url, EMAIL_WEBHOOK_SECRET: options.secret, EMAIL_FROM: 'Booksmith AI <no-reply@mail.aifreedomtrust.com>' }).from, 'Booksmith AI <no-reply@mail.aifreedomtrust.com>');
+});
