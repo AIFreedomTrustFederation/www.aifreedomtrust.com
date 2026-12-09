@@ -250,3 +250,11 @@ footer.site p{margin:6px 0;line-height:1.9}
 .home header.site nav .nav-booksmith:focus-visible{outline:2px solid #bff3d6;outline-offset:3px}
 .home header.site nav .nav-biozoe{color:#bff3d6;font-weight:700;border-bottom-color:#00c853}
 .home header.site nav .nav-biozoe:focus-visible{outline:2px solid #bff3d6;outline-offset:3px}
+
+/* Permanent legal links inside the existing dark site footer. */
+footer.site .footer-legal{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+footer.site .footer-legal-title{color:var(--ink);font-weight:650;margin:0 0 4px}
+footer.site .footer-legal-links{display:flex;flex-wrap:wrap;gap:0 20px;align-items:center}
+footer.site .footer-legal-links a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+footer.site .footer-legal-links a:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:3px}
+@media(max-width:480px){footer.site .footer-legal-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}footer.site .footer-legal-links a{overflow-wrap:anywhere}}
