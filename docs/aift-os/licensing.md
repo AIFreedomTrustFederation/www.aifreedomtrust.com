@@ -49,3 +49,7 @@ Method: read-only scan of every tracked file at each repo's default-branch HEAD 
 5. Trademark/branding policy as a separate document.
 
 Rollback: each license PR is a single-file addition revertible with `git revert`; rights already granted for published versions cannot be withdrawn, so approve deliberately.
+
+## Millennium Covenant licensing direction (proposal, no relicensing)
+
+See [sovereign stewardship architecture](../millennium-sovereign-stewardship.md). Evaluate AGPL-3.0 for new network services where compatible; keep existing MIT, Apache-2.0, CC BY-SA, upstream and other grants intact. Existing inventory and owner choices remain controlling until separately reviewed. Separate licensed software from trademarks, official affiliation, private service access, credentials, trust property and individual manuscripts. No terms of service may narrow an existing open-source license or impose field-of-use restrictions on licensed code. Verify ownership, SPDX, compatibility, notices and source-offer obligations before release.

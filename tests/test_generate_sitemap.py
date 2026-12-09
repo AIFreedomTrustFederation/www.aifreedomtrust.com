@@ -53,6 +53,16 @@ class SitemapGenerationTests(unittest.TestCase):
         (self.root / "new-page.html").write_text("<p>new</p>", encoding="utf-8")
         self.assertEqual(generate_sitemap.main(["--check", *args]), 1)
 
+    def test_legal_routes_are_discovered_in_canonical_order(self):
+        routes = ("privacy", "terms", "support", "accessibility")
+        for route in routes:
+            (self.root / route).mkdir()
+            (self.root / route / "index.html").write_text("<p>legal</p>", encoding="utf-8")
+        self.assertEqual(public_pages(self.root)[-4:], [f"{route}/index.html" for route in routes])
+        xml = generate_sitemap.render_sitemap(self.root)
+        for route in routes:
+            self.assertIn(f"<loc>https://aifreedomtrust.com/{route}/</loc>", xml)
+
     def test_repository_sitemap_is_current(self):
         expected = generate_sitemap.render_sitemap(ROOT)
         self.assertEqual((ROOT / "sitemap.xml").read_text(encoding="utf-8"), expected)
