@@ -17,6 +17,15 @@ class Page(HTMLParser):
         self.tags.append((tag, dict(attrs)))
 
 class PublicLegalPages(unittest.TestCase):
+    def test_homepage_footer_contains_legal_links(self):
+        parser = Page()
+        homepage = (ROOT / "index.html").read_text(encoding="utf-8")
+        footer = homepage.split('<footer class="site">', 1)[1].split("</footer>", 1)[0]
+        parser.feed(footer)
+        self.assertTrue(any(t == "div" and a.get("aria-label") == "Legal and support" for t, a in parser.tags))
+        for route in ROUTES:
+            self.assertTrue(any(t == "a" and a.get("href") == f"{route}/" for t, a in parser.tags))
+
     def test_staging_and_navigation(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp) / "site"
