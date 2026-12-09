@@ -4,7 +4,7 @@
 .vision-hero h1{margin-bottom:10px}
 .vision-tagline{font-family:var(--display);font-style:italic;color:#e8edfb;margin:0}
 .vision-contents h2{font-size:18px;margin-bottom:8px}
-.vision-contents ol{margin:0;padding-left:1.3em;columns:2 260px;column-gap:28px}
+.vision-contents ol{margin:0;padding-left:1.3em;columns:2 260px;column-gap:calc(1.3em + 28px)}
 .vision-contents li{break-inside:avoid;margin:0;padding:4px 0;line-height:1.4}
 .vision-contents a{color:#cfe9db;text-decoration:none}
 .vision-contents a:hover{text-decoration:underline}

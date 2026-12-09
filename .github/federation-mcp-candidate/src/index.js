@@ -29,6 +29,7 @@
 // contacted by this worker.
 import { DurableObject } from 'cloudflare:workers';
 import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
+import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
@@ -46,6 +47,15 @@ const UI_HEADERS = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'cache-control': 'no-cache',
 };
+
+// The CSP gains https://challenges.cloudflare.com in script-src and frame-src
+// only while Turnstile is enforced; nothing else changes (FIAM-03 III).
+function uiHeaders(env) {
+  const extra = turnstileCspSources(env);
+  if (!extra) return UI_HEADERS;
+  const csp = UI_HEADERS['content-security-policy'].replace("script-src 'self'", `script-src 'self'${extra}`) + `; frame-src ${TURNSTILE_ORIGIN}`;
+  return { ...UI_HEADERS, 'content-security-policy': csp };
+}
 
 const MCP_APPS = new Set(['booksmith']);
 
@@ -120,7 +130,7 @@ async function route(request, env) {
   const assetPath = path === '/login' ? '/' : path;
   if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
     const asset = UI_ASSETS[assetPath];
-    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...UI_HEADERS, ...(assetPath === '/' ? { 'cache-control': 'no-store' } : {}), ...(url.protocol === 'https:' ? { 'strict-transport-security': 'max-age=31536000' } : {}) } });
+    return new Response(asset.body, { status: 200, headers: { 'content-type': asset.type, ...uiHeaders(env), ...(assetPath === '/' ? { 'cache-control': 'no-store' } : {}), ...(url.protocol === 'https:' ? { 'strict-transport-security': 'max-age=31536000' } : {}) } });
   }
 
   if (path === '/aetherion/v1/message') {
@@ -149,6 +159,7 @@ async function route(request, env) {
       provenance: provenance(env),
       mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
       email: { verification: 'single-use-link', recovery: 'verified-email-link', delivery: emailSender.configured ? 'configured' : 'not_configured', destinationGate: env.EMAIL_DESTINATION_GATE === 'cloudflare' ? 'cloudflare-verified' : 'none' },
+      identity: { turnstile: turnstilePublic(env).state },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
   }
@@ -162,14 +173,20 @@ async function route(request, env) {
     if (action === 'sessions' && method === 'GET') {
       return json(await callAccounts(env, 'sessions', { bearer: bearerFrom(request) }));
     }
+    if (action === 'config' && method === 'GET') return json({ turnstile: turnstilePublic(env) });
     if (method !== 'POST') return json(errBody('method_not_allowed', 'use POST for account actions'), 405);
     // Two 1024-character passwords can require up to 12 KiB of JSON escapes.
     const body = await readBoundedJSON(request, action === 'change-password' ? 16384 : 8192);
+    // Human check first: Siteverify runs here, before any account-store or KDF work.
+    if (Object.prototype.hasOwnProperty.call(TURNSTILE_ACTIONS, action)) {
+      await verifyTurnstile(env, { token: body?.turnstileToken, action: TURNSTILE_ACTIONS[action], ip: clientIp(request) });
+      if (body && typeof body === 'object') delete body.turnstileToken;
+    }
     if (action === 'register') {
       const r = await callAccounts(env, 'register', { ...body, ip: clientIp(request) });
       return json(r, 202);
     }
-    if (action === 'login') return json(await callAccounts(env, 'login', body));
+    if (action === 'login') return json(await callAccounts(env, 'login', { username: body?.username, password: body?.password, ip: clientIp(request) }));
     if (action === 'resend-verification') {
       return json(await callAccounts(env, 'resendVerification', { email: body.email, ip: clientIp(request) }), 202);
     }
@@ -210,7 +227,7 @@ async function route(request, env) {
       }));
     }
     if (action === 'recover-password') {
-      return json(await callAccounts(env, 'recoverPassword', { recoveryKey: body.recoveryKey, newPassword: body.newPassword }));
+      return json(await callAccounts(env, 'recoverPassword', { recoveryKey: body?.recoveryKey, newPassword: body?.newPassword, ip: clientIp(request) }));
     }
     if (action === 'delete') {
       const bearer = bearerFrom(request);
@@ -287,7 +304,7 @@ export class AccountStore extends DurableObject {
       const { method, args } = body;
       switch (method) {
         case 'register': return json(await this.logic.register(args, args?.ip));
-        case 'login': return json(await this.logic.login(args));
+        case 'login': return json(await this.logic.login(args, args?.ip));
         case 'resendVerification': return json(await this.logic.resendVerification(args, args?.ip));
         case 'forgotPassword': return json(await this.logic.forgotPassword(args, args?.ip));
         case 'verifyEmail': return json(await this.logic.verifyEmail(args));
@@ -301,7 +318,7 @@ export class AccountStore extends DurableObject {
         case 'revokeSessions': return json(await this.logic.revokeSessions(args.bearer, args));
         case 'enrollRecoveryKey': return json(await this.logic.enrollRecoveryKey(args.bearer, args));
         case 'revokeRecoveryKey': return json(await this.logic.revokeRecoveryKey(args.bearer, args));
-        case 'recoverPassword': return json(await this.logic.recoverPassword(args));
+        case 'recoverPassword': return json(await this.logic.recoverPassword(args, args?.ip));
         case 'delete': return json(await this.logic.delete(args.bearer, args));
         case 'authorize': return json(await this.logic.authorize(args.bearer));
         default: return json(errBody('not_found', `unknown account method ${method}`), 404);

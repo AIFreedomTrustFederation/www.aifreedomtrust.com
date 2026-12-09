@@ -1,0 +1,120 @@
+# AIFT Living Trust Protocol (LTP)
+
+**Status:** Proposed architectural standard (living doctrine).
+**Not implemented.** This document records a long-horizon design frame. It does not claim operational capabilities, production readiness, or completed migrations.
+
+Canonical ledger: [Issue #82](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82).
+Related: [`federation-operating-model.md`](federation-operating-model.md), [`security-and-privacy.md`](security-and-privacy.md), [`integration-ledger.md`](integration-ledger.md), [`living-mathematics.md`](living-mathematics.md).
+
+## Purpose
+
+The Living Trust Protocol is the proposed unifying architecture for the AI Freedom Trust Federation. Its objective is an infrastructure of trust that can survive successive generations of computing, cryptography, artificial intelligence, and technological transformation without sacrificing human sovereignty, institutional continuity, or individual freedom.
+
+Post-quantum cryptography is one renewable component of this architecture, not the destination.
+
+## Twelve pillars of enduring trust
+
+| # | Pillar | Architectural objective |
+|---|--------|-------------------------|
+| 01 | Identity | Portable, sovereign identity across applications and devices |
+| 02 | Cryptography | Quantum-ready, algorithm-agile security |
+| 03 | Privacy | Selective disclosure, confidential computing, and zero-knowledge proofs |
+| 04 | Memory | Encrypted, portable, user-controlled knowledge |
+| 05 | Intelligence | Verifiable AI actions and explicitly delegated authority |
+| 06 | Governance | Transparent consent, dissent, accountability, and constitutional constraints |
+| 07 | Resilience | Distributed recovery without centralized points of failure |
+| 08 | Economy | Sustainable circulation, transparent accounting, and bounded obligations |
+| 09 | Interoperability | Open protocols across applications, agents, and computing environments |
+| 10 | Verification | Independently reproducible evidence and software provenance |
+| 11 | Continuity | Multigenerational migration, preservation, and technological renewal |
+| 12 | Sovereignty | Human authority over identities, assets, information, and AI |
+
+These pillars are design constraints for future work. Implementation of any pillar requires a claimed work item on Issue #82, reuse of existing components, preservation of existing accounts and ownership, and independently verifiable evidence.
+
+## One identity across the Federation
+
+Federation Identity is intended to become a portable trust relationship that can survive device loss, provider failure, or cryptographic retirement.
+
+- One coherent human identity.
+- Compartmentalized, independently revocable application permissions.
+- No universal unrestricted session.
+- No second identity database.
+
+Current foundation (2026): classical AccountStore in the MCP gateway (`.github/federation-mcp-candidate/`), recovery-key work in PR #95, Booksmith AI as the first integrated application. Canonical authority target: `id.aifreedomtrust.com`.
+
+## Cryptographic evolutionary resilience
+
+The architecture should support recognition of approaching algorithm retirement, inventory of affected credentials, introduction of verified replacements, migration of eligible credentials, preservation of access, and independent demonstration that migration succeeded.
+
+Target capabilities (future work, not present):
+
+- Hybrid and post-quantum key establishment
+- Algorithm-agile digital signatures
+- Hardware-backed and device-bound credentials
+- Threshold cryptography and distributed recovery
+- Zero-knowledge identity verification
+- Encrypted personal data vaults
+- Verifiable credentials and decentralized identity interoperability
+- Confidential computing environments
+- Cryptographically signed AI delegation and execution receipts
+- Tamper-evident governance records
+- Automated dependency and cryptographic vulnerability monitoring
+- Tested emergency migration and revocation procedures
+
+Near-term (2026–2027): hybrid TLS (X25519MLKEM768) at the edge, algorithm metadata (`alg`/`kid`) on credentials, completion of FIAM with WebAuthn/TOTP/OIDC on the existing AccountStore. No quantum-resistance claims are made.
+
+## Sovereign AI agents
+
+Hermes, Mysterion, Aetherion, and future Federation agents operate under verifiable, limited delegations of authority. Each agent is intended to have its own machine identity, authorized capabilities, spending ceilings, expiration periods, revocation mechanisms, and signed execution receipts.
+
+An agent’s intelligence does not confer authority. Authority remains with the humans whose interests the agent serves.
+
+## Living system movements
+
+The following mappings are design metaphors, not mathematical or security proofs.
+
+| Movement | Engineering manifestation |
+|----------|---------------------------|
+| Blackshift | Failure recognition, containment, and recovery |
+| Redshift | Historical memory, provenance, and accountability |
+| Greenshift | Present operation, equilibrium, and consent |
+| Blueshift | Future planning, innovation, and anticipation |
+| Purpleshift | Integration, synthesis, and technological migration |
+| Whiteshift | Expanded capability bounded by governance |
+| Return | Renewal, correction, and restoration of balance |
+
+Symbolic architecture guides adaptive, accountable design. It is not evidence of security.
+
+## Multigenerational engineering roadmap
+
+These are proposed milestones, not claims of existing capabilities or guaranteed delivery dates.
+
+**Foundation · 2026–2027**
+Complete FIAM, Booksmith integration, shared identity, passkeys, hybrid TLS, recovery, protected releases, and agent authorization.
+
+**Expansion · 2027–2029**
+Portable credentials, encrypted vaults, distributed recovery, confidential computing, compatible post-quantum signatures, and interoperable applications.
+
+**Federation · 2029–2035**
+Independent trust operators, decentralized infrastructure, cryptographic migration, portable AI agents, and sustainable economic coordination.
+
+**Continuity · 2035 onward**
+Multigenerational preservation, succession, technological independence, and continual adaptation to emerging computing paradigms.
+
+## Implementation rules
+
+- The LTP is implemented throughout existing repositories; it is not a new isolated project.
+- Every concrete feature must claim its work item in Issue #82.
+- Reuse the existing AccountStore and identity authority. Do not create duplicate identity databases.
+- Preserve existing accounts, manuscripts, permissions, and user ownership.
+- Public language must not claim capabilities that lack independent evidence.
+- Agent review does not substitute for required authorized human review.
+- Completion means operational, independently verified systems, not redesigned pages or isolated tests.
+
+## Unifying principle
+
+No application, agent, institution, cryptographic algorithm, or infrastructure provider becomes indispensable to the survival of the whole.
+
+Unity without erasure. Sovereignty without domination. Intelligence in service of life.
+
+ALO'ha.
