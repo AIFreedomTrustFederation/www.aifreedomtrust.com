@@ -148,35 +148,40 @@ def start_adapter(args: argparse.Namespace, log_path: Path) -> tuple[subprocess.
                 "--imap-mailbox", args.imap_mailbox]
         if args.imap_insecure:
             cmd.append("--imap-insecure")
-    log = log_path.open("w", encoding="utf-8")
-    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-    assert process.stdout is not None
-    ready = None
-    deadline = time.time() + 20
-    while time.time() < deadline:
-        line = process.stdout.readline()
-        if not line:
-            break
-        if line.startswith("READY "):
-            ready = line.strip().split(" ", 1)[1]
-            break
-        log.write(line)
+    # File-backed output avoids blocking readline and pipe backpressure.
+    with log_path.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, text=True)
+    try:
+        ready = wait_adapter_ready(process, log_path, port, timeout=20)
+        return process, ready, args.inbox_token
+    except BaseException:
+        stop_adapter(process)
+        raise
+
+
+def wait_adapter_ready(process: subprocess.Popen[str], log_path: Path, port: int, timeout: float) -> str:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        with log_path.open("rb") as log:
+            data = log.read(65537)
+        if len(data) > 65536:
+            raise RuntimeError("inbox adapter startup output exceeds limit")
+        for line in data.splitlines(keepends=True):
+            if not line.endswith(b"\n") or not line.startswith(b"READY "):
+                continue
+            match = re.fullmatch(rb"READY http://127\.0\.0\.1:([0-9]{1,5})\r?\n", line)
+            if not match:
+                raise RuntimeError("invalid inbox adapter READY endpoint")
+            actual = int(match.group(1))
+            if not 1 <= actual <= 65535 or (port != 0 and port != actual):
+                raise RuntimeError("inbox adapter READY port mismatch")
+            if process.poll() is not None:
+                raise RuntimeError("inbox adapter exited during startup")
+            return f"http://127.0.0.1:{actual}"
         if process.poll() is not None:
-            break
-    if ready is None:
-        log.write(f"adapter exited rc={process.poll()}\n")
-        log.write(process.stdout.read() if process.stdout else "")
-        log.close()
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        raise RuntimeError("inbox adapter did not print READY")
-    log.write(f"adapter mode={adapter_mode} port={port} addresses={len(args.addresses)} credentials via environment\n")
-    log.close()
-    return process, ready, args.inbox_token
+            raise RuntimeError("inbox adapter exited before READY")
+        time.sleep(0.05)
+    raise RuntimeError("inbox adapter did not print READY before deadline")
 
 
 def stop_adapter(process: subprocess.Popen[str] | None, log_path: Path | None = None) -> None:
@@ -189,14 +194,13 @@ def stop_adapter(process: subprocess.Popen[str] | None, log_path: Path | None = 
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
-    if log_path is not None and process.stdout is not None:
-        try:
-            rest = process.stdout.read()
-            if rest:
-                with log_path.open("a", encoding="utf-8") as handle:
-                    handle.write(rest)
-        except Exception:  # noqa: BLE001
-            pass
+
+
+def purge_verified(status: int, body: Any) -> bool:
+    return (status == 200 and isinstance(body, dict)
+            and type(body.get("purged")) is int and body["purged"] >= 0
+            and type(body.get("remaining")) is int and body["remaining"] == 0
+            and body.get("errors") == [])
 
 
 def run_command(command: list[str], cwd: Path | None, env: dict[str, str], timeout: float, log_path: Path) -> subprocess.CompletedProcess[str]:
@@ -519,7 +523,7 @@ def main() -> int:
                 evidence["adapter"]["remaining"] = purge_body.get("remaining")
                 evidence["adapter"]["errors"] = purge_body.get("errors", [])
                 print(f"purged test mail: {purge_body.get('purged')} remaining={purge_body.get('remaining')}")
-                if purge_body.get("remaining") != 0 or purge_body.get("errors"):
+                if not purge_verified(status, purge_body):
                     print("ERROR: test mail cleanup did not empty the dedicated inbox", file=sys.stderr)
                     write_evidence(1)
                     return 1
@@ -552,7 +556,7 @@ def main() -> int:
                     evidence["adapter"]["purged"] = purge_body.get("purged")
                     evidence["adapter"]["remaining"] = purge_body.get("remaining")
                     evidence["adapter"]["errors"] = purge_body.get("errors", [])
-                    evidence["cleanup"]["mail"] = "purged"
+                    evidence["cleanup"]["mail"] = "purged" if purge_verified(status, purge_body) else "not verified"
             except Exception:  # noqa: BLE001 - best effort; the main path reports it
                 pass
         if adapter_process is not None:
@@ -564,6 +568,9 @@ def main() -> int:
             try:
                 current = json.loads((out_dir / "run.json").read_text(encoding="utf-8"))
                 current["cleanup"]["adapterStopped"] = adapter_stopped
+                if purge_result is not None:
+                    current["adapter"].update({key: evidence["adapter"].get(key) for key in ("purged", "remaining", "errors")})
+                    current["cleanup"]["mail"] = evidence["cleanup"]["mail"]
                 current["finishedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                 (out_dir / "run.json").write_text(json.dumps(current, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             except Exception:  # noqa: BLE001

@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import time
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch, call
@@ -153,6 +154,34 @@ class PureFunctionsTest(unittest.TestCase):
             for invalid in ("a@a..test", "a@.test", "a@a.test.", "a@a", "a@b.test@c", "a @b.test", "a@" + "x." * 120000 + "@"):
                 self.assertFalse(module.valid_address(invalid))
         self.assertEqual(self.orchestrator.sanitize("a@" + "x." * 120000 + "@"), "[redacted-email]")
+
+    def test_adapter_ready_requires_complete_loopback_line_and_expected_port(self):
+        process = Mock()
+        process.poll.return_value = None
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "adapter.log"
+            log.write_text("READY http://127.0.0.1:8788\n")
+            self.assertEqual(self.orchestrator.wait_adapter_ready(process, log, 8788, 0.2), "http://127.0.0.1:8788")
+            for value in ("READY http://example.test:8788\n", "READY http://127.0.0.1:8789\n"):
+                log.write_text(value)
+                with self.assertRaises(RuntimeError):
+                    self.orchestrator.wait_adapter_ready(process, log, 8788, 0.2)
+            log.write_text("READY http://127.0.0.1:8788")
+            with self.assertRaisesRegex(RuntimeError, "deadline"):
+                self.orchestrator.wait_adapter_ready(process, log, 8788, 0.01)
+            log.write_text("x" * 65537)
+            with self.assertRaisesRegex(RuntimeError, "limit"):
+                self.orchestrator.wait_adapter_ready(process, log, 8788, 0.2)
+
+    def test_purge_receipt_rejects_incomplete_or_failed_cleanup(self):
+        self.assertTrue(self.orchestrator.purge_verified(200, {"purged": 9, "remaining": 0, "errors": []}))
+        for body in ({"purged": 0, "remaining": 1, "errors": []},
+                     {"purged": 0, "remaining": 0, "errors": ["failed"]},
+                     {"purged": 0, "remaining": 0},
+                     {"purged": True, "remaining": 0, "errors": []},
+                     {"purged": 9, "remaining": False, "errors": []}):
+            self.assertFalse(self.orchestrator.purge_verified(200, body))
+        self.assertFalse(self.orchestrator.purge_verified(500, {"purged": 9, "remaining": 0, "errors": []}))
 
     def test_parse_counts_reads_json_summary(self):
         output = '{"passed": 3, "failed": 0, "total": 3}\n[INFO] done\n'
