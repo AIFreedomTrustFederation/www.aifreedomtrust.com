@@ -60,6 +60,11 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS client_limits_v1 (
     bucket TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_ms INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS client_limits_expiry_v1 ON client_limits_v1(expires_ms)`,
+  // Durable, minimal erasure receipts. No manuscript text, credential or error detail.
+  `CREATE TABLE IF NOT EXISTS workspace_erasure_v1 (
+    account_id TEXT PRIMARY KEY, requested_at TEXT NOT NULL, state TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, next_attempt_ms INTEGER NOT NULL,
+    confirmed_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS register_windows_v1 (
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
 ];
@@ -139,6 +144,9 @@ export class AccountsLogic {
     this.kdfQueue = [];
     this.ttlMs = Number(ttlMs) || TOKEN_TTL_MS;
     for (const stmt of SCHEMA_STATEMENTS) this.sql.exec(stmt);
+    // Old accepted deletion requests may have encountered a swallowed purge
+    // failure. Retry them idempotently, never schedule an active account.
+    this.sql.exec("INSERT OR IGNORE INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) SELECT id, deleted_at, 'pending', 0 FROM accounts_v1 WHERE deleted_at IS NOT NULL");
     // Additive, rollback-safe columns on existing tables (constant defaults;
     // older code ignores them and its inserts receive the defaults).
     this._ensureColumn('accounts_v1', 'kdf', `TEXT NOT NULL DEFAULT '${PASSWORD_KDF}'`);
@@ -490,17 +498,41 @@ export class AccountsLogic {
     });
   }
 
-  // Permanently delete the account (password re-confirmation required).
-  // The caller is responsible for purging the author's workspace.
-  async delete(bearer, { password }) {
+  // Revoke the account and durably queue workspace erasure in one SQL
+  // transaction. Schedule the alarm before committing, after password proof,
+  // so a scheduling failure cannot leave a newly disabled account unqueued.
+  async delete(bearer, { password }, schedule = async () => {}) {
     const proof = await this._passwordProof(bearer, password);
+    await schedule();
     return this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
       const deletedAt = nowIso(this.clock());
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
-      return { deleted: true, accountId: auth.accountId, deletedAt };
+      this.sql.exec("INSERT INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) VALUES(?, ?, 'pending', ?)", auth.accountId, deletedAt, this.clock());
+      return { deleted: true, accountId: auth.accountId, deletedAt, workspacePurge: 'pending' };
+    });
+  }
+  hasPendingPurges() {
+    return !!this.sql.exec("SELECT account_id FROM workspace_erasure_v1 WHERE state = 'pending' LIMIT 1").toArray()[0];
+  }
+
+  duePurges(limit = 20) {
+    return this.sql.exec("SELECT account_id FROM workspace_erasure_v1 WHERE state = 'pending' AND next_attempt_ms <= ? ORDER BY next_attempt_ms, account_id LIMIT ?", this.clock(), Math.min(20, Math.max(1, limit | 0))).toArray().map(r => r.account_id);
+  }
+
+  confirmPurge(accountId) {
+    this.sql.exec("UPDATE workspace_erasure_v1 SET state = 'purged', confirmed_at = ? WHERE account_id = ? AND state = 'pending'", nowIso(this.clock()), accountId);
+  }
+
+  deferPurge(accountId) {
+    this.storage.transactionSync(() => {
+      const row = this.sql.exec("SELECT attempts FROM workspace_erasure_v1 WHERE account_id = ? AND state = 'pending'", accountId).toArray()[0];
+      if (!row) return;
+      const attempts = row.attempts + 1;
+      const next = this.clock() + Math.min(3600000, 60000 * 2 ** Math.min(6, attempts - 1));
+      this.sql.exec("UPDATE workspace_erasure_v1 SET attempts = ?, next_attempt_ms = ? WHERE account_id = ? AND state = 'pending'", attempts, next, accountId);
     });
   }
 }
