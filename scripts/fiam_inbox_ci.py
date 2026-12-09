@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from production_inbox_acceptance import valid_address, normalize_address
+from real_inbox_adapter import require_uidplus, selected_uidvalidity
 
 ROOT = Path(__file__).resolve().parent
 ORIGINS = {
@@ -45,9 +46,11 @@ def preflight(host, user, password):
     # Read-only selection of the dedicated, operator-authorized mailbox.
     with imaplib.IMAP4_SSL(host, 993, ssl_context=ssl.create_default_context(), timeout=15) as client:
         client.login(user, password)
+        require_uidplus(client)
         status, _ = client.select("INBOX", readonly=True)
         if status != "OK":
             raise RuntimeError("mailbox not readable")
+        selected_uidvalidity(client)
 
 
 def counts(value, minimum):
@@ -101,7 +104,7 @@ def main():
         host, user, password = config()
         if args.action == "preflight":
             preflight(host, user, password)
-            print("Commissioned IMAP TLS login and read-only selection passed; not delivery acceptance.")
+            print("Commissioned IMAP TLS login, UIDPLUS and read-only mailbox identity checks passed; not delivery acceptance.")
             return 0
         if (args.base not in ORIGINS or not re.fullmatch(r"[0-9a-f]{40}", args.expect_commit or "")
                 or not args.workdir or not args.out_dir):

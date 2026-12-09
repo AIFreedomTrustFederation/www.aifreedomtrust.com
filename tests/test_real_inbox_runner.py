@@ -6,7 +6,7 @@ import sys
 import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, call
 import urllib.request
 from pathlib import Path
 
@@ -36,6 +36,7 @@ class ImapConnectionTest(unittest.TestCase):
         self.cfg = SimpleNamespace(imap_ssl=True, imap_insecure=False, imap_host="example.test", imap_port=993, imap_user="fixture", imap_password="fixture", imap_mailbox="INBOX")
         self.client = Mock()
         self.client.select.return_value = ("OK", [b"2"])
+        self.client.capability.return_value = ("OK", [b"IMAP4rev1 UIDPLUS"])
         self.client.response.return_value = ("UIDVALIDITY", [b"123"])
         def uid(command, *args):
             if command.lower() != "search":
@@ -65,6 +66,65 @@ class ImapConnectionTest(unittest.TestCase):
         with patch.object(source, "connect") as connect, patch.object(self.adapter.threading, "Thread"):
             source.start()
         connect.assert_not_called()
+
+
+class ImapScopedCleanupTest(unittest.TestCase):
+    def setUp(self):
+        self.adapter = load_adapter()
+        self.store = self.adapter.MessageStore(["a@example.test", "b@example.test"], "imap", "fixture")
+        self.store.uid_validity = 123
+        self.store.add(8, 123, "a@example.test", "fixture", "body", "date")
+        self.store.add(11, 123, "a@example.test", "fixture", "body", "date")
+        self.store.add(12, 123, "b@example.test", "fixture", "body", "date")
+        self.source = self.adapter.ImapSource(self.store, SimpleNamespace(imap_mailbox="INBOX"))
+        self.client = self.source.imap = Mock()
+        self.client.capability.return_value = ("OK", [b"IMAP4rev1 UIDPLUS"])
+        self.client.status.return_value = ("OK", [b"INBOX (UIDVALIDITY 123)"])
+        self.client.uid.side_effect = [("OK", [None]), ("OK", [None]), ("OK", [b""])]
+
+    def test_only_selected_uids_are_expunged_and_verified(self):
+        self.assertEqual(self.source.purge(["a@example.test"]), (2, []))
+        self.assertEqual(self.client.uid.call_args_list, [
+            call("store", "8,11", "+FLAGS.SILENT", "(\\Deleted)"),
+            call("expunge", "8,11"),
+            call("search", None, "UID", "8,11"),
+        ])
+        self.client.expunge.assert_not_called()
+        self.assertEqual([message["uid"] for message in self.store.snapshot()], [12])
+
+    def test_uidplus_missing_fails_before_mutation(self):
+        self.client.capability.return_value = ("OK", [b"IMAP4rev1"])
+        self.assertTrue(self.source.purge(["a@example.test"])[1])
+        self.client.uid.assert_not_called()
+        self.assertEqual(len(self.store.snapshot()), 3)
+
+    def test_uidvalidity_change_fails_before_mutation(self):
+        self.client.status.return_value = ("OK", [b"INBOX (UIDVALIDITY 456)"])
+        self.assertTrue(self.source.purge(["a@example.test"])[1])
+        self.client.uid.assert_not_called()
+        self.assertEqual(len(self.store.snapshot()), 3)
+
+    def test_epoch_change_after_store_prevents_expunge(self):
+        self.client.status.side_effect = [("OK", [b"INBOX (UIDVALIDITY 123)"]), ("OK", [b"INBOX (UIDVALIDITY 456)"])]
+        self.assertTrue(self.source.purge(["a@example.test"])[1])
+        self.assertEqual(self.client.uid.call_count, 1)
+        self.client.expunge.assert_not_called()
+
+    def test_non_ok_or_residual_uid_cannot_clear_store(self):
+        for responses, calls in [
+            ([("NO", [None])], 1),
+            ([("OK", [None]), ("NO", [None])], 2),
+            ([("OK", [None]), ("OK", [None]), ("OK", [b"11"])], 3),
+        ]:
+            with self.subTest(responses=responses):
+                self.client.uid.reset_mock()
+                self.client.uid.side_effect = responses
+                count, errors = self.source.purge(["a@example.test"])
+                self.assertEqual(count, 0)
+                self.assertTrue(errors)
+                self.assertEqual(self.client.uid.call_count, calls)
+                self.assertEqual(len(self.store.snapshot()), 3)
+        self.client.expunge.assert_not_called()
 
 
 class PureFunctionsTest(unittest.TestCase):

@@ -3,7 +3,7 @@ import copy
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import fiam_inbox_ci as bridge
@@ -35,6 +35,25 @@ class InboxCIBridgeTests(unittest.TestCase):
         }, clear=True):
             with self.assertRaises(ValueError):
                 bridge.config()
+
+    def test_preflight_requires_uidplus_and_selected_identity(self):
+        client = Mock()
+        client.__enter__ = Mock(return_value=client)
+        client.__exit__ = Mock(return_value=False)
+        client.capability.return_value = ("OK", [b"IMAP4rev1 UIDPLUS"])
+        client.select.return_value = ("OK", [b"0"])
+        client.response.return_value = ("UIDVALIDITY", [b"123"])
+        with patch.object(bridge.imaplib, "IMAP4_SSL", return_value=client):
+            bridge.preflight("fixture.invalid", "fixture", "fixture")
+            client.select.assert_called_once_with("INBOX", readonly=True)
+            client.capability.return_value = ("OK", [b"IMAP4rev1"])
+            with self.assertRaisesRegex(RuntimeError, "UIDPLUS"):
+                bridge.preflight("fixture.invalid", "fixture", "fixture")
+            client.capability.return_value = ("OK", [b"IMAP4rev1 UIDPLUS"])
+            client.response.return_value = ("UIDVALIDITY", [None])
+            with self.assertRaisesRegex(RuntimeError, "UIDVALIDITY"):
+                bridge.preflight("fixture.invalid", "fixture", "fixture")
+        client.uid.assert_not_called()
 
     def test_receipt_allowlist(self):
         result = bridge.verified_receipt(self.raw, self.sha)

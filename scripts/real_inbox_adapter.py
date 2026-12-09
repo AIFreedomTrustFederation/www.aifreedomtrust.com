@@ -190,6 +190,21 @@ class MessageStore:
             return uid in self._uids
 
 
+def require_uidplus(client: imaplib.IMAP4) -> None:
+    status, data = client.capability()
+    if status != "OK" or not data or not all(isinstance(part, bytes) for part in data):
+        raise RuntimeError("IMAP capabilities unavailable")
+    if b"UIDPLUS" not in b" ".join(data).upper().split():
+        raise RuntimeError("IMAP UIDPLUS required for scoped cleanup")
+
+
+def selected_uidvalidity(client: imaplib.IMAP4) -> int:
+    kind, values = client.response("UIDVALIDITY")
+    if kind != "UIDVALIDITY" or not values or not isinstance(values[0], bytes) or not values[0].isdigit() or not 0 < int(values[0]) <= 4294967295:
+        raise RuntimeError("IMAP mailbox UIDVALIDITY missing or invalid")
+    return int(values[0])
+
+
 class ImapSource:
     def __init__(self, store: MessageStore, cfg: argparse.Namespace) -> None:
         self.store = store
@@ -209,23 +224,32 @@ class ImapSource:
         else:
             self.imap = imaplib.IMAP4(self.cfg.imap_host, self.cfg.imap_port)
         self.imap.login(self.cfg.imap_user, self.cfg.imap_password)
+        require_uidplus(self.imap)
         status, _ = self.imap.select(self.cfg.imap_mailbox, readonly=False)
         if status != "OK":
             raise RuntimeError("IMAP mailbox selection failed")
-        kind, values = self.imap.response("UIDVALIDITY")
-        if kind != "UIDVALIDITY" or not values or not isinstance(values[0], bytes) or not values[0].isdigit() or int(values[0]) <= 0:
-            raise RuntimeError("IMAP mailbox UIDVALIDITY missing or invalid")
-        self.store.uid_validity = int(values[0])
+        self.store.uid_validity = selected_uidvalidity(self.imap)
         status, data = self.imap.uid("search", None, "ALL")
         if status != "OK":
             raise RuntimeError(f"IMAP search failed: {status!r}")
         uids = [int(part) for part in (data[0] or b"").split() if part]
         self.store.max_uid = max(uids, default=0)
 
+    def require_same_epoch(self) -> None:
+        if self.imap is None or self.store.uid_validity is None:
+            raise RuntimeError("IMAP mailbox identity unavailable")
+        status, data = self.imap.status(self.cfg.imap_mailbox, "(UIDVALIDITY)")
+        if status != "OK" or not data or not isinstance(data[0], bytes):
+            raise RuntimeError("IMAP mailbox identity unavailable")
+        match = re.search(rb"\(UIDVALIDITY ([0-9]{1,10})\)$", data[0])
+        if not match or int(match.group(1)) != self.store.uid_validity:
+            raise RuntimeError("IMAP mailbox identity changed")
+
     def poll_once(self) -> int:
         with self._poll_lock:
             if self.imap is None:
                 return 0
+            self.require_same_epoch()
             status, data = self.imap.uid("search", None, "ALL")
             if status != "OK":
                 raise RuntimeError(f"IMAP search failed: {status!r}")
@@ -233,7 +257,7 @@ class ImapSource:
             new_uids = [uid for uid in uids if uid > self.store.max_uid]
             fetched = 0
             for uid in new_uids:
-                status, data = self.imap.uid("fetch", str(uid), "(RFC822)")
+                status, data = self.imap.uid("fetch", str(uid), "(BODY.PEEK[])")
                 if status != "OK" or not data:
                     continue
                 raw = data[0]
@@ -293,11 +317,26 @@ class ImapSource:
             if not messages:
                 return 0, []
             try:
-                for message in messages:
-                    self.imap.uid("store", str(message["uid"]), "+FLAGS", "(\\Deleted)")
-                self.imap.expunge()
+                require_uidplus(self.imap)
+                self.require_same_epoch()
+                if any(message["uidValidity"] != self.store.uid_validity
+                       or type(message["uid"]) is not int or not 0 < message["uid"] <= 4294967295
+                       for message in messages):
+                    raise RuntimeError("invalid captured mailbox identity")
+                uid_set = ",".join(str(uid) for uid in sorted({message["uid"] for message in messages}))
+                status, _ = self.imap.uid("store", uid_set, "+FLAGS.SILENT", "(\\Deleted)")
+                if status != "OK":
+                    raise RuntimeError("scoped IMAP STORE failed")
+                self.require_same_epoch()
+                status, _ = self.imap.uid("expunge", uid_set)
+                if status != "OK":
+                    raise RuntimeError("scoped IMAP EXPUNGE failed")
+                self.require_same_epoch()
+                status, remaining = self.imap.uid("search", None, "UID", uid_set)
+                if status != "OK" or remaining != [b""]:
+                    raise RuntimeError("scoped IMAP cleanup not verified")
             except Exception as exc:  # noqa: BLE001
-                return 0, [f"expunge failed: {type(exc).__name__}"]
+                return 0, [f"scoped cleanup failed: {type(exc).__name__}"]
             purged, _ = self.store.purge([message["to"] for message in messages])
             return purged, []
 
