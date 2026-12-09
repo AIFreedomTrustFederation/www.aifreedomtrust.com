@@ -128,6 +128,8 @@ function setRecoverMode(mode) {
   $('recover-submit').hidden = mode === 'email';
   $('recover-key-tab').setAttribute('aria-selected', String(mode === 'key'));
   $('recover-email-tab').setAttribute('aria-selected', String(mode === 'email'));
+  $('recover-key-tab').tabIndex = mode === 'key' ? 0 : -1;
+  $('recover-email-tab').tabIndex = mode === 'email' ? 0 : -1;
   $('recover-intro').textContent = mode === 'email'
     ? 'We will send a reset link if the address is verified.'
     : mode === 'token'
@@ -150,7 +152,7 @@ function setRecoverMode(mode) {
 // form is cleared at once.
 async function onRecover(e) {
   e.preventDefault();
-  if (state.recoverMode === 'email') return;
+  if (state.recoverMode === 'email') { await onRecoverEmail(e); return; }
   const form = $('recover-form');
   const next = $('recover-password').value;
   if (next !== $('recover-confirm').value) { msg($('recover-msg'), 'The new passwords do not match.', 'err'); $('recover-confirm').focus(); return; }
@@ -349,22 +351,22 @@ async function onEmailChange(e) {
   // FormData(form) omits the submit button, so read which button was used from the event.
   const resend = e.submitter?.value === 'resend';
   const email = String(data.get('email') || '').trim();
-  if (!email) { msg($('security-message'), 'Enter an email address.', 'err'); return; }
+  if (!email) { msg($('email-change-msg'), 'Enter an email address.', 'err'); return; }
   securityPending = true;
   const buttons = [...form.querySelectorAll('button')];
   buttons.forEach((b) => { b.disabled = true; });
   try {
     if (resend) {
       await api('/accounts/v1/resend-verification', { method: 'POST', body: { email } });
-      msg($('security-message'), 'Verification email sent if the address can receive it.', 'ok');
+      msg($('email-change-msg'), 'Verification email sent if the address can receive it.', 'ok');
     } else {
       await api('/accounts/v1/email-change', { method: 'POST', body: { email, password: data.get('password') } });
       form.reset();
-      msg($('security-message'), 'Check the new address to confirm the change. You will be signed out when you confirm it.', 'ok');
+      msg($('email-change-msg'), 'Check the new address to confirm the change. You will be signed out when you confirm it.', 'ok');
     }
     await refreshAccount();
   } catch (err) {
-    msg($('security-message'), err.message, 'err');
+    msg($('email-change-msg'), err.message, 'err');
   } finally {
     securityPending = false;
     buttons.forEach((b) => { b.disabled = false; });
@@ -670,6 +672,14 @@ async function boot() {
     const next = e.key === 'Home' ? 'signin' : e.key === 'End' ? 'signup' : (state.mode === 'signin' ? 'signup' : 'signin');
     setMode(next); $(next === 'signin' ? 'tab-signin' : 'tab-signup').focus();
   });
+  $('recover-tabs').addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 'recover-key-tab' : e.key === 'End' ? 'recover-email-tab'
+      : (state.recoverMode === 'key' ? 'recover-email-tab' : 'recover-key-tab');
+    setRecoverMode(next === 'recover-key-tab' ? 'key' : 'email');
+    $(next).focus();
+  });
   $('auth-form').addEventListener('submit', onAuth);
   $('password-visibility').addEventListener('click', () => setReveal($('password').type === 'password'));
   $('password-generate').addEventListener('click', () => {
@@ -745,7 +755,6 @@ async function boot() {
   $('recover-form').addEventListener('submit', onRecover);
   $('recover-key-tab').addEventListener('click', () => setRecoverMode('key'));
   $('recover-email-tab').addEventListener('click', () => setRecoverMode('email'));
-  $('recover-email-send').addEventListener('click', onRecoverEmail);
   $('verify-resend').addEventListener('click', onVerifyResend);
   $('recover-open').addEventListener('click', () => { setMode('recover'); setRecoverMode('key'); msg($('auth-msg'), ''); $('recover-key').focus(); });
   $('recover-cancel').addEventListener('click', () => { history.replaceState(null, '', location.pathname); setMode('signin'); $('username').focus(); });

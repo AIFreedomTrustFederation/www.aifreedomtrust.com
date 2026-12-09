@@ -258,11 +258,54 @@ try {
   await page.waitForSelector('#auth:not([hidden])');
   await page.click('#recover-open');
   await page.click('#recover-email-tab');
+  const tabAttrs = await page.evaluate(() => {
+    const key = document.querySelector('#recover-key-tab');
+    const email = document.querySelector('#recover-email-tab');
+    const keyPanel = document.querySelector('#recover-key-panel');
+    const emailPanel = document.querySelector('#recover-email-panel');
+    return {
+      keyControls: key?.getAttribute('aria-controls'),
+      emailControls: email?.getAttribute('aria-controls'),
+      keyPanelRole: keyPanel?.getAttribute('role'),
+      emailPanelRole: emailPanel?.getAttribute('role'),
+      keyTabindex: key?.getAttribute('tabindex'),
+      emailTabindex: email?.getAttribute('tabindex'),
+    };
+  });
+  check('recovery tabs expose aria-controls and tabpanel roles',
+    tabAttrs.keyControls === 'recover-key-panel' && tabAttrs.emailControls === 'recover-email-panel' &&
+    tabAttrs.keyPanelRole === 'tabpanel' && tabAttrs.emailPanelRole === 'tabpanel' &&
+    // The email tab was just clicked, so it is the active tab (0) and the key tab is -1.
+    tabAttrs.keyTabindex === '-1' && tabAttrs.emailTabindex === '0');
+  await page.focus('#recover-email-tab');
+  await page.keyboard.press('ArrowLeft');
+  check('recovery tabs move with ArrowLeft and roving focus',
+    await page.getAttribute('#recover-key-tab', 'aria-selected') === 'true' &&
+    (await page.evaluate(() => document.activeElement?.id)) === 'recover-key-tab' &&
+    await page.locator('#recover-email-panel').isHidden());
+  await page.keyboard.press('End');
+  check('recovery End selects the email tab',
+    await page.getAttribute('#recover-email-tab', 'aria-selected') === 'true' &&
+    (await page.evaluate(() => document.activeElement?.id)) === 'recover-email-tab' &&
+    await page.locator('#recover-key-panel').isHidden());
+  await page.keyboard.press('Home');
+  check('recovery Home selects the key tab',
+    await page.getAttribute('#recover-key-tab', 'aria-selected') === 'true' &&
+    (await page.evaluate(() => document.activeElement?.id)) === 'recover-key-tab');
+  await page.keyboard.press('End');
+  check('recovery End restores the email tab before sending',
+    await page.getAttribute('#recover-email-tab', 'aria-selected') === 'true' &&
+    (await page.evaluate(() => document.activeElement?.id)) === 'recover-email-tab');
   const email = users[0].u + '@example.test';
   await page.fill('#recover-email', email);
   // Keep the production resend/rate-limit policy intact.
   await new Promise(resolve => setTimeout(resolve, Math.max(0, 61000 - (Date.now() - users[0].lastVerificationAt))));
-  await page.click('#recover-email-send');
+  const resetRequest = page.waitForRequest((req) => req.url().includes('/accounts/v1/forgot-password') && req.method() === 'POST');
+  await page.press('#recover-email', 'Enter');
+  await resetRequest;
+  check('Enter in the reset email field requests a reset link', true);
+  await page.waitForFunction(() => /sent a reset link/i.test(document.querySelector('#recover-email-msg')?.textContent || ''), null, { timeout: 5000 });
+  check('Enter in the reset email field shows the generic response', true);
   const resetLink = await capture.takeLink(email, 'reset-password', base);
   const emailResetPassword = 'pw-' + crypto.randomUUID();
   try {

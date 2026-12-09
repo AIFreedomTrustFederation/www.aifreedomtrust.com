@@ -120,12 +120,12 @@
       <form id="recover-form" class="recover" hidden aria-labelledby="recover-title" autocomplete="off">
         <h2 id="recover-title" class="panel-title">Recover your account</h2>
         <p class="hint-line" id="recover-intro">Choose how you want to reset your password.</p>
-        <div class="tabs small-tabs" role="tablist" aria-label="Recovery method">
-          <button type="button" role="tab" id="recover-key-tab" aria-selected="true">Recovery key</button>
-          <button type="button" role="tab" id="recover-email-tab" aria-selected="false">Email link</button>
+        <div class="tabs small-tabs" id="recover-tabs" role="tablist" aria-label="Recovery method">
+          <button type="button" role="tab" id="recover-key-tab" aria-selected="true" aria-controls="recover-key-panel" tabindex="0">Recovery key</button>
+          <button type="button" role="tab" id="recover-email-tab" aria-selected="false" aria-controls="recover-email-panel" tabindex="-1">Email link</button>
         </div>
 
-        <div id="recover-key-panel">
+        <div id="recover-key-panel" role="tabpanel" aria-labelledby="recover-key-tab">
           <p class="hint-line">Enter the recovery key you saved when you set it up, then choose a new password. The key works once, and every device signed in to your account will be signed out.</p>
           <label for="recover-key">Recovery key</label>
           <div class="secret">
@@ -135,11 +135,11 @@
           <p class="hint-line" id="recover-key-help">43 letters, digits, hyphens and underscores.</p>
         </div>
 
-        <div id="recover-email-panel" hidden>
+        <div id="recover-email-panel" role="tabpanel" aria-labelledby="recover-email-tab" hidden>
           <p class="hint-line">If you have a verified email address, we can send a reset link. It expires in 30 minutes.</p>
           <label for="recover-email">Email address</label>
           <input id="recover-email" name="email" type="email" autocomplete="email" required maxlength="254">
-          <button type="button" id="recover-email-send" class="primary">Send reset link</button>
+          <button type="submit" id="recover-email-send" class="primary">Send reset link</button>
           <p class="hint-line" id="recover-email-msg" role="status" aria-live="polite"></p>
         </div>
 
@@ -160,7 +160,7 @@
       </form>
       <p class="or"><span>or</span></p>
       <a class="guest" href="https://aifreedomtrust.com/">Continue as a guest</a>
-      <p class="fine">Username accounts work today. Email verification and email-based password recovery are available when the gateway is configured with an email sender; the production email provider, config and owner are the live prerequisite. Passkeys, two-factor sign-in and recovery codes are not yet available. If you forget your password, use the email link or a recovery key you set up beforehand.</p>
+      <p class="fine">Username accounts work today. Email verification and email-based password recovery are available when the gateway is configured with an email sender. Passkeys and two-factor sign-in are not yet available; recovery keys are. If you forget your password, use the email link or a recovery key you set up beforehand.</p>
     </div>
   </section>
 
