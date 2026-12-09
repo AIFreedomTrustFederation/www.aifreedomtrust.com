@@ -21,6 +21,9 @@ on:
     paths:
       - '.github/federation-mcp-candidate/**'
       - 'scripts/mcp_acceptance.py'
+      - 'scripts/real_inbox_adapter.py'
+      - 'scripts/production_inbox_acceptance.py'
+      - 'scripts/fiam_inbox_ci.py'
       - '.github/workflows/federation-mcp-deploy.yml'
   workflow_dispatch:
     inputs:
@@ -129,7 +132,7 @@ jobs:
     needs: verify
     if: needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     environment:
       name: federation-mcp-production
       url: https://booksmith.aifreedomtrust.com/
@@ -157,6 +160,21 @@ jobs:
             test "$APPROVED_SHA" = "$GITHUB_SHA"
             test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
           fi
+      - name: Prepare browser runtime before live acceptance
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
+          npx playwright install --with-deps chromium-headless-shell > /dev/null
+      - name: Require commissioned dedicated IMAP inbox before any deployment
+        env:
+          FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
+          FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
+          FIAM_INBOX_IMAP_USER: ${{ secrets.FIAM_INBOX_IMAP_USER }}
+          FIAM_INBOX_IMAP_PASSWORD: ${{ secrets.FIAM_INBOX_IMAP_PASSWORD }}
+          FIAM_ACCEPTANCE_ADDRESSES: ${{ secrets.FIAM_ACCEPTANCE_ADDRESSES }}
+        run: python3 scripts/fiam_inbox_ci.py preflight
       - name: Record and verify recovery baseline (commissioned Worker)
         id: prev
         working-directory: .github/federation-mcp-candidate
@@ -207,22 +225,17 @@ jobs:
           done
           echo "::error::Deployment health/provenance unconfirmed."
           exit 1
-      - name: Live two-account acceptance
+      - name: Live real-inbox API and browser acceptance
         id: acceptance
+        env:
+          FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
+          FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
+          FIAM_INBOX_IMAP_USER: ${{ secrets.FIAM_INBOX_IMAP_USER }}
+          FIAM_INBOX_IMAP_PASSWORD: ${{ secrets.FIAM_INBOX_IMAP_PASSWORD }}
+          FIAM_ACCEPTANCE_ADDRESSES: ${{ secrets.FIAM_ACCEPTANCE_ADDRESSES }}
         run: |
           set -euo pipefail
-          python3 scripts/mcp_acceptance.py --base "$GATEWAY_URL" --expect-commit "$GITHUB_SHA" --require-hosted-ai | tee "$RUNNER_TEMP/mcp-acceptance.txt"
-          tail -n 1 "$RUNNER_TEMP/mcp-acceptance.txt" >> "$GITHUB_STEP_SUMMARY"
-      - name: Browser end-to-end of the public web app
-        id: e2e
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
-          npm init -y > /dev/null
-          npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
-          npx playwright install --with-deps chromium-headless-shell > /dev/null
-          node "$GITHUB_WORKSPACE/.github/federation-mcp-candidate/e2e/web.e2e.mjs" "$GATEWAY_URL" "$RUNNER_TEMP/web-e2e" | tee "$RUNNER_TEMP/web-e2e.txt"
-          tail -n 1 "$RUNNER_TEMP/web-e2e.txt" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/fiam_inbox_ci.py run --base "$GATEWAY_URL" --expect-commit "$GITHUB_SHA" --workdir "$RUNNER_TEMP/pw" --out-dir "$RUNNER_TEMP/fiam-acceptance"
       - name: Automatic rollback to the exact recovery version
         if: failure() && steps.prev.outcome == 'success' && steps.publish.outcome != 'skipped' && steps.publish.outcome != ''
         working-directory: .github/federation-mcp-candidate
@@ -252,9 +265,7 @@ jobs:
           name: mcp-release-evidence-${{ github.sha }}
           path: |
             ${{ runner.temp }}/mcp-health.json
-            ${{ runner.temp }}/mcp-acceptance.txt
-            ${{ runner.temp }}/web-e2e.txt
-            ${{ runner.temp }}/web-e2e
+            ${{ runner.temp }}/fiam-acceptance/ci-receipt.json
             ${{ runner.temp }}/recovery-receipt.json
             ${{ runner.temp }}/rollback-health.json
             ${{ runner.temp }}/rollback-receipt.json
