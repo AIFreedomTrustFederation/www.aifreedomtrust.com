@@ -14,6 +14,7 @@ import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openLocalCapture } from './local-email-capture.mjs';
+import { openHttpInbox } from './http-inbox.mjs';
 import { CF_EXCEPTION_HOST, cloudflareInjectedHashes, classifyConsoleError } from './csp-exception.mjs';
 
 const require = createRequire(join(process.cwd(), 'noop.js'));
@@ -42,18 +43,58 @@ async function enterStudio(p) {
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail: String(detail).slice(0, 300) }); console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${ok ? '' : ` — ${detail}`}`); };
 const tag = `web-${Date.now().toString(36)}`;
-const users = [{ u: `${tag}-a`, p: `pw-${crypto.randomUUID()}` }, { u: `${tag}-b`, p: `pw-${crypto.randomUUID()}` }];
+const users = [
+  { u: `${tag}-a`, p: `pw-${crypto.randomUUID()}`, email: process.env.FIAM_INBOX_EMAIL_A || `${tag}-a@example.test` },
+  { u: `${tag}-b`, p: `pw-${crypto.randomUUID()}`, email: process.env.FIAM_INBOX_EMAIL_B || `${tag}-b@example.test` },
+];
 
 // Local fixture mode is explicit and impossible against a public gateway.
 // Production needs a separately authorized real-inbox acceptance path.
-if (new URL(base).hostname !== '127.0.0.1' || !process.env.FIAM_LOCAL_CAPTURE_TOKEN) {
-  console.error('Email-enabled browser acceptance requires isolated local capture or a commissioned real-inbox runner.');
+const baseUrl = new URL(base);
+const loopback = ['127.0.0.1', 'localhost'].includes(baseUrl.hostname);
+const realInbox = process.env.FIAM_REAL_INBOX === '1';
+let capture;
+let inboxMode = '';
+if (realInbox) {
+  const inboxUrl = process.env.FIAM_INBOX_URL;
+  const inboxToken = process.env.FIAM_INBOX_TOKEN;
+  if (!inboxUrl || !inboxToken) {
+    console.error('FIAM_REAL_INBOX=1 requires FIAM_INBOX_URL and FIAM_INBOX_TOKEN.');
+    process.exit(2);
+  }
+  try {
+    capture = await openHttpInbox({ url: inboxUrl, token: inboxToken, allowLocal: process.env.FIAM_ALLOW_LOCAL === '1' });
+    inboxMode = capture.mode;
+  } catch (error) {
+    console.error(`real inbox adapter unavailable: ${error.message}`);
+    process.exit(2);
+  }
+  if (!loopback && inboxMode !== 'imap') {
+    console.error(`production browser acceptance requires an imap inbox adapter, got ${inboxMode}.`);
+    process.exit(2);
+  }
+  if (loopback && inboxMode === 'ingest' && process.env.FIAM_ALLOW_LOCAL !== '1') {
+    console.error('ingest inbox is a local test seam; set FIAM_ALLOW_LOCAL=1 for plumbing tests only.');
+    process.exit(2);
+  }
+  if (inboxMode === 'imap' && process.env.FIAM_ALLOW_LOCAL !== '1') {
+    const emailA = process.env.FIAM_INBOX_EMAIL_A || '';
+    const emailB = process.env.FIAM_INBOX_EMAIL_B || '';
+    if (!emailA || !emailB || emailA.endsWith('@example.test') || emailB.endsWith('@example.test')) {
+      console.error('production browser acceptance requires dedicated verified addresses via FIAM_INBOX_EMAIL_A/B.');
+      process.exit(2);
+    }
+  }
+} else if (loopback && process.env.FIAM_LOCAL_CAPTURE_TOKEN) {
+  capture = await openLocalCapture({ token: process.env.FIAM_LOCAL_CAPTURE_TOKEN, port: Number(process.env.FIAM_LOCAL_CAPTURE_PORT || 8788) });
+  inboxMode = 'local';
+} else {
+  console.error('Email-enabled browser acceptance requires FIAM_REAL_INBOX=1 with a real IMAP adapter, or an isolated local capture on loopback.');
   process.exit(2);
 }
-const capture = await openLocalCapture({ token: process.env.FIAM_LOCAL_CAPTURE_TOKEN, port: Number(process.env.FIAM_LOCAL_CAPTURE_PORT || 8788) });
 const browser = await chromium.launch().catch(async () => { await capture.close(); throw new Error('browser launch failed'); });
 async function signupAndVerify(page, user) {
-  const email = user.u + '@example.test';
+  const email = user.email;
   await page.click('#tab-signup');
   await page.fill('#username', user.u);
   await page.fill('#email', email);
@@ -86,6 +127,33 @@ async function signupAndVerify(page, user) {
   await enterStudio(page);
 }
 const errors = [];
+let tokenA = null;
+let tokenB = null;
+async function deleteTestAccount(user, token) {
+  const headers = { 'content-type': 'application/json' };
+  const attempt = async (auth) => {
+    if (auth) headers.authorization = auth;
+    else delete headers.authorization;
+    const response = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers, body: JSON.stringify({ password: user.p }) });
+    const body = await response.json().catch(() => ({}));
+    return { ok: response.status === 200 && body.deleted === true, status: response.status };
+  };
+  let result = await attempt(token ? `Bearer ${token}` : null);
+  if (!result.ok) {
+    const login = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: user.u, password: user.p }) });
+    if (login.ok) {
+      const session = await login.json();
+      result = await attempt(`Bearer ${session.token}`);
+    }
+  }
+  return result;
+}
+async function cleanupAccounts() {
+  for (const [user, token] of [[users[0], tokenA], [users[1], tokenB]]) {
+    const result = await deleteTestAccount(user, token);
+    check(`cleanup: ${user.u} deleted`, result.ok, result.status);
+  }
+}
 // Console errors are classified at the end, after every document response
 // has been hashed (see csp-exception.mjs for the single authorized exception).
 const consoleErrors = [];
@@ -269,7 +337,7 @@ try {
     await page.getAttribute('#recover-email-tab', 'aria-controls') === 'recover-email-panel' &&
     await page.getAttribute('#recover-key-panel', 'role') === 'tabpanel' &&
     await page.getAttribute('#recover-email-panel', 'role') === 'tabpanel');
-  const email = users[0].u + '@example.test';
+  const email = users[0].email;
   await page.fill('#recover-email', email);
   // Keep the production resend/rate-limit policy intact.
   await new Promise(resolve => setTimeout(resolve, Math.max(0, 61000 - (Date.now() - users[0].lastVerificationAt))));
@@ -297,7 +365,7 @@ try {
   await page.click('#auth-submit');
   await enterStudio(page);
   check('email password reset permits sign-in with new password', true);
-  const tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
+  tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
 
   // second user: isolation
   const ctxB = await browser.newContext();
@@ -306,7 +374,7 @@ try {
   await signupAndVerify(pb, users[1]);
   await pb.waitForSelector('#books li');
   check('a second author sees an empty, private library', (await pb.textContent('#books')).includes('No books yet'), await pb.textContent('#books'));
-  const tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
+  tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
 
   // Federation Identity layout: six widths x paper/night. No horizontal overflow,
   // WCAG 2.2 target size (>= 24px) on the controls, a restrained heading, and the
@@ -332,11 +400,6 @@ try {
     }
   }
 
-  // cleanup: delete both accounts
-  for (const [u, t] of [[users[0], tokenA], [users[1], tokenB]]) {
-    const r = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ password: u.p }) });
-    check(`cleanup: ${u.u} deleted`, r.status === 200, r.status);
-  }
   await page.screenshot({ path: join(outDir, 'studio.png'), fullPage: true }).catch(() => {});
   await Promise.all(pendingDocs);
   for (const c of consoleErrors) {
@@ -350,6 +413,7 @@ try {
 } catch (e) {
   check('unexpected failure', false, e.stack || e.message);
 } finally {
+  await cleanupAccounts();
   await browser.close();
   await capture.close();
 }

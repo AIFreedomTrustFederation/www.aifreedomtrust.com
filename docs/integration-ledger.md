@@ -425,3 +425,44 @@ No custom domain or zone route. No image generation. Rate limiting is unit-teste
 ### Rollback
 
 `git revert` of this commit (no force-push). The Worker rolls back automatically on failed verification, or manually with `wrangler rollback <version>`. Storage is additive.
+
+
+## Entry 9 — Federation inbox acceptance runner (production IMAP + API/browser) and genuine local operational acceptance
+
+| Field | Value |
+| --- | --- |
+| PR | www #105 branch `fix/fiam-main-acceptance-trigger` (draft, unmerged); this commit plus the earlier exact-main trigger repair. Exact SHA recorded on #82 / PR head. |
+| Author | Hermes (Upstage), 2026-12-09 UTC |
+| Local gateway under test | `a05db2d61dc819425bba001643b0991a64ca3e2e` (local `wrangler dev`, not production) |
+| Acceptance run | `20261209T165651Z-92270df3`, evidence `/opt/data/aift/fiam-local-evidence-20261209T165651Z-92270df3/run.json` |
+
+### What changed
+
+- `scripts/real_inbox_adapter.py` — production IMAP reader (TLS, UID baseline, dedupe, bearer-token HTTP API, purge, no bodies/addresses/tokens in logs) plus an explicit ingest test seam. Production requires `--mode imap`; ingest requires `--allow-local` on loopback and is refused otherwise.
+- `scripts/production_inbox_acceptance.py` — orchestrator: exact-commit preflight, API 86 checks + browser 63 checks, real-inbox/ingest modes, account isolation/cleanup, mail purge, sanitized evidence, non-zero exit on any failure or failed cleanup/purge. It does not deploy, commission infrastructure, or grant production authorization.
+- `scripts/mcp_acceptance.py` — `--email-inbox`/real-inbox support for the API runner; production refuses `@example.test` and missing dedicated addresses; the existing `--email-capture` seam remains backward-compatible for local diagnostics.
+- `.github/federation-mcp-candidate/e2e/http-inbox.mjs` and `e2e/web.e2e.mjs` — real-inbox browser path, single-use link extraction, both-account cleanup; the isolated local-capture path remains for CI.
+- `tests/test_real_inbox_runner.py`, `tests/http-inbox.test.mjs` — adapter ingest round-trip/purge, sanitizer/count/cleanup unit tests, and the HTTP inbox link reader.
+
+### Evidence (local workerd via `wrangler dev`, this head's code)
+
+| Check | Result |
+| --- | --- |
+| API acceptance (two accounts, MCP protocol, author lifecycle, A/B isolation, logout/revocation/re-login, cleanup) | **86/86** |
+| Browser acceptance (sign-up/verify, recovery key, email reset, exports, isolation, responsive layouts, cleanup) | **63/63** |
+| Mail purge | **9 purged / 0 remaining** |
+| Account cleanup | B and A deletion verified in both API and browser logs |
+| Runner unit/integration tests | **5/5 Python + 1/1 Node** |
+| Orchestrator exit / evidence | **0** — `PRODUCTION INBOX ACCEPTANCE PASSED` |
+
+This is a genuine end-to-end run against the local gateway with actual received messages delivered through the adapter, single-use verification/recovery links, account isolation, cleanup, and a zero-remaining mail purge. It is **not** production delivery: the ingest seam is a test transport, and the production IMAP path was not exercised against a real mailbox in this run.
+
+### Not claimed
+
+- No production deployment, worker/gateway release, mail relay apply, or production authorization was performed. The obsolete `b70e23b` deployment was not rerun.
+- PR #104 external inbound delivery was not executed; that remains the owner/Grok/operator lane (Cloudflare credentials + an external sender + receipt confirmation).
+- Production IMAP acceptance remains outstanding: run `production_inbox_acceptance.py --mode real` with a dedicated verified mailbox and the owner's authorization; the exact command is in the handoff.
+
+### Rollback
+
+Additive runner/tests; revert this commit (no force-push). The default `--email-capture` seam and CI remain intact. No production state changed.
