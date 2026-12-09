@@ -1,3 +1,8 @@
+function stripTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
 // Account and token store for the Federation MCP gateway (aift-mcp/0.1).
 // Pure logic over a SQLite-backed storage ({ sql: { exec(...).toArray() },
 // transactionSync(fn) } — the Durable Object in index.js supplies exactly this
@@ -156,7 +161,7 @@ export class AccountsLogic {
     this.iterations = Math.max(MIN_ITERATIONS, Number(iterations) | 0);
     this.ttlMs = Number(ttlMs) || TOKEN_TTL_MS;
     this.emailSender = emailSender;
-    this.emailBaseUrl = String(emailBaseUrl || '').replace(/\/+$/, '');
+    this.emailBaseUrl = stripTrailingSlashes(String(emailBaseUrl || ''));
     for (const stmt of SCHEMA_STATEMENTS) this.sql.exec(stmt);
     // Additive migration for accounts created before FIAM-03. The new columns
     // stay NULL for legacy username accounts; they keep their IDs, passwords
