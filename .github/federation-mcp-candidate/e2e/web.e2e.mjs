@@ -241,7 +241,7 @@ try {
   const recovered = 'pw-' + crypto.randomUUID();
   await page.fill('#recover-key', recoveryKey);
   await page.fill('#recover-password', recovered); await page.fill('#recover-confirm', recovered);
-  await page.click('#recover-submit');
+  await page.locator('#recover-confirm').press('Enter');
   await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
   check('password reset with the recovery key returns to sign-in', await page.locator('#auth-form').isVisible() && (await page.inputValue('#recover-key')) === '');
   const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID() }) });
@@ -257,12 +257,20 @@ try {
   await page.click('#signout');
   await page.waitForSelector('#auth:not([hidden])');
   await page.click('#recover-open');
-  await page.click('#recover-email-tab');
+  await page.locator('#recover-key-tab').focus();
+  await page.keyboard.press('ArrowRight');
+  check('recovery tabs support arrow navigation and roving focus', await page.locator('#recover-email-tab').getAttribute('aria-selected') === 'true' && await page.locator('#recover-key-tab').getAttribute('tabindex') === '-1' && await page.locator('#recover-email-tab').evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Home');
+  check('recovery Home selects the key tab', await page.locator('#recover-key-tab').getAttribute('aria-selected') === 'true');
+  await page.keyboard.press('End');
+  check('recovery End selects email tab and shows its labelled panel', await page.locator('#recover-email-panel').isVisible() && await page.locator('#recover-email-panel').getAttribute('aria-labelledby') === 'recover-email-tab');
   const email = users[0].u + '@example.test';
   await page.fill('#recover-email', email);
   // Keep the production resend/rate-limit policy intact.
   await new Promise(resolve => setTimeout(resolve, Math.max(0, 61000 - (Date.now() - users[0].lastVerificationAt))));
-  await page.click('#recover-email-send');
+  const resetRequest = page.waitForResponse(r => r.url().endsWith('/accounts/v1/forgot-password') && r.request().method() === 'POST');
+  await page.locator('#recover-email').press('Enter');
+  check('Enter submits the email reset form', (await resetRequest).status() === 202);
   const resetLink = await capture.takeLink(email, 'reset-password', base);
   const emailResetPassword = 'pw-' + crypto.randomUUID();
   try {

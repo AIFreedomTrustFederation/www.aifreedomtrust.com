@@ -11,8 +11,9 @@
 //     `email_destination_pending`. AccountsLogic already treats a failed send as
 //     "account stays unverified, resend later", so the member confirms with
 //     Cloudflare, then presses "Resend verification email".
-//   * forget(email): removes the destination address (account deletion, or the
-//     old address after an email change). Best effort; never throws.
+//   * forget(email): retains shared-account provider destinations. Account deletion
+//     or email change must not delete a pre-existing or externally used routing
+//     destination. Operator-owned cleanup requires separate ownership evidence.
 //
 // Cloudflare's confirmation only proves the address can receive mail; it is NOT
 // treated as proof that the account holder owns it. The gateway's own single-use
@@ -23,7 +24,8 @@
 // Abuse: callers reach send() only after the existing per-address and per-client
 // (IPv4 / IPv6 /64) allowances. On top of that the gate refuses to create new
 // destinations when too many are pending or the account is near Cloudflare's
-// 200-address limit, and prunes unconfirmed destinations older than a day.
+// 200-address limit. All pending rows count, including stale rows; operators
+// must reconcile capacity without deleting shared destinations automatically.
 import { EmailSender, buildEmailSender, normalizeEmail } from './email.mjs';
 import { PolicyError } from './policy.mjs';
 
@@ -129,8 +131,7 @@ export class VerifiedDestinationSender extends EmailSender {
       this.log('email_destination_pending', { reason: 'awaiting_confirmation' });
       throw new PolicyError(409, 'email_destination_pending', 'confirm the mail provider message first');
     }
-    await this._pruneStale(rows);
-    const pending = rows.filter((x) => !isVerified(x) && !this._stale(x)).length;
+    const pending = rows.filter((x) => !isVerified(x)).length;
     if (rows.length >= DESTINATION_ACCOUNT_LIMIT - DESTINATION_HEADROOM) {
       this.log('email_destination_refused', { reason: 'account_capacity' });
       throw new PolicyError(503, 'email_destination_capacity', 'mail delivery is at capacity');
@@ -144,31 +145,13 @@ export class VerifiedDestinationSender extends EmailSender {
     throw new PolicyError(409, 'email_destination_pending', 'confirm the mail provider message first');
   }
 
-  _stale(row) {
-    const created = Date.parse(row?.created || '');
-    return !isVerified(row) && Number.isFinite(created) && this.clock() - created > DESTINATION_PENDING_TTL_MS;
-  }
-
-  async _pruneStale(rows) {
-    for (const row of rows) {
-      if (this._stale(row)) {
-        try { if (await this.destinations.remove(row.id)) this.log('email_destination_pruned', { reason: 'unconfirmed_24h' }); } catch { /* best effort */ }
-      }
-    }
-  }
-
-  // Remove a member's destination address. Never throws, never logs the address.
-  async forget(email) {
-    try {
-      const { row } = await this.destinations.find(email);
-      if (!row) return false;
-      const ok = await this.destinations.remove(row.id);
-      this.log(ok ? 'email_destination_removed' : 'email_destination_remove_failed', { reason: 'account_or_address_retired' });
-      return ok;
-    } catch {
-      this.log('email_destination_remove_failed', { reason: 'lookup_failed' });
-      return false;
-    }
+  // A provider destination can be shared with operator routing or another
+  // application. The account store cannot establish exclusive ownership from
+  // an email address or a provider row alone. Retain it; do not issue DELETE.
+  // A later dedicated, ownership-tracked provisioning service can reconcile it.
+  async forget(_email) {
+    this.log('email_destination_retained', { reason: 'shared_account_ownership_unverified' });
+    return false;
   }
 }
 
