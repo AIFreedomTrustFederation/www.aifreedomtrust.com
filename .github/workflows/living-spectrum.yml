@@ -38,6 +38,8 @@ on:
       - 'fruit-atlas.css'
       - 'scripts/generate-living-spectrum-parity.mjs'
       - 'tests/living-spectrum*'
+      - 'tests/federation-design-system.test.mjs'
+      - 'scripts/generate-federation-design-system.mjs'
       - 'tests/*-pages.test.mjs'
       - '.github/workflows/living-spectrum.yml'
   push:
@@ -78,6 +80,8 @@ on:
       - 'fruit-atlas.css'
       - 'scripts/generate-living-spectrum-parity.mjs'
       - 'tests/living-spectrum*'
+      - 'tests/federation-design-system.test.mjs'
+      - 'scripts/generate-federation-design-system.mjs'
       - 'tests/*-pages.test.mjs'
       - '.github/workflows/living-spectrum.yml'
 
@@ -102,7 +106,8 @@ jobs:
           for f in assets/living-spectrum/*.mjs scripts/generate-living-spectrum-parity.mjs tests/living-spectrum-browser.mjs; do node --check "$f"; done
       - name: Token, geometry, parity and Awakening contracts
         run: |
-          node --test tests/living-spectrum.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs tests/connection-pages.test.mjs tests/atlas-pages.test.mjs tests/works-pages.test.mjs tests/explore-pages.test.mjs tests/vision-page.test.mjs tests/vision-homepage.test.mjs tests/search-index.test.mjs
+          node scripts/generate-federation-design-system.mjs --check
+          node --test tests/living-spectrum.test.mjs tests/federation-design-system.test.mjs tests/tree-pages.test.mjs tests/library-pages.test.mjs tests/connection-pages.test.mjs tests/atlas-pages.test.mjs tests/works-pages.test.mjs tests/explore-pages.test.mjs tests/vision-page.test.mjs tests/vision-homepage.test.mjs tests/search-index.test.mjs
           node scripts/build-tree-pages.mjs --check
           node scripts/build-library-pages.mjs --check
           node scripts/build-connection-pages.mjs --check

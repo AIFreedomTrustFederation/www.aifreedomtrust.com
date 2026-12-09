@@ -1,0 +1,89 @@
+{
+  "contract": "aift.federation.design-system.v1",
+  "status": "preview",
+  "tokens": "tokens.json",
+  "note": "The Federation design system's experience layer. Every colour, type, spacing and motion value comes from tokens.json (aift.living-spectrum.tokens.v1, matched to Aetherion SpectralPhase); this file only says which Living Spectrum phase each Federation experience lives in, and how status, calm mode and phase shifts look. Generated outputs: federation.css (web and Universal Desktop), federation.mjs (JavaScript apps), android/values/federation_colors.xml (native Android). Regenerate with node scripts/generate-federation-design-system.mjs; tests/federation-design-system.test.mjs fails on drift. Symbolic presentation only: no token grants permission or reports runtime health.",
+  "phases": [
+    {
+      "key": "blackshift",
+      "name": "Blackshift",
+      "spectrum": "blackshift",
+      "experience": "identity",
+      "meaning": "The Federation Identity entrance: registration, verification, sign-in and recovery."
+    },
+    {
+      "key": "redshift",
+      "name": "Redshift",
+      "spectrum": "redshift",
+      "experience": "memory",
+      "meaning": "Roots and foundations: memory, history, provenance and recovery keys."
+    },
+    {
+      "key": "orangeshift",
+      "name": "Orangeshift",
+      "spectrum": "sacral",
+      "experience": "creation",
+      "meaning": "Imagination and creation: Booksmith AI, Infinitarian Press, DreamForge and AIFT-Forge."
+    },
+    {
+      "key": "yellowshift",
+      "name": "Yellowshift",
+      "spectrum": "solar",
+      "experience": "communications",
+      "meaning": "Intention in motion, the primary communications experience: email, notifications, private messages, repository communications and authorized AI-drafted correspondence."
+    },
+    {
+      "key": "greenshift",
+      "name": "Greenshift",
+      "spectrum": "greenshift",
+      "experience": "presence",
+      "meaning": "The Green Now: home, Aetherion conversation and Biozoe's living ecosystems."
+    },
+    {
+      "key": "blueshift",
+      "name": "Blueshift",
+      "spectrum": "blueshift",
+      "experience": "knowledge",
+      "meaning": "Discovery and knowledge: Mysterion, research and clearly labelled previews of what is coming."
+    },
+    {
+      "key": "purpleshift",
+      "name": "Purpleshift",
+      "spectrum": "violet",
+      "experience": "integration",
+      "meaning": "Integration: Universal Desktop, the Android app, MoBox, AIFT-Runtime and Hermes operations."
+    },
+    {
+      "key": "whiteshift",
+      "name": "Whiteshift",
+      "spectrum": "whiteshift",
+      "experience": "coherence",
+      "meaning": "Coherence of the whole: the Tree of Emergence and the optional DreamWeaver immersive environment."
+    }
+  ],
+  "statuses": [
+    {
+      "key": "live",
+      "label": "Live",
+      "phase": "greenshift",
+      "meaning": "Connected to a working service whose operation has been verified."
+    },
+    {
+      "key": "preview",
+      "label": "Preview",
+      "phase": "blueshift",
+      "meaning": "Works but is not yet accepted for production, or is a simulation that is clearly marked as one."
+    },
+    {
+      "key": "planned",
+      "label": "Planned",
+      "phase": null,
+      "meaning": "Not built yet. Shown so people can see what is coming, never as if it works."
+    }
+  ],
+  "motion": {
+    "phaseShift": "The accent colour glides between phases as people move between experiences (identity to communications to creation), using the token easing and the third transition duration.",
+    "calm": "html[data-calm] or prefers-reduced-motion: reduce stops every animation and transition, keeps all content and controls, and leaves the Tree static.",
+    "interruption": "Any animation or real operation that runs longer than a moment offers Pause or Stop within reach of the keyboard."
+  }
+}

@@ -21,6 +21,7 @@ The site has no build step. Two hosts publish `main`:
 | `gateway/` | Gateway preview page (static, no scripts). |
 | `booksmith/` | Public Booksmith AI landing page and styles; authoring is handled by the existing MCP gateway. |
 | `infinitarian-press/` | Infinitarian Press (proposed imprint) publishing-house home and visual identity pages; shared design system in `assets/infinitarian/`. |
+| `biozoe/` | Public Biozoe landing page (research stage) linking to the Biozoe app; styled with the Federation design system in `assets/living-spectrum/federation.css`. |
 | `library/` | Generated Library pages (`node scripts/build-library-pages.mjs`) from `data/library/sources/` |
 | `tree/` | Generated Tree of Emergence pages (`node scripts/build-tree-pages.mjs`) from `data/tree-of-emergence/tree.manifest.json` |
 

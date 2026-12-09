@@ -248,3 +248,5 @@ footer.site p{margin:6px 0;line-height:1.9}
 /* Public creative studio: a distinct, accessible entry in the main menu. */
 .home header.site nav .nav-booksmith{color:#bff3d6;font-weight:700;border-bottom-color:#62ed96}
 .home header.site nav .nav-booksmith:focus-visible{outline:2px solid #bff3d6;outline-offset:3px}
+.home header.site nav .nav-biozoe{color:#bff3d6;font-weight:700;border-bottom-color:#00c853}
+.home header.site nav .nav-biozoe:focus-visible{outline:2px solid #bff3d6;outline-offset:3px}

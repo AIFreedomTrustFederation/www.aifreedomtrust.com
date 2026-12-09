@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROOT_SUFFIXES = {".html", ".css", ".js", ".mjs"}
 ROOT_FILES = {"robots.txt", "sitemap.xml", "_headers"}
-PUBLIC_DIRS = ("assets", "data", "docs", "tree", "library", "connections", "living-atlas", "works", "explore", "vision", "gateway", "os", "booksmith", "infinitarian-press")
+PUBLIC_DIRS = ("assets", "data", "docs", "tree", "library", "connections", "living-atlas", "works", "explore", "vision", "gateway", "os", "booksmith", "infinitarian-press", "biozoe")
 EXCLUDED_ROOT_MARKERS = (".test.", "-acceptance.")
 
 
