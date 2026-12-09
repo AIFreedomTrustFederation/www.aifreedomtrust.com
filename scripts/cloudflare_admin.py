@@ -203,9 +203,16 @@ def apply_email_routing(zone: str, account: str | None, apply: bool) -> dict:
     dests = call("GET", f"/accounts/{account}/email/routing/addresses?per_page=50")
     catch_all = call("GET", f"/zones/{zone}/email/routing/rules/catch_all")
     status = call("GET", f"/zones/{zone}/email/routing")
-    if not (rules.get("success") and dests.get("success")):
-        return {"ok": False, "error": "cannot read Email Routing (token needs Email Routing Rules/Addresses read)",
-                "errors": [rules.get("errors"), dests.get("errors")]}
+    reads = {"rules": rules, "destinations": dests, "catch_all": catch_all, "status": status}
+    failed = [name for name, response in reads.items() if response.get("success") is not True]
+    if failed:
+        return {"ok": False, "error": "cannot read Email Routing", "failed_reads": failed}
+    if not isinstance(status.get("result"), dict) or status["result"].get("enabled") is not True:
+        return {"ok": False, "error": "Email Routing is not confirmed enabled"}
+    if not isinstance(catch_all.get("result"), dict) or not isinstance(catch_all["result"].get("enabled"), bool):
+        return {"ok": False, "error": "cannot confirm catch-all status"}
+    if not isinstance(rules.get("result"), list) or not isinstance(dests.get("result"), list):
+        return {"ok": False, "error": "invalid Email Routing inventory"}
     plan = plan_email_routing(desired("email-routing.json"), rules.get("result") or [], dests.get("result") or [],
                               catch_all.get("result"))
     result = {**plan["report"], "routing_enabled": bool((status.get("result") or {}).get("enabled")), "planned": not apply}
