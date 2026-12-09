@@ -87,9 +87,11 @@ jobs:
         run: |
           set -euo pipefail
           root="$GITHUB_WORKSPACE/.github/federation-mcp-candidate"
+          export FIAM_LOCAL_CAPTURE_TOKEN="$(openssl rand -hex 32)"
+          export FIAM_LOCAL_CAPTURE_PORT=8788
           (
             cd "$root"
-            exec npx --yes wrangler@4.171.0 dev --local --ip 127.0.0.1 --port 8787 --persist-to "$RUNNER_TEMP/identity-state" --var "SOURCE_COMMIT:$(git rev-parse HEAD)"
+            exec npx --yes wrangler@4.171.0 dev --local --ip 127.0.0.1 --port 8787 --persist-to "$RUNNER_TEMP/identity-state" --var "SOURCE_COMMIT:$(git rev-parse HEAD)" --var "EMAIL_WEBHOOK_URL:http://127.0.0.1:8788/capture" --var "EMAIL_WEBHOOK_ALLOW_HTTP:1" --var "EMAIL_WEBHOOK_TOKEN:$FIAM_LOCAL_CAPTURE_TOKEN" --var "EMAIL_PUBLIC_BASE_URL:http://127.0.0.1:8787"
           ) >"$RUNNER_TEMP/identity-worker.log" 2>&1 &
           worker=$!
           trap 'kill "$worker" 2>/dev/null || true' EXIT

@@ -1,3 +1,8 @@
+function stripTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
 // Account and token store for the Federation MCP gateway (aift-mcp/0.1).
 // Pure logic over a SQLite-backed storage ({ sql: { exec(...).toArray() },
 // transactionSync(fn) } — the Durable Object in index.js supplies exactly this
@@ -17,6 +22,13 @@ import {
   validateUsername, validatePassword, nowIso, AUDIENCE, DEFAULT_SCOPES, TOKEN_TTL_MS,
   DEFAULT_ITERATIONS, MIN_ITERATIONS, isHex64,
 } from './policy.mjs';
+import {
+  NullEmailSender, normalizeEmail, maskEmail,
+  EMAIL_VERIFICATION_TTL_MS, EMAIL_RESET_TTL_MS, EMAIL_CHANGE_TTL_MS,
+  EMAIL_RESEND_MIN_INTERVAL_MS, EMAIL_SENDS_PER_EMAIL_PER_HOUR,
+  EMAIL_SENDS_PER_EMAIL_PER_DAY, EMAIL_SENDS_PER_IP_PER_HOUR,
+  verificationLink, resetLink, emailChangeLink,
+} from './email.mjs';
 
 export const MAX_LOGIN_FAILURES = 8;
 export const LOCKOUT_MS = 15 * 60 * 1000;
@@ -38,14 +50,33 @@ export const PASSWORD_KDF = 'pbkdf2-sha256';
 export const TOKEN_HASH_ALG = 'sha256';
 export const RECOVERY_KEY_HASH_ALG = 'sha256';
 
+const GENERIC_REGISTRATION = {
+  status: 'pending_verification',
+  message: 'If that address is available and not already registered, we have sent a verification link. A first-time address may instead get a one-time confirmation from our mail provider, Cloudflare: confirm it, then choose Resend verification email.',
+};
+const GENERIC_RESEND = {
+  status: 'pending_verification',
+  message: 'If that address can receive a verification email, a new link has been sent. If you have not yet confirmed the one-time message from our mail provider, Cloudflare, confirm it first and then resend.',
+};
+const GENERIC_RESET = {
+  status: 'pending_reset',
+  message: 'If an account with a verified email exists, a password reset link has been sent.',
+};
+const GENERIC_EMAIL_CHANGE = {
+  status: 'pending_verification',
+  message: 'If that address can receive a confirmation email, a link has been sent. Your current email stays in use until you confirm.',
+};
+
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS accounts_v1 (
     id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
-    salt TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL, deleted_at TEXT)`,
+    salt TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL, deleted_at TEXT,
+    email TEXT, email_verified_at TEXT,
+    kdf TEXT NOT NULL DEFAULT '${PASSWORD_KDF}')`,
   `CREATE TABLE IF NOT EXISTS tokens_v1 (
     token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, audience TEXT NOT NULL,
     scopes TEXT NOT NULL, created_at TEXT NOT NULL, expires_ms INTEGER NOT NULL,
-    revoked_at TEXT)`,
+    revoked_at TEXT, hash_alg TEXT NOT NULL DEFAULT '${TOKEN_HASH_ALG}')`,
   `CREATE INDEX IF NOT EXISTS tokens_v1_account ON tokens_v1(account_id)`,
   `CREATE TABLE IF NOT EXISTS login_failures_v1 (
     username TEXT PRIMARY KEY, fails INTEGER NOT NULL, locked_until_ms INTEGER NOT NULL DEFAULT 0,
@@ -56,14 +87,26 @@ const SCHEMA_STATEMENTS = [
     token_hash TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS session_containment_window_v1 ON session_containment_attempts_v1(window_start_ms)`,
   `CREATE TABLE IF NOT EXISTS recovery_keys_v1 (
-    account_id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL)`,
+    account_id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL,
+    key_alg TEXT NOT NULL DEFAULT '${RECOVERY_KEY_HASH_ALG}')`,
   `CREATE TABLE IF NOT EXISTS client_limits_v1 (
     bucket TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_ms INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS client_limits_expiry_v1 ON client_limits_v1(expires_ms)`,
   `CREATE TABLE IF NOT EXISTS register_windows_v1 (
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS email_tokens_v1 (
+    token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, purpose TEXT NOT NULL,
+    target_email TEXT, created_at TEXT NOT NULL, expires_ms INTEGER NOT NULL,
+    consumed_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS email_tokens_account_v1 ON email_tokens_v1(account_id, purpose)`,
+  `CREATE INDEX IF NOT EXISTS email_tokens_expiry_v1 ON email_tokens_v1(expires_ms)`,
+  `CREATE TABLE IF NOT EXISTS email_send_windows_v1 (
+    key TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, count INTEGER NOT NULL,
+    last_sent_ms INTEGER NOT NULL)`,
 ];
 
+// Ported verbatim from 276a9fec (PR #95, feat/fiam-02-recovery-key) so both
+// branches key per-client limits identically.
 // FIAM-03 II.7 (review finding: IPv6 /64 rotation bypass). Per-client limiter
 // keys must not let one network mint unlimited budgets by changing address.
 //  - IPv4: per address (unchanged key form).
@@ -129,7 +172,7 @@ export function clientKey(ip) {
 }
 
 export class AccountsLogic {
-  constructor(storage, { clock = Date.now, uuid = () => crypto.randomUUID(), iterations = DEFAULT_ITERATIONS, ttlMs = TOKEN_TTL_MS } = {}) {
+  constructor(storage, { clock = Date.now, uuid = () => crypto.randomUUID(), iterations = DEFAULT_ITERATIONS, ttlMs = TOKEN_TTL_MS, emailSender = new NullEmailSender(), emailBaseUrl = '' } = {}) {
     this.storage = storage;
     this.sql = storage.sql;
     this.clock = clock;
@@ -138,17 +181,28 @@ export class AccountsLogic {
     this.kdfInFlight = 0;
     this.kdfQueue = [];
     this.ttlMs = Number(ttlMs) || TOKEN_TTL_MS;
+    this.emailSender = emailSender;
+    this.emailBaseUrl = stripTrailingSlashes(String(emailBaseUrl || ''));
     for (const stmt of SCHEMA_STATEMENTS) this.sql.exec(stmt);
-    // Additive, rollback-safe columns on existing tables (constant defaults;
-    // older code ignores them and its inserts receive the defaults).
-    this._ensureColumn('accounts_v1', 'kdf', `TEXT NOT NULL DEFAULT '${PASSWORD_KDF}'`);
-    this._ensureColumn('tokens_v1', 'hash_alg', `TEXT NOT NULL DEFAULT '${TOKEN_HASH_ALG}'`);
-    this._ensureColumn('recovery_keys_v1', 'key_alg', `TEXT NOT NULL DEFAULT '${RECOVERY_KEY_HASH_ALG}'`);
+    // Existing databases may predate FIAM-02 algorithm identifiers or the
+    // per-client limiter; add them without dropping or rewriting rows.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS client_limits_v1 (
+      bucket TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_ms INTEGER NOT NULL)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS client_limits_expiry_v1 ON client_limits_v1(expires_ms)');
+    this._ensureColumn('accounts_v1', 'kdf', `kdf TEXT NOT NULL DEFAULT '${PASSWORD_KDF}'`);
+    this._ensureColumn('tokens_v1', 'hash_alg', `hash_alg TEXT NOT NULL DEFAULT '${TOKEN_HASH_ALG}'`);
+    this._ensureColumn('recovery_keys_v1', 'key_alg', `key_alg TEXT NOT NULL DEFAULT '${RECOVERY_KEY_HASH_ALG}'`);
+    // Additive migration for accounts created before FIAM-03. The new columns
+    // stay NULL for legacy username accounts; they keep their IDs, passwords
+    // and login behaviour until they choose to add or change an email.
+    this._ensureColumn('accounts_v1', 'email', 'email TEXT');
+    this._ensureColumn('accounts_v1', 'email_verified_at', 'email_verified_at TEXT');
+    this.sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_v1_email_unique ON accounts_v1(email) WHERE email IS NOT NULL');
   }
 
-  _ensureColumn(table, column, decl) {
-    const cols = this.sql.exec(`PRAGMA table_info(${table})`).toArray().map((c) => c.name);
-    if (!cols.includes(column)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${decl}`);
+  _ensureColumn(table, column, ddl) {
+    const cols = this.sql.exec(`SELECT name FROM pragma_table_info('${table}')`).toArray().map((row) => row.name);
+    if (!cols.includes(column)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
   }
 
   // Fixed-window per-client counter. Synchronous (no await between read and
@@ -185,8 +239,19 @@ export class AccountsLogic {
     }
   }
 
+  // Links are only useful if the public origin is configured. Failing closed
+  // here keeps a missing base URL from minting accounts or tokens whose links
+  // would point at a relative, unusable URL.
+  _requireLinks() {
+    if (!this.emailBaseUrl) throw new PolicyError(503, 'email_base_url_missing', 'email links are not configured');
+  }
+
   _account(username) {
-    return this.sql.exec('SELECT id, username, password_hash, salt, iterations, created_at, deleted_at, kdf FROM accounts_v1 WHERE username = ?', username).toArray()[0] ?? null;
+    return this.sql.exec('SELECT id, username, password_hash, salt, iterations, created_at, deleted_at, email, email_verified_at, kdf FROM accounts_v1 WHERE username = ?', username).toArray()[0] ?? null;
+  }
+
+  _accountByEmail(email) {
+    return this.sql.exec('SELECT id, username, email, email_verified_at FROM accounts_v1 WHERE email = ?', email).toArray()[0] ?? null;
   }
 
   _registerWindow(ip) {
@@ -203,34 +268,70 @@ export class AccountsLogic {
     this.sql.exec('INSERT INTO register_windows_v1(window, n) VALUES(?, 1) ON CONFLICT(window) DO UPDATE SET n = n + 1', w);
   }
 
-  async register({ username, password }, ip = 'unknown') {
+  async register({ username, password, email }, ip = 'unknown') {
+    this._requireLinks();
     validateUsername(username);
     validatePassword(password);
+    const normalizedEmail = normalizeEmail(email);
+    if (!this.emailSender?.configured) {
+      throw new PolicyError(503, 'email_sender_unavailable', 'email delivery is not configured');
+    }
     if (!this._checkRegistrationRate(this._registerWindow(ip))) {
       throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
-    }
-    if (this._account(username)) {
-      throw new PolicyError(409, 'username_taken', 'that username is already registered');
     }
     const id = this.uuid();
     const salt = randomToken(16);
     const hash = await this._hash(password, salt, this.iterations);
     const created = nowIso(this.clock());
-    // Hashing yields to other requests. Re-check both admission conditions
-    // and commit the account and rate counter together, without an await.
+    // The token is generated before the synchronous transaction; only its SHA-256
+    // is stored. Hashing yields to other requests, so the transaction re-checks
+    // the username, email and per-IP quota and commits account + token together.
+    const token = randomToken(32);
+    const tokenHash = await sha256Hex(token);
+    const emailHash = await sha256Hex(normalizedEmail);
+    const ipKey = clientKey(ip);
+    let outcome = 'created';
     this.storage.transactionSync(() => {
       const window = this._registerWindow(ip);
-      if (!this._checkRegistrationRate(window)) {
-        throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
-      }
-      if (this._account(username)) {
-        throw new PolicyError(409, 'username_taken', 'that username is already registered');
-      }
-      this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at, kdf) VALUES(?,?,?,?,?,?,?)',
-        id, username, hash, salt, this.iterations, created, PASSWORD_KDF);
+      if (!this._checkRegistrationRate(window)) throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
+      if (this._account(username)) throw new PolicyError(409, 'username_taken', 'that username is already registered');
+      if (this._accountByEmail(normalizedEmail)) { this._bumpRegistrationRate(window); outcome = 'duplicate'; return; }
+      if (!this._emailAllowance(emailHash, ipKey)) { outcome = 'limited'; return; }
+      this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at, email, email_verified_at, kdf) VALUES(?,?,?,?,?,?,?,?,?)',
+        id, username, hash, salt, this.iterations, created, normalizedEmail, null, PASSWORD_KDF);
+      this._insertEmailTokenTx(id, 'verify_email', normalizedEmail, tokenHash, EMAIL_VERIFICATION_TTL_MS);
       this._bumpRegistrationRate(window);
+      outcome = 'created';
     });
-    return { accountId: id, username, createdAt: created };
+    if (outcome === 'created') {
+      try {
+        await this.emailSender.send({
+          to: normalizedEmail,
+          subject: 'Confirm your AI Freedom Trust email',
+          text: [
+            'Confirm your AI Freedom Trust email',
+            '',
+            'Open this link to verify your email address and finish creating your account:',
+            verificationLink(this.emailBaseUrl, token),
+            '',
+            'The link expires in 30 minutes and can be used once.',
+            'If you did not create an account, you can ignore this message.',
+            '',
+            'AI Freedom Trust Federation',
+          ].join('\n'),
+          url: verificationLink(this.emailBaseUrl, token),
+        });
+      } catch (err) {
+        // The account remains unverified so a resend can work. Never log the
+        // address, the token or the message body.
+        if (err?.name === 'PolicyError' && err.code === 'email_sender_unavailable') throw err;
+        console?.error?.('email_send_failed', { code: err?.code || 'send_failed', cause: err?.cause?.code, message: String(err?.message || '').slice(0, 200) });
+      }
+    }
+    // New and duplicate registrations return the same 202 body. The account ID
+    // is deliberately not returned so a duplicate email cannot be correlated
+    // with an account that already exists.
+    return { ...GENERIC_REGISTRATION };
   }
 
   async login({ username, password }, ip = 'unknown') {
@@ -263,7 +364,9 @@ export class AccountsLogic {
       const current = this._account(username);
       const unchanged = (!current && !account) || (current && account && current.id === account.id &&
         current.deleted_at === account.deleted_at && current.password_hash === account.password_hash &&
-        current.salt === account.salt && current.iterations === account.iterations);
+        current.salt === account.salt && current.iterations === account.iterations &&
+        current.kdf === account.kdf &&
+        current.email === account.email && current.email_verified_at === account.email_verified_at);
       // An attempt against superseded credentials must not debit the new credential's budget.
       if (!unchanged) return { invalid: true };
       if (!ok) {
@@ -274,6 +377,9 @@ export class AccountsLogic {
           username, fails, locked, now);
         return { invalid: true };
       }
+      // New accounts are unusable until the address in their verification link
+      // is confirmed. Legacy accounts with no email keep the original path.
+      if (current.email && !current.email_verified_at) return { unverified: true };
       this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', username);
       const expiresMs = now + this.ttlMs;
       this.sql.exec('INSERT INTO tokens_v1(token_hash, account_id, audience, scopes, created_at, expires_ms, hash_alg) VALUES(?,?,?,?,?,?,?)',
@@ -282,6 +388,8 @@ export class AccountsLogic {
     });
     if (outcome.locked) throw lockedError();
     if (outcome.invalid) throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
+    if (outcome.unverified) throw new PolicyError(403, 'email_not_verified',
+      'Check your email to finish creating your account. If the link already arrived, open it; you can also request a new one.');
     return {
       token, tokenKind: 'bearer', audience: AUDIENCE, scopes: [...DEFAULT_SCOPES],
       accountId: account.id, username: account.username, expiresAt: nowIso(outcome.expiresMs),
@@ -326,11 +434,15 @@ export class AccountsLogic {
 
   async me(bearer) {
     const auth = await this.authorize(bearer);
-    const account = this.sql.exec('SELECT username, created_at FROM accounts_v1 WHERE id = ?', auth.accountId).toArray()[0];
+    const account = this.sql.exec('SELECT username, created_at, email, email_verified_at FROM accounts_v1 WHERE id = ?', auth.accountId).toArray()[0];
     // Recovery-key status only (never the key or its digest), for the account security center.
     const recovery = this.sql.exec('SELECT created_at FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId).toArray()[0];
+    // The raw address is never returned; the UI gets a masked form and a status.
+    const email = account?.email
+      ? { status: account.email_verified_at ? 'verified' : 'unverified', verifiedAt: account.email_verified_at ?? null, masked: maskEmail(account.email) }
+      : { status: 'not_set', verifiedAt: null, masked: null };
     return { accountId: auth.accountId, username: account?.username ?? auth.username, createdAt: account?.created_at ?? null, scopes: auth.scopes,
-      recoveryKey: { enrolled: !!recovery, createdAt: recovery?.created_at ?? null } };
+      email, recoveryKey: { enrolled: !!recovery, createdAt: recovery?.created_at ?? null } };
   }
 
   // Account security actions require a current bearer AND current password.
@@ -381,7 +493,8 @@ export class AccountsLogic {
     const old = proof.account;
     if (!current || current.deleted_at || auth.accountId !== proof.auth.accountId ||
         current.id !== old.id || current.password_hash !== old.password_hash ||
-        current.salt !== old.salt || current.iterations !== old.iterations) {
+        current.salt !== old.salt || current.iterations !== old.iterations ||
+        current.kdf !== old.kdf) {
       throw new PolicyError(401, 'reauthentication_required', 'account security changed; sign in again');
     }
     return auth;
@@ -470,6 +583,7 @@ export class AccountsLogic {
     validatePassword(newPassword);
     const invalid = () => new PolicyError(401, 'invalid_recovery_key', 'Recovery key is invalid or no longer available.');
     if (typeof recoveryKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(recoveryKey)) throw invalid();
+    // Per-client cap before hashing; rotating recovery keys cannot bypass it.
     this._takeClientSlot('recover', ip, RECOVER_PER_CLIENT_PER_HOUR, 3600000);
     const keyHash = await sha256Hex(recoveryKey);
     const lookup = () => this.sql.exec('SELECT r.account_id, a.username, a.password_hash, a.salt, a.iterations FROM recovery_keys_v1 r JOIN accounts_v1 a ON a.id = r.account_id WHERE r.key_hash = ? AND r.key_alg = ? AND a.deleted_at IS NULL', keyHash, RECOVERY_KEY_HASH_ALG).toArray()[0];
@@ -490,18 +604,277 @@ export class AccountsLogic {
     });
   }
 
+  // Email verification, single-use expiring links, resend limits, account
+  // enumeration resistance, verified-email password recovery, and
+  // account-management email changes.
+  //
+  // Token rows store only SHA-256(token). Raw tokens exist in the email message
+  // and in the request body, never in the database, a response, or a log.
+  // Links use the URL fragment so the token is not sent in the HTTP request.
+  _insertEmailTokenTx(accountId, purpose, targetEmail, tokenHash, ttlMs) {
+    const now = this.clock();
+    this.sql.exec('DELETE FROM email_tokens_v1 WHERE account_id = ? AND purpose = ? AND consumed_at IS NULL',
+      accountId, purpose);
+    this.sql.exec('INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES(?,?,?,?,?,?)',
+      tokenHash, accountId, purpose, targetEmail, nowIso(now), now + ttlMs);
+  }
+
+  // Must be called inside the caller's transaction. Re-reads after the
+  // conditional consume so a concurrent request cannot both consume and use it.
+  _consumeEmailTokenTx(tokenHash, purpose) {
+    const now = this.clock();
+    const row = this.sql.exec(`SELECT t.token_hash, t.account_id, t.purpose, t.target_email, t.expires_ms, t.consumed_at,
+          a.username, a.email, a.email_verified_at, a.deleted_at
+        FROM email_tokens_v1 t JOIN accounts_v1 a ON a.id = t.account_id
+        WHERE t.token_hash = ? AND t.purpose = ?`, tokenHash, purpose).toArray()[0];
+    if (!row || row.consumed_at || row.deleted_at || row.expires_ms <= now) return null;
+    this.sql.exec('UPDATE email_tokens_v1 SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL',
+      nowIso(now), tokenHash);
+    const again = this.sql.exec('SELECT consumed_at FROM email_tokens_v1 WHERE token_hash = ?', tokenHash).toArray()[0];
+    if (!again || !again.consumed_at) return null;
+    return row;
+  }
+
+  _windowRow(key, windowStart) {
+    const row = this.sql.exec('SELECT key, window_start_ms, count, last_sent_ms FROM email_send_windows_v1 WHERE key = ?', key).toArray()[0];
+    if (row && row.window_start_ms === windowStart) return row;
+    this.sql.exec('INSERT INTO email_send_windows_v1(key, window_start_ms, count, last_sent_ms) VALUES(?,?,0,0) ON CONFLICT(key) DO UPDATE SET window_start_ms = excluded.window_start_ms, count = 0, last_sent_ms = 0',
+      key, windowStart);
+    return { key, window_start_ms: windowStart, count: 0, last_sent_ms: 0 };
+  }
+
+  // Fixed-window abuse caps: 5 per address per hour, 10 per address per day,
+  // one per minute per address, 20 per source IP per hour. The allowance is
+  // consumed even when the address is unknown so the response and throttling
+  // do not reveal whether an account exists. Call inside a transaction.
+  _emailAllowance(emailHash, ipKey) {
+    const now = this.clock();
+    const hour = Math.floor(now / 3600000);
+    const day = Math.floor(now / 86400000);
+    const emailHour = this._windowRow(`email:${emailHash}:h:${hour}`, hour * 3600000);
+    if (emailHour.count >= EMAIL_SENDS_PER_EMAIL_PER_HOUR) return false;
+    if (now - emailHour.last_sent_ms < EMAIL_RESEND_MIN_INTERVAL_MS) return false;
+    const emailDay = this._windowRow(`email:${emailHash}:d:${day}`, day * 86400000);
+    if (emailDay.count >= EMAIL_SENDS_PER_EMAIL_PER_DAY) return false;
+    const ipHour = this._windowRow(`ip:${ipKey}:h:${hour}`, hour * 3600000);
+    if (ipHour.count >= EMAIL_SENDS_PER_IP_PER_HOUR) return false;
+    for (const row of [emailHour, emailDay, ipHour]) {
+      this.sql.exec('UPDATE email_send_windows_v1 SET count = count + 1, last_sent_ms = ? WHERE key = ?', now, row.key);
+    }
+    return true;
+  }
+
+  async _deliver(to, subject, text, url) {
+    await this.emailSender.send({ to, subject, text, url });
+  }
+
+  // Always the same status/body for a well-formed address, whether or not an
+  // account exists, is verified, or the resend is throttled. Malformed syntax
+  // is a 400 because the requester typed the address; it reveals no account.
+  async resendVerification({ email }, ip = 'unknown') {
+    this._requireLinks();
+    const normalized = normalizeEmail(email);
+    const token = randomToken(32);
+    const tokenHash = await sha256Hex(token);
+    const emailHash = await sha256Hex(normalized);
+    const ipKey = clientKey(ip);
+    let sent = false;
+    this.storage.transactionSync(() => {
+      if (!this._emailAllowance(emailHash, ipKey)) return;
+      const account = this._accountByEmail(normalized);
+      if (!account || account.deleted_at || !account.email || account.email_verified_at) return;
+      this._insertEmailTokenTx(account.id, 'verify_email', normalized, tokenHash, EMAIL_VERIFICATION_TTL_MS);
+      sent = true;
+    });
+    if (sent) {
+      try {
+        await this._deliver(normalized, 'Confirm your AI Freedom Trust email',
+          'Confirm your AI Freedom Trust email\n\n' +
+          'Open this link to verify your email address and finish creating your account:\n' +
+          `${verificationLink(this.emailBaseUrl, token)}\n\n` +
+          'The link expires in 30 minutes and can be used once.\n\nAI Freedom Trust Federation',
+          verificationLink(this.emailBaseUrl, token));
+      } catch (err) {
+        if (err?.name === 'PolicyError' && err.code === 'email_sender_unavailable') throw err;
+        console?.error?.('email_send_failed', { code: err?.code || 'send_failed', cause: err?.cause?.code, message: String(err?.message || '').slice(0, 200) });
+      }
+    }
+    return { ...GENERIC_RESEND };
+  }
+
+  async forgotPassword({ email }, ip = 'unknown') {
+    this._requireLinks();
+    const normalized = normalizeEmail(email);
+    const token = randomToken(32);
+    const tokenHash = await sha256Hex(token);
+    const emailHash = await sha256Hex(normalized);
+    const ipKey = clientKey(ip);
+    let sent = false;
+    this.storage.transactionSync(() => {
+      if (!this._emailAllowance(emailHash, ipKey)) return;
+      const account = this._accountByEmail(normalized);
+      if (!account || account.deleted_at || !account.email || !account.email_verified_at) return;
+      this._insertEmailTokenTx(account.id, 'reset_password', normalized, tokenHash, EMAIL_RESET_TTL_MS);
+      sent = true;
+    });
+    if (sent) {
+      try {
+        await this._deliver(normalized, 'Reset your AI Freedom Trust password',
+          'Reset your AI Freedom Trust password\n\n' +
+          'Open this link to choose a new password:\n' +
+          `${resetLink(this.emailBaseUrl, token)}\n\n` +
+          'The link expires in 30 minutes and can be used once. This resets the password and signs out every device; no new session is created.\n\n' +
+          'If you did not request this, you can ignore this message and keep your current password.\n\nAI Freedom Trust Federation',
+          resetLink(this.emailBaseUrl, token));
+      } catch (err) {
+        if (err?.name === 'PolicyError' && err.code === 'email_sender_unavailable') throw err;
+        console?.error?.('email_send_failed', { code: err?.code || 'send_failed', cause: err?.cause?.code, message: String(err?.message || '').slice(0, 200) });
+      }
+    }
+    return { ...GENERIC_RESET };
+  }
+
+  async verifyEmail({ token }) {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      throw new PolicyError(400, 'invalid_token', 'This link is invalid or has expired.');
+    }
+    const tokenHash = await sha256Hex(token);
+    const outcome = this.storage.transactionSync(() => {
+      const row = this._consumeEmailTokenTx(tokenHash, 'verify_email');
+      if (!row) return { ok: false };
+      const account = this._account(row.username);
+      if (!account || account.deleted_at || row.target_email !== account.email) return { ok: false };
+      this.sql.exec('UPDATE accounts_v1 SET email_verified_at = ? WHERE id = ?', nowIso(this.clock()), row.account_id);
+      this.sql.exec('DELETE FROM email_tokens_v1 WHERE account_id = ? AND purpose = ? AND consumed_at IS NULL',
+        row.account_id, 'verify_email');
+      return { ok: true };
+    });
+    if (!outcome.ok) throw new PolicyError(410, 'token_invalid', 'This link is invalid, expired or has already been used.');
+    return { verified: true, emailVerified: true };
+  }
+
+  async resetPassword({ token, newPassword }) {
+    validatePassword(newPassword);
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      throw new PolicyError(400, 'invalid_token', 'This link is invalid or has expired.');
+    }
+    const tokenHash = await sha256Hex(token);
+    const salt = randomToken(16);
+    const hash = await passwordHash(newPassword, salt, this.iterations);
+    const outcome = this.storage.transactionSync(() => {
+      const row = this._consumeEmailTokenTx(tokenHash, 'reset_password');
+      if (!row) return { ok: false };
+      const account = this._account(row.username);
+      // A reset link is bound to the address that received it. If that address
+      // was changed, the old link must not work.
+      if (!account || account.deleted_at || row.target_email !== account.email) return { ok: false };
+      const now = nowIso(this.clock());
+      this.sql.exec('UPDATE accounts_v1 SET password_hash = ?, salt = ?, iterations = ? WHERE id = ?',
+        hash, salt, this.iterations, row.account_id);
+      // Credential recovery revokes every existing session and every recovery
+      // key, and mints no new session. The caller signs in with the new password.
+      this.sql.exec('UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL', now, row.account_id);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', row.account_id);
+      this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', row.username);
+      this.sql.exec('DELETE FROM security_attempts_v1 WHERE account_id = ?', row.account_id);
+      this.sql.exec('DELETE FROM email_tokens_v1 WHERE account_id = ? AND consumed_at IS NULL', row.account_id);
+      return { ok: true };
+    });
+    if (!outcome.ok) throw new PolicyError(410, 'token_invalid', 'This link is invalid, expired or has already been used.');
+    return { reset: true, reauthenticationRequired: true };
+  }
+
+  // Account-management email change: the current session plus the current
+  // password prove the requester. The new address is verified by a link before
+  // it becomes the account email; the old address remains in use until then.
+  async requestEmailChange(bearer, { email, password }, ip = 'unknown') {
+    this._requireLinks();
+    const normalized = normalizeEmail(email);
+    const proof = await this._passwordProof(bearer, password, true);
+    const token = randomToken(32);
+    const tokenHash = await sha256Hex(token);
+    const emailHash = await sha256Hex(normalized);
+    const ipKey = clientKey(ip);
+    const outcome = this.storage.transactionSync(() => {
+      const auth = this._recheckPasswordProof(proof);
+      const account = this._account(auth.username);
+      if (!account) return { ok: false };
+      if (normalized === account.email) throw new PolicyError(409, 'email_unchanged', 'The account already uses this email address.');
+      const claimed = this.sql.exec('SELECT id FROM accounts_v1 WHERE email = ? AND id != ?', normalized, auth.accountId).toArray()[0];
+      if (claimed) return { ok: false, duplicate: true };
+      if (!this._emailAllowance(emailHash, ipKey)) return { ok: false, limited: true };
+      this._insertEmailTokenTx(auth.accountId, 'change_email', normalized, tokenHash, EMAIL_CHANGE_TTL_MS);
+      return { ok: true };
+    });
+    if (outcome.ok) {
+      try {
+        await this._deliver(normalized, 'Confirm your new AI Freedom Trust email',
+          'Confirm your new AI Freedom Trust email\n\n' +
+          'Open this link to use this address as the account email:\n' +
+          `${emailChangeLink(this.emailBaseUrl, token)}\n\n` +
+          'Your current email stays in use until you confirm. The link expires in 30 minutes, can be used once, and signing out all sessions is required after a confirmed change.\n\n' +
+          'AI Freedom Trust Federation',
+          emailChangeLink(this.emailBaseUrl, token));
+      } catch (err) {
+        if (err?.name === 'PolicyError' && err.code === 'email_sender_unavailable') throw err;
+        console?.error?.('email_send_failed', { code: err?.code || 'send_failed', cause: err?.cause?.code, message: String(err?.message || '').slice(0, 200) });
+      }
+    }
+    // Same response for sent, duplicate-address and throttled requests: an
+    // authenticated caller cannot use this to enumerate other accounts.
+    return { ...GENERIC_EMAIL_CHANGE };
+  }
+
+  async confirmEmailChange({ token }) {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      throw new PolicyError(400, 'invalid_token', 'This link is invalid or has expired.');
+    }
+    const tokenHash = await sha256Hex(token);
+    let retiredEmail = null;
+    const outcome = this.storage.transactionSync(() => {
+      const row = this._consumeEmailTokenTx(tokenHash, 'change_email');
+      if (!row) return { ok: false };
+      const account = this._account(row.username);
+      if (!account || account.deleted_at) return { ok: false };
+      const now = nowIso(this.clock());
+      if (account.email && account.email !== row.target_email) retiredEmail = account.email;
+      this.sql.exec('UPDATE accounts_v1 SET email = ?, email_verified_at = ? WHERE id = ?',
+        row.target_email, now, row.account_id);
+      // The old address is replaced; invalidate every other pending link and
+      // revoke all sessions. The recovery key is removed so it must be
+      // re-enrolled after the account owner signs in again.
+      this.sql.exec('DELETE FROM email_tokens_v1 WHERE account_id = ? AND consumed_at IS NULL', row.account_id);
+      this.sql.exec('UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL', now, row.account_id);
+      this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', row.account_id);
+      return { ok: true };
+    });
+    if (!outcome.ok) throw new PolicyError(410, 'token_invalid', 'This link is invalid, expired or has already been used.');
+    if (retiredEmail) await this._forgetDestination(retiredEmail);
+    return { emailChanged: true };
+  }
+
   // Permanently delete the account (password re-confirmation required).
   // The caller is responsible for purging the author's workspace.
   async delete(bearer, { password }) {
     const proof = await this._passwordProof(bearer, password);
-    return this.storage.transactionSync(() => {
+    let retiredEmail = null;
+    const out = this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
       const deletedAt = nowIso(this.clock());
+      retiredEmail = this.sql.exec('SELECT email FROM accounts_v1 WHERE id = ?', auth.accountId).toArray()[0]?.email ?? null;
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
       return { deleted: true, accountId: auth.accountId, deletedAt };
     });
+    // Mail v1: retire the member's Cloudflare destination address (best effort,
+    // after the deletion has committed; the sender never logs the address).
+    if (retiredEmail) await this._forgetDestination(retiredEmail);
+    return out;
+  }
+
+  async _forgetDestination(email) {
+    try { await this.emailSender?.forget?.(email); } catch { /* best effort */ }
   }
 }
 

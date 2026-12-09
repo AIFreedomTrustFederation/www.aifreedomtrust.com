@@ -55,7 +55,9 @@ gh api repos/AIFreedomTrustFederation/www.aifreedomtrust.com/commits/$SHA/check-
    choice: keep a reviewer for the first commissioning; routine releases are
    meant to run without manual approval once `MCP_AUTO_DEPLOY` is enabled.
 3. **Environment secret** `MCP_CLOUDFLARE_DEPLOY_TOKEN` = the token from step 1.
-4. **Variables** (environment or repository level):
+4. **FIAM-03 email sender (owner; not configured by this branch)** — see
+   “FIAM-03 email prerequisite” below. Do not set a test double in production.
+5. **Variables** (environment or repository level):
    - `MCP_CONFIRMED_LIFECYCLE=declarative-sqlite` (the worker declares only the
      two SQLite Durable Object classes `AccountStore` and `WorkspaceStore`; no
      legacy migration, no other bindings, no secrets at runtime);
@@ -71,13 +73,51 @@ Before the first deploy confirm there is no existing worker named
 gh workflow run federation-mcp-deploy.yml --ref main -f sha="$SHA" -f confirm=DEPLOY
 ```
 
-The run: regression tests + Wrangler dry-run → (environment protection) →
-records the currently deployed version as the recovery version → deploys with
-`SOURCE_COMMIT=$SHA` → requires `/health` to report exactly `$SHA` → runs the
-live two-account acceptance (`scripts/mcp_acceptance.py`, 62 checks) → runs the
-Playwright browser end-to-end of the public web app (sign-up, book, chapter,
-edit/save, illustration upload, Aetherion, PDF/DOCX/EPUB/Markdown downloads,
-persistence, second-author isolation) → uploads the evidence artifact.
+The run: regression tests + Wrangler dry-run → (environment protection) → records the currently deployed version as the recovery version → deploys with `SOURCE_COMMIT=$SHA` → requires `/health` to report exactly `$SHA` → runs the live two-account acceptance (`scripts/mcp_acceptance.py`, including the FIAM-03 verification/recovery checks when the email sender is configured and links can be observed) → runs the Playwright browser end-to-end of the public web app (sign-up, book, chapter, edit/save, illustration upload, Aetherion, PDF/DOCX/EPUB/Markdown downloads, persistence, second-author isolation) → uploads the evidence artifact.
+
+## FIAM-03 email prerequisite (exact; not satisfied by this branch)
+
+The gateway can send only through a configured sender; with no sender it fails closed with `email_sender_unavailable` (or `email_base_url_missing` if the public origin is unset) rather than pretending delivery happened. To support live verification/recovery, the owner must provide and record:
+
+1. **Provider** (for example Postmark, Resend, SES or Mailgun) with a verified sending domain and a verified sender address, plus bounce/complaint handling and delivery monitoring. The provider owns the inbox; the gateway does not.
+2. **HTTPS webhook URL** the gateway can POST to (`EMAIL_WEBHOOK_URL`), using the provider's email/webhook API. Plain HTTP is rejected by the sender unless the explicit local-only `EMAIL_WEBHOOK_ALLOW_HTTP=1` is set; do not use that in production.
+3. **Credential**: a shared signing secret stored as a Worker secret (`EMAIL_WEBHOOK_SECRET`, HMAC-SHA256 in `X-AIFT-Signature`) or a bearer token (`EMAIL_WEBHOOK_TOKEN`). Use `wrangler secret put EMAIL_WEBHOOK_SECRET`; never commit it. A webhook URL without either credential is misconfigured and fails closed.
+4. **Public link origin**: `EMAIL_PUBLIC_BASE_URL` set to the canonical public origin (for example `https://booksmith.aifreedomtrust.com`) so `#verify-email=`, `#reset-password=` and `#confirm-email=` links are absolute. `EMAIL_FROM` must be a sender the domain has verified.
+5. **Owner/acceptance**: the named provider account owner, the secret-handling owner, and a live acceptance run against the deployed SHA that captures or observes one verification and one reset link, proves single-use/expiry/replay behavior, and records the exact SHA. Until that run exists, no production email delivery or verified-email availability is claimed.
+
+`/health` reports `email.delivery` as `configured` only when a sender with a credential is present; it is `not_configured` otherwise. The `TestEmailSender` is selected only by `EMAIL_SENDER=test` plus `EMAIL_TEST_DOUBLES=1` and must never be set in a production environment.
+
+### Mail v1 on Cloudflare (free plan): the chosen provider path
+
+Provider for items 1-3 above: Cloudflare Email Service via the `aift-mail` Worker (VPS repo,
+`cloudflare/mail-worker/`, design `docs/federation-mail-cloudflare.md`). Deployed 2026-12-08 with its
+**kill switch on**; not yet wired to this gateway. On the Workers Free plan Cloudflare delivers only to
+**verified destination addresses**, so the gateway gates every send on that status
+(`src/email-destinations.mjs`, enabled by `EMAIL_DESTINATION_GATE=cloudflare`):
+
+- Sign-up, resend, reset and email change keep their existing code paths and generic responses. If the
+  address is not yet a verified Cloudflare destination, the gateway registers it (Cloudflare emails the
+  member a one-time confirmation) and sends nothing; after confirming, the member chooses
+  "Resend verification email" and receives the gateway's own single-use link. Cloudflare's confirmation
+  is never treated as proof of account ownership.
+- Abuse limits: the existing per-address and per-client caps run first, with per-client keys on the IPv4
+  address or IPv6 /64 (`clientKey`, ported verbatim from 276a9fec on PR #95). New destinations are refused
+  when 25 are pending or the account holds 190 of Cloudflare's 200; unconfirmed destinations older than
+  24 hours are pruned. Turnstile is not on this branch and is not added here.
+- Account deletion and a confirmed email change remove the retired address from Cloudflare (best effort).
+- Logs carry reason codes only: no address, token, link or body.
+
+Gateway configuration at go-live (none of it is set yet):
+
+| Name | Kind | Value |
+|---|---|---|
+| `EMAIL_WEBHOOK_URL` | var | `https://aift-mail.aifreedomtrust.workers.dev/v1/send` |
+| `EMAIL_WEBHOOK_SECRET` | secret | the same HMAC secret as the `aift-mail` Worker's `MAIL_RELAY_HMAC_SECRET` |
+| `EMAIL_FROM` | var | `Booksmith AI <no-reply@mail.aifreedomtrust.com>` |
+| `EMAIL_PUBLIC_BASE_URL` | var | `https://booksmith.aifreedomtrust.com` |
+| `EMAIL_DESTINATION_GATE` | var | `cloudflare` |
+| `CF_EMAIL_ACCOUNT_ID` | var or secret | the Cloudflare account id (not committed) |
+| `CF_EMAIL_DESTINATIONS_TOKEN` | secret | founder-created API token: **Account > Email Routing Addresses > Edit**, this account only, nothing else |
 
 ## Routine releases (no manual intervention)
 
@@ -126,6 +166,7 @@ acceptance and browser runs are the operational evidence.
 ## Not claimed
 
 - No custom-domain route (`/mcp/*` on aifreedomtrust.com) — a separate owner act.
+- No email provider, verified sending domain, webhook credential or production email delivery is commissioned by this source change; the FIAM-03 sender is a candidate seam and `/health` reports `not_configured` until the owner configures it.
 - Hosted Aetherion drafting uses only the Worker's Workers AI binding
   (`[ai] binding = "AI"`, no key or secret); commands stay deterministic. Live
   acceptance runs with `--require-hosted-ai`.
@@ -151,3 +192,13 @@ browser user agents) is **not** covered and fails the browser test on the custom
 domain until the owner either authorizes it or turns off Web Analytics snippet
 injection for the hostname. `Cache-Control: no-transform` is deliberately not
 used: it would also stop JavaScript Detections. The CSP is not relaxed.
+
+
+## Federation sender transition (candidate; not deployed)
+
+The gateway default is `AI Freedom Trust Federation <no-reply@mail.aifreedomtrust.com>`. Coordinate the explicit `EMAIL_FROM` and relay `MAIL_FROM` in one controlled commissioning window; the current relay requires exact equality and will reject a mismatch. Preserve the existing authenticated envelope address, provider allowlist, signing, limits and kill switches. The historic commissioning values above describe the prior configuration. Do not switch the public identity-link origin until the canonical Federation homepage login route actually processes verification and reset fragments; keep the functional origin until real inbox acceptance proves the replacement. App-specific senders require separately authorized workload-bound identities, not arbitrary From overrides.
+
+
+### Shared email destination safety and real-inbox acceptance
+
+The Cloudflare destination account may include existing operator and other service addresses. FIAM account deletion/email change must not remove those provider entries, and automatic stale-entry pruning is disabled until exclusive ownership and safe cleanup are implemented. All pending destinations count toward the capacity cap. Operator review must reconcile stale entries and privacy retention using the authorized provider path; no blind deletes. Pre-verified dedicated canary destinations must remain separate from operator and member addresses. The actual inbox-based production acceptance runner must be commissioned before FIAM-03 production integration; never point a production gateway at test capture or skip the release gate.

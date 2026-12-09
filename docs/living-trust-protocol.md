@@ -1,9 +1,9 @@
 # AIFT Living Trust Protocol (LTP)
 
-**Status:** Proposed architectural standard (living doctrine).  
+**Status:** Proposed architectural standard (living doctrine).
 **Not implemented.** This document records a long-horizon design frame. It does not claim operational capabilities, production readiness, or completed migrations.
 
-Canonical ledger: [Issue #82](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82).  
+Canonical ledger: [Issue #82](https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82).
 Related: [`federation-operating-model.md`](federation-operating-model.md), [`security-and-privacy.md`](security-and-privacy.md), [`integration-ledger.md`](integration-ledger.md), [`living-mathematics.md`](living-mathematics.md).
 
 ## Purpose
@@ -89,16 +89,16 @@ Symbolic architecture guides adaptive, accountable design. It is not evidence of
 
 These are proposed milestones, not claims of existing capabilities or guaranteed delivery dates.
 
-**Foundation · 2026–2027**  
+**Foundation · 2026–2027**
 Complete FIAM, Booksmith integration, shared identity, passkeys, hybrid TLS, recovery, protected releases, and agent authorization.
 
-**Expansion · 2027–2029**  
+**Expansion · 2027–2029**
 Portable credentials, encrypted vaults, distributed recovery, confidential computing, compatible post-quantum signatures, and interoperable applications.
 
-**Federation · 2029–2035**  
+**Federation · 2029–2035**
 Independent trust operators, decentralized infrastructure, cryptographic migration, portable AI agents, and sustainable economic coordination.
 
-**Continuity · 2035 onward**  
+**Continuity · 2035 onward**
 Multigenerational preservation, succession, technological independence, and continual adaptation to emerging computing paradigms.
 
 ## Implementation rules

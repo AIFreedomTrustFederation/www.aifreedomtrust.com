@@ -18,8 +18,13 @@ or https://aift-mcp-gateway.aifreedomtrust.workers.dev
 
 Exit code 0 = every check passed. Any failure prints the failing check and exits 1.
 Usage:
-  python3 scripts/mcp_acceptance.py --base http://127.0.0.1:8787
-  python3 scripts/mcp_acceptance.py --base https://aift-mcp-gateway.aifreedomtrust.workers.dev --expect-commit <40-hex sha>
+  python3 scripts/mcp_acceptance.py --base http://127.0.0.1:8787 --email-capture http://127.0.0.1:8788
+  python3 scripts/mcp_acceptance.py --base https://aift-mcp-gateway.aifreedomtrust.workers.dev --email-capture http://127.0.0.1:8788 --expect-commit <40-hex sha>
+
+The FIAM-03 account flow requires --email-capture: the test deployment's
+EMAIL_WEBHOOK_URL must point at a capture service implementing GET /messages
+returning a JSON list of {to, subject, text}. This is a test-deployment seam,
+not a production delivery path; no live email is sent by the script itself.
 """
 import argparse
 import base64
@@ -85,8 +90,9 @@ USER_AGENT = "aift-mcp-acceptance/1.0 (+https://github.com/AIFreedomTrustFederat
 
 
 class Client:
-    def __init__(self, base):
+    def __init__(self, base, ip=None):
         self.base = base.rstrip("/")
+        self.ip = ip
 
     def request(self, method, path, body=None, token=None, timeout=30):
         url = self.base + path
@@ -96,6 +102,11 @@ class Client:
         # Cloudflare Browser Integrity Check answers the default "Python-urllib"
         # User-Agent with 403 / error 1010 on workers.dev, so identify the client.
         req.add_header("user-agent", USER_AGENT)
+        # Give each acceptance run its own source IP so the per-address and
+        # per-IP registration windows do not bleed between runs. Cloudflare
+        # overwrites this header with the real edge address in production.
+        if self.ip:
+            req.add_header("cf-connecting-ip", self.ip)
         if token:
             req.add_header("authorization", f"Bearer {token}")
         try:
@@ -125,6 +136,46 @@ class Client:
         return 200, result.get("structuredContent"), None
 
 
+class Capture:
+    """Polls a test email-capture endpoint (GET /messages -> JSON list).
+
+    The gateway's webhook sender must be pointed at a capture service that
+    implements GET /messages returning [{to, subject, text}, ...]. This is a
+    test-deployment seam, never a production delivery path.
+    """
+
+    def __init__(self, base):
+        self.base = base.rstrip("/")
+        self.client = Client(self.base)
+
+    def messages(self):
+        status, body = self.client.request("GET", "/messages")
+        if status != 200 or not isinstance(body, list):
+            return []
+        return body
+
+    def wait_for(self, to, timeout=30, predicate=None):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            for message in self.messages():
+                if str(message.get("to", "")).lower() != to.lower():
+                    continue
+                if predicate is None or predicate(message):
+                    return message
+            time.sleep(0.5)
+        return None
+
+    def count_to(self, to):
+        return sum(1 for m in self.messages() if str(m.get("to", "")).lower() == to.lower())
+
+
+def link_token(message, prefix):
+    if not message:
+        return None
+    match = re.search(rf"#{prefix}=([A-Za-z0-9_-]+)", message.get("text", "") or "")
+    return match.group(1) if match else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True)
@@ -132,10 +183,12 @@ def main():
                     help="require /health to report a 40-hex commit; with a value, require exactly that commit")
     ap.add_argument("--require-hosted-ai", action="store_true",
                     help="require hosted Aetherion drafting (Workers AI) to be available and to work end to end")
+    ap.add_argument("--email-capture", default=None,
+                    help="test email-capture base URL with GET /messages; required for the FIAM-03 email checks (test deployment only)")
     ap.add_argument("--keep-accounts", action="store_true", help="do not delete the test accounts at the end")
     args = ap.parse_args()
 
-    c = Client(args.base)
+    c = Client(args.base, ip=f"198.51.100.{secrets.randbelow(256) + 1}")
     checks = Check()
     state = {}
     try:
@@ -196,16 +249,32 @@ def run(c, checks, args, state):
     status, body = c.request("POST", "/mcp/booksmith", {"jsonrpc": "2.0", "id": "x", "method": "ping"}, token="not-a-real-token-at-all-1234567890")
     checks.record("malformed bearer token is rejected (401)", status == 401, f"status={status} body={excerpt(body)}")
 
-    # --- 3. Two independent accounts ----------------------------------------
+    # --- 3. Two independent email-verified accounts (FIAM-03) ------------------
+    if not args.email_capture:
+        checks.record("FIAM-03 email acceptance requires --email-capture <url>", False,
+                      "registration requires a verified email; point a test deployment's EMAIL_WEBHOOK_URL at a capture service and pass its GET /messages URL")
+        raise Abort("email capture", 0, None)
+    capture = Capture(args.email_capture)
     pw_a = secrets.token_urlsafe(12)
     pw_b = secrets.token_urlsafe(12)
     user_a, user_b = f"{run_tag}-a", f"{run_tag}-b"
-    status, body = c.request("POST", "/accounts/v1/register", {"username": user_a, "password": pw_a})
-    if checks.record("account A registers", status == 201 and (body or {}).get("username") == user_a, f"status={status} body={excerpt(body)}"):
-        state.update(user_a=user_a, pw_a=pw_a)
-    status, body = c.request("POST", "/accounts/v1/register", {"username": user_b, "password": pw_b})
-    if checks.record("account B registers", status == 201 and (body or {}).get("username") == user_b, f"status={status} body={excerpt(body)}"):
-        state.update(user_b=user_b, pw_b=pw_b)
+    email_a, email_b = f"{user_a}@example.test", f"{user_b}@example.test"
+
+    def register_verify(who, user, password, email):
+        status, body = c.request("POST", "/accounts/v1/register", {"username": user, "password": password, "email": email})
+        if not checks.record(f"account {who} registers with a generic 202", status == 202 and (body or {}).get("status") == "pending_verification", f"status={status} body={excerpt(body)}"):
+            raise Abort(f"account {who} registers", status, body)
+        message = capture.wait_for(email, timeout=30)
+        token = link_token(message, "verify-email")
+        if not checks.record(f"account {who} receives a verification link", bool(token), "no verification link in capture"):
+            raise Abort(f"account {who} verification", 0, None)
+        status, body = c.request("POST", "/accounts/v1/verify-email", {"token": token})
+        if not checks.record(f"account {who} verifies its email", status == 200 and (body or {}).get("verified") is True, f"status={status} body={excerpt(body)}"):
+            raise Abort(f"account {who} verifies", status, body)
+
+    register_verify("A", user_a, pw_a, email_a)
+    register_verify("B", user_b, pw_b, email_b)
+    state.update(user_a=user_a, pw_a=pw_a, user_b=user_b, pw_b=pw_b, email_a=email_a, email_b=email_b)
     status, body = c.request("POST", "/accounts/v1/login", {"username": user_a, "password": "wrong-password-!!"})
     checks.record("wrong password is rejected", status == 401, f"status={status} body={excerpt(body)}")
 
@@ -215,6 +284,85 @@ def run(c, checks, args, state):
     status, session_b = c.request("POST", "/accounts/v1/login", {"username": user_b, "password": pw_b})
     checks.record("account B logs in", status == 200 and (session_b or {}).get("audience") == "aift-mcp", f"status={status} body={excerpt(session_b)}")
     token_b = state["token_b"] = require_session("account B login", status, session_b)
+
+    # --- 3b. FIAM-03 email adversarial checks --------------------------------
+    dup_pw = secrets.token_urlsafe(12)
+    dup_user = f"{run_tag}-dup"
+    status, body = c.request("POST", "/accounts/v1/register", {"username": dup_user, "password": dup_pw, "email": email_a})
+    checks.record("duplicate email returns the same generic 202", status == 202 and (body or {}).get("status") == "pending_verification", f"status={status} body={excerpt(body)}")
+    status, body = c.request("POST", "/accounts/v1/login", {"username": dup_user, "password": dup_pw})
+    checks.record("duplicate-email account cannot sign in", status in (401, 403), f"status={status} body={excerpt(body)}")
+
+    unverified_user = f"{run_tag}-unverified"
+    unverified_pw = secrets.token_urlsafe(12)
+    unverified_email = f"{unverified_user}@example.test"
+    status, body = c.request("POST", "/accounts/v1/register", {"username": unverified_user, "password": unverified_pw, "email": unverified_email})
+    checks.record("unverified account registers", status == 202, f"status={status}")
+    status, body = c.request("POST", "/accounts/v1/login", {"username": unverified_user, "password": unverified_pw})
+    checks.record("unverified account cannot sign in (403 email_not_verified)", status == 403 and (body or {}).get("code") == "email_not_verified", f"status={status} body={excerpt(body)}")
+
+    c_user = f"{run_tag}-c"
+    c_pw = secrets.token_urlsafe(12)
+    c_email = f"{c_user}@example.test"
+    status, body = c.request("POST", "/accounts/v1/register", {"username": c_user, "password": c_pw, "email": c_email})
+    checks.record("account C registers", status == 202, f"status={status}")
+    c_message = capture.wait_for(c_email, timeout=20)
+    c_token = link_token(c_message, "verify-email")
+    checks.record("C receives a verification link", bool(c_token), "no link in capture")
+    if c_token:
+        status, body = c.request("POST", "/accounts/v1/verify-email", {"token": c_token})
+        checks.record("verification link is accepted once", status == 200 and (body or {}).get("verified") is True, f"status={status} body={excerpt(body)}")
+        status, body = c.request("POST", "/accounts/v1/verify-email", {"token": c_token})
+        checks.record("verification link is single-use", status == 410 and (body or {}).get("code") == "token_invalid", f"status={status} body={excerpt(body)}")
+        status, session_c = c.request("POST", "/accounts/v1/login", {"username": c_user, "password": c_pw})
+        if status == 200:
+            c.request("POST", "/accounts/v1/delete", {"password": c_pw}, token=session_c["token"])
+
+    unknown_email = f"nobody-{run_tag}@example.test"
+    # The per-address one-minute resend interval must have passed since the
+    # verification email before the reset request can send.
+    time.sleep(61)
+    a_before = capture.count_to(email_a)
+    status_u, body_u = c.request("POST", "/accounts/v1/forgot-password", {"email": unknown_email})
+    status_a, body_a = c.request("POST", "/accounts/v1/forgot-password", {"email": email_a})
+    checks.record("unknown and known reset responses are identical", status_u == 202 and status_a == 202 and body_u == body_a, f"unknown={excerpt(body_u)} known={excerpt(body_a)}")
+    checks.record("known account receives exactly one reset link", capture.count_to(email_a) == a_before + 1, f"count={capture.count_to(email_a)} baseline={a_before}")
+    reset_message = capture.wait_for(email_a, timeout=10, predicate=lambda m: "reset-password" in (m.get("text") or ""))
+    reset_token = link_token(reset_message, "reset-password")
+    checks.record("reset link is present", bool(reset_token), "no reset link in capture")
+
+    old_token_a = state.get("token_a")
+    new_pw = secrets.token_urlsafe(18)
+    if reset_token:
+        status, body = c.request("POST", "/accounts/v1/reset-password", {"token": reset_token, "newPassword": new_pw})
+        checks.record("reset succeeds and mints no session", status == 200 and (body or {}).get("reset") is True and "token" not in (body or {}), f"status={status} body={excerpt(body)}")
+        checks.record("reset response leaks no token or email", reset_token not in json.dumps(body) and email_a not in json.dumps(body), "response contains a secret")
+        status, body = c.request("POST", "/accounts/v1/login", {"username": user_a, "password": pw_a})
+        checks.record("old password no longer works after reset", status == 401, f"status={status} body={excerpt(body)}")
+        if old_token_a:
+            status, body = c.rpc(old_token_a, "ping")
+            checks.record("reset revoked the old session", status == 401, f"status={status}")
+        status, session_a2 = c.request("POST", "/accounts/v1/login", {"username": user_a, "password": new_pw})
+        checks.record("new password signs in after reset", status == 200 and (session_a2 or {}).get("audience") == "aift-mcp", f"status={status} body={excerpt(session_a2)}")
+        token_a = state["token_a"] = require_session("account A re-login after reset", status, session_a2)
+        pw_a = new_pw
+        state["pw_a"] = pw_a
+
+    c.request("POST", "/accounts/v1/resend-verification", {"email": unverified_email})
+    time.sleep(1.1)
+    resend_after_first = capture.count_to(unverified_email)
+    c.request("POST", "/accounts/v1/resend-verification", {"email": unverified_email})
+    resend_after_second = capture.count_to(unverified_email)
+    checks.record("second immediate resend is throttled", resend_after_second == resend_after_first, f"after_first={resend_after_first} after_second={resend_after_second}")
+
+    u_message = capture.wait_for(unverified_email, timeout=10)
+    u_token = link_token(u_message, "verify-email")
+    if u_token:
+        status, body = c.request("POST", "/accounts/v1/verify-email", {"token": u_token})
+        if status == 200:
+            status, session_u = c.request("POST", "/accounts/v1/login", {"username": unverified_user, "password": unverified_pw})
+            if status == 200:
+                c.request("POST", "/accounts/v1/delete", {"password": unverified_pw}, token=session_u["token"])
 
     # --- 4. MCP protocol -----------------------------------------------------
     status, body = c.rpc(token_a, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "aift-acceptance"}})
@@ -349,8 +497,12 @@ def run(c, checks, args, state):
     checks.record("Aetherion exports a PDF job", status == 200 and (r or {}).get("jobId"), f"r={r}")
 
     # Hosted drafting (Workers AI): a draft is only a proposal until the author accepts it.
+    # Local `wrangler dev` has no Workers AI binding; skip this block there unless
+    # the run explicitly requires it (production acceptance uses the workers.dev
+    # URL and always runs it).
+    localDev = bool(re.match(r"^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?(?:/|$)", args.base))
     hosted = ((health or {}).get("app") or {}).get("aetherionHosted") or {}
-    if hosted.get("available"):
+    if hosted.get("available") and not (localDev and not args.require_hosted_ai):
         status, before, _ = c.call_tool(token_a, "booksmith.get_chapter", {"bookSlug": ctx.get("bookSlug"), "chapterSlug": "opening"})
         status, r = converse(token_a, "develop opening: continue with two short sentences about a lantern", ctx)
         engine = (r or {}).get("engine") or {}
@@ -369,9 +521,12 @@ def run(c, checks, args, state):
     elif args.require_hosted_ai:
         checks.record("hosted drafting is available (required)", False, f"health.app.aetherionHosted={hosted}")
     else:
-        status, r = converse(token_a, "develop opening", ctx)
-        checks.record("without hosted drafting Aetherion falls back to the scripted path", status == 200 and (r or {}).get("fallback") == "ai_unavailable"
-                      and ((r or {}).get("engine") or {}).get("llm") is False, f"status={status} r={excerpt(r)}")
+        if localDev and not args.require_hosted_ai:
+            checks.record("without hosted drafting fallback (local dev has no Workers AI binding; skipped)", True, "local dev AI binding unsupported")
+        else:
+            status, r = converse(token_a, "develop opening", ctx)
+            checks.record("without hosted drafting Aetherion falls back to the scripted path", status == 200 and (r or {}).get("fallback") == "ai_unavailable"
+                          and ((r or {}).get("engine") or {}).get("llm") is False, f"status={status} r={excerpt(r)}")
     status, html = None, None
     try:
         with urllib.request.urlopen(urllib.request.Request(c.base + "/", headers={"user-agent": USER_AGENT}), timeout=30) as res:

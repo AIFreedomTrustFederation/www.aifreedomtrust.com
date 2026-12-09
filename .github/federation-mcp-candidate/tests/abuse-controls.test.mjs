@@ -7,6 +7,7 @@ import {
   AccountsLogic, LOGIN_PER_CLIENT_PER_WINDOW, RECOVER_PER_CLIENT_PER_HOUR, MAX_CONCURRENT_KDF, MAX_KDF_QUEUE,
   MAX_ITERATIONS, PASSWORD_KDF, TOKEN_HASH_ALG, REGISTER_PER_IP_PER_HOUR, clientKey,
 } from '../src/accounts.mjs';
+import { TestEmailSender } from '../src/email.mjs';
 
 function makeStorage(db = new DatabaseSync(':memory:')) {
   const sql = {
@@ -20,8 +21,17 @@ function makeStorage(db = new DatabaseSync(':memory:')) {
   return { db, sql, transactionSync(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
 const code = (p) => p.then(() => 'ok', (e) => e.code);
+// New accounts are email-gated; the test double exposes the one-time link so
+// the algorithm/migration tests can verify the address before logging in.
+async function verifyLatest(s, email) {
+  const msg = s.emailSender.latest(email);
+  if (!msg) throw new Error(`no verification message for ${email}`);
+  const token = new URL(msg.url).hash.slice('#verify-email='.length);
+  await s.verifyEmail({ token });
+}
 let now = 1_700_000_000_000;
-const mk = (storage = makeStorage()) => new AccountsLogic(storage, { clock: () => now, iterations: 100000 });
+const mk = (storage = makeStorage(), { emailSender = new TestEmailSender(), emailBaseUrl = 'https://example.test' } = {}) =>
+  new AccountsLogic(storage, { clock: () => now, iterations: 100000, emailSender, emailBaseUrl });
 
 test('login: per-client budget is taken before hashing and rotating usernames cannot bypass it', async () => {
   const s = mk();
@@ -74,7 +84,8 @@ test('iteration count is capped', () => {
 test('algorithm identifiers: stored on write, required on read', async () => {
   const st = makeStorage();
   const s = mk(st);
-  await s.register({ username: 'alg-check', password: 'correct-horse-1' }, '203.0.113.1');
+  await s.register({ username: 'alg-check', password: 'correct-horse-1', email: 'alg-check@example.test' }, '203.0.113.1');
+  await verifyLatest(s, 'alg-check@example.test');
   const { token } = await s.login({ username: 'alg-check', password: 'correct-horse-1' }, '203.0.113.1');
   assert.equal(st.db.prepare('SELECT kdf FROM accounts_v1').get().kdf, PASSWORD_KDF);
   assert.equal(st.db.prepare('SELECT hash_alg FROM tokens_v1').get().hash_alg, TOKEN_HASH_ALG);
@@ -93,7 +104,8 @@ test('existing tables gain the identifier columns without losing accounts or ses
   const db = new DatabaseSync(':memory:');
   // Pre-#95 schema and data written by the currently deployed code.
   const old = mk(makeStorage(db));
-  await old.register({ username: 'legacy-user', password: 'legacy-pass-1' }, '203.0.113.2');
+  await old.register({ username: 'legacy-user', password: 'legacy-pass-1', email: 'legacy-user@example.test' }, '203.0.113.2');
+  await verifyLatest(old, 'legacy-user@example.test');
   const { token } = await old.login({ username: 'legacy-user', password: 'legacy-pass-1' }, '203.0.113.2');
   const { recoveryKey } = await old.enrollRecoveryKey(token, { password: 'legacy-pass-1' });
   db.exec('ALTER TABLE accounts_v1 DROP COLUMN kdf');
@@ -190,7 +202,7 @@ test('register: the per-address hourly budget also keys on the /64', async () =>
   const s = mk();
   const r = [];
   for (let i = 0; i < REGISTER_PER_IP_PER_HOUR + 2; i++) {
-    r.push(await code(s.register({ username: `reg-user-${i}`, password: 'a-long-enough-password' }, `2001:db8:55:5:${i + 1}::${i}`)));
+    r.push(await code(s.register({ username: `reg-user-${i}`, password: 'a-long-enough-password', email: `reg-user-${i}@example.test` }, `2001:db8:55:5:${i + 1}::${i}`)));
   }
   assert.equal(r.filter((c) => c === 'ok').length, REGISTER_PER_IP_PER_HOUR);
   assert.ok(r.slice(-2).every((c) => c !== 'ok'));

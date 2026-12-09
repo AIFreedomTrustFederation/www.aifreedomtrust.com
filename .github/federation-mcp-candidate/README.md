@@ -132,8 +132,9 @@ revocation. Do not pass bearer tokens in URLs or share browser storage across
 origins. Do not remove application authorization, or grant Booksmith scopes
 to guests. Keep existing account IDs and manuscripts intact. Remove duplicate
 application credential prompts only after the replacement flow is proven.
-Passkeys/WebAuthn, TOTP, recovery codes, verified email and recovery, and
-genuine server-verified Turnstile remain subsequent gated increments.
+Passkeys/WebAuthn, TOTP, recovery codes and genuine server-verified
+Turnstile remain subsequent gated increments. Verified email and email
+recovery are implemented in the FIAM-03 increment below.
 
 Transport release gate: verify actual HTTPS, HTTP-to-HTTPS edge redirection,
 TLS policy, certificates, HSTS, no-store responses, exact origin and callback
@@ -158,3 +159,23 @@ This additive migration uses the existing AccountStore and account IDs. An authe
 - POST /accounts/v1/recover-password ({recoveryKey,newPassword}) returns a reset result, not a token.
 
 Required before production: exact-head unit and integration tests, review of abuse/rate controls and concurrent state transitions, browser enrollment and reset UI, secret redaction/no-store validation, two-account isolation and workspace preservation, independent review, and canonical-host acceptance. Never log or put recovery keys in URLs, browser persistence, analytics, screenshots or evidence. No email verification, passkeys, TOTP, SSO or production configuration is added here. Preserve legacy sign-in until the replacement is independently accepted.
+
+## FIAM-03 email verification and email recovery (candidate; not commissioned)
+
+Registration now requires an email address. The gateway stores the normalized address on the existing account; account IDs and usernames are unchanged, and legacy username accounts keep `email NULL` with their existing passwords until they choose to add an email. A new account is created unverified and cannot sign in (403 `email_not_verified`). Its verification link is a 30-minute, single-use token stored only as a SHA-256 digest, carried in the URL fragment (`#verify-email=...`) so it is not sent in the HTTP request. Resend is limited to one per minute per address, 5 per address per hour, 10 per address per day and 20 per source IP per hour; resend invalidates the previous link. Registration and resend return the same generic 202 for a new address, an existing address and an unknown address, so the response does not reveal account existence. Duplicate emails are rejected by a unique index; a second registration returns the same generic response and does not create or unlock an account.
+
+Verified-email accounts can request a password reset. The reset link is 30 minutes, single-use and purpose-bound (a verification link cannot reset and a reset link cannot verify), consumed atomically inside the caller's transaction so concurrent submissions resolve to exactly one successful reset. Resetting changes the password, revokes every session, deletes recovery keys, clears login failures and mints no session. Reset is offered only for accounts with a verified email; unknown, unverified and duplicate responses are identical and send nothing. Email changes require the current session and current password, verify the new address with a separate link, keep the old email until confirmation, then revoke every session and remove recovery keys; pending reset/verification links are invalidated. Legacy username accounts keep their IDs and passwords and can add/verify an email.
+
+- POST /accounts/v1/register ({username,password,email}) returns 202 {status:"pending_verification"} for new, duplicate and unknown addresses; it does not return an account ID.
+- POST /accounts/v1/resend-verification ({email}) returns 202 generic.
+- POST /accounts/v1/forgot-password ({email}) returns 202 {status:"pending_reset"} generic; only verified-email accounts receive a link.
+- POST /accounts/v1/verify-email ({token}) returns {verified:true} or 410 token_invalid.
+- POST /accounts/v1/reset-password ({token,newPassword}) returns {reset:true,reauthenticationRequired:true} or 410; it mints no session.
+- POST /accounts/v1/email-change (bearer,{email,password}) returns 202 generic; the new address is verified by #confirm-email.
+- POST /accounts/v1/confirm-email-change ({token}) returns {emailChanged:true} or 410; it revokes all sessions and recovery keys.
+
+Email delivery is pluggable and not commissioned here. `src/email.mjs` provides a `NullEmailSender` (default), a `TestEmailSender` test double selected only by `EMAIL_SENDER=test` and `EMAIL_TEST_DOUBLES=1` (never a production setting), and a `FetchEmailSender` webhook seam that posts a plain-text message to an HTTPS URL, signs it with HMAC-SHA256 in `X-AIFT-Signature` (`t=...,v1=...`) or authenticates with a bearer token, with a timeout and no credential logging. A webhook URL without a secret/token is misconfigured and fails closed. Tokens are never logged, persisted raw, or returned to the client; the gateway does not own an inbox.
+
+Live prerequisite (exact, before any production email claim): a real email provider (for example Postmark, Resend, SES or Mailgun) with a verified sending domain and sender, an HTTPS webhook URL the gateway can POST to, a shared signing secret or bearer token stored as a Worker secret (not a plaintext variable), `EMAIL_FROM`, and `EMAIL_PUBLIC_BASE_URL` set to the canonical public origin (for example https://booksmith.aifreedomtrust.com) so links are absolute. Configure with `wrangler secret put EMAIL_WEBHOOK_SECRET` (or the token equivalent) and the non-secret variables; keep the provider's bounce/complaint handling and delivery monitoring. The production provider, config, owner and the first live delivery/acceptance run are not established by this branch; no production email delivery, route or provider is commissioned or claimed. The live acceptance script must be run against a deployment with this sender configured and a way to capture or observe the one-time links.
+
+Tests: `npm test` covers the full candidate suite plus adversarial cases for expiry, single-use/replay, concurrent reset, purpose binding, duplicate email, unknown/unverified enumeration, resend per-address and per-IP caps, session/recovery-key revocation, legacy username migration, no raw token/email in responses or the token table, and HTTPS/HMAC webhook misconfiguration. The test double never sends real email; no live email is claimed by the unit suite.

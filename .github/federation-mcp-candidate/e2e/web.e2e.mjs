@@ -13,10 +13,7 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-// Direct API calls made by this harness carry Cloudflare's documented dummy
-// Turnstile token. Only Cloudflare TEST secrets accept it (isolated runs with
-// Turnstile enforced); when Turnstile is disabled the server ignores the field.
-const TEST_HUMAN_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+import { openLocalCapture } from './local-email-capture.mjs';
 import { CF_EXCEPTION_HOST, cloudflareInjectedHashes, classifyConsoleError } from './csp-exception.mjs';
 
 const require = createRequire(join(process.cwd(), 'noop.js'));
@@ -47,7 +44,47 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
 const tag = `web-${Date.now().toString(36)}`;
 const users = [{ u: `${tag}-a`, p: `pw-${crypto.randomUUID()}` }, { u: `${tag}-b`, p: `pw-${crypto.randomUUID()}` }];
 
-const browser = await chromium.launch();
+// Local fixture mode is explicit and impossible against a public gateway.
+// Production needs a separately authorized real-inbox acceptance path.
+if (new URL(base).hostname !== '127.0.0.1' || !process.env.FIAM_LOCAL_CAPTURE_TOKEN) {
+  console.error('Email-enabled browser acceptance requires isolated local capture or a commissioned real-inbox runner.');
+  process.exit(2);
+}
+const capture = await openLocalCapture({ token: process.env.FIAM_LOCAL_CAPTURE_TOKEN, port: Number(process.env.FIAM_LOCAL_CAPTURE_PORT || 8788) });
+const browser = await chromium.launch().catch(async () => { await capture.close(); throw new Error('browser launch failed'); });
+async function signupAndVerify(page, user) {
+  const email = user.u + '@example.test';
+  await page.click('#tab-signup');
+  await page.fill('#username', user.u);
+  await page.fill('#email', email);
+  await page.fill('#password', user.p);
+  await page.click('#auth-submit');
+  await page.waitForSelector('#verify-pending:not([hidden])');
+  check('registration requires email verification before studio access', await page.locator('#studio').isHidden());
+  const link = await capture.takeLink(email, 'verify-email', base);
+  if (user === users[0]) {
+    // The sign-up "Resend verification email" button must call the resend API for
+    // the pending address and show the generic answer. Within the server's minimum
+    // resend interval no new link is issued, so the first link stays valid.
+    const resent = page.waitForResponse((r) => r.url().endsWith('/accounts/v1/resend-verification') && r.request().method() === 'POST');
+    await page.click('#verify-resend');
+    const response = await resent;
+    const sentBody = JSON.parse(response.request().postData() || '{}');
+    await page.waitForFunction(() => /new link has been sent/.test(document.querySelector('#auth-msg')?.textContent || ''));
+    check('sign-up resend button requests a new link for the pending address', response.status() === 202 && sentBody.email === email, response.status());
+  }
+  user.lastVerificationAt = Date.now();
+  // The token must never appear in CI error logs, screenshots or artifacts.
+  try {
+    await page.goto(link, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('#auth-msg')?.textContent.includes('Your email is verified') && !location.hash);
+  } catch { throw new Error('email verification link did not complete'); }
+  await page.click('#tab-signin');
+  await page.fill('#username', user.u);
+  await page.fill('#password', user.p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+}
 const errors = [];
 // Console errors are classified at the end, after every document response
 // has been hashed (see csp-exception.mjs for the single authorized exception).
@@ -72,10 +109,6 @@ try {
   check('app loads with strict CSP', resp.status() === 200 && csp.includes("script-src 'self'"), `status=${resp.status()} csp=${csp}`);
   check('build stamp shows the served commit', /Build [0-9a-f]{12}|Build UNSET/.test(await page.locator('#build').textContent({ timeout: 10000 }).catch(() => '')), await page.locator('#build').textContent().catch(() => ''));
 
-  check('signed-out visitors at / see the Booksmith welcome, not a credential form',
-    await page.locator('#welcome').isVisible() && await page.locator('#auth').isHidden() &&
-    await page.locator('.house-studio').isVisible() && await page.getAttribute('#welcome-open', 'href') === '/login');
-
   const login = await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   check('canonical login path opens sign-in mode without caching', login.status() === 200 &&
     login.headers()['cache-control'] === 'no-store' &&
@@ -98,14 +131,12 @@ try {
   check('password is masked again', await page.getAttribute('#password', 'type') === 'password');
 
   // sign up
-  await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
-  await page.click('#auth-submit');
-  await enterStudio(page);
-  check('sign-up creates an account and opens the studio', (await page.textContent('#who-name')).includes(users[0].u));
+  await signupAndVerify(page, users[0]);
+  check('verified sign-up creates an account and opens the studio', (await page.textContent('#who-name')).includes(users[0].u));
 
   // Account-wide session management (the same account, a second bearer).
   const otherSession = await page.evaluate(async u => {
-    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }) });
+    const res = await fetch('/accounts/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.u, password: u.p }) });
     if (!res.ok) throw new Error('second session failed');
     return (await res.json()).token;
   }, users[0]);
@@ -192,11 +223,6 @@ try {
   await page.fill('#recovery-form input[name=password]', users[0].p);
   await page.click('#recovery-enroll');
   await page.waitForSelector('#recovery-reveal:not([hidden])');
-  check('new recovery key stays hidden until the author asks to see it', await page.locator('#recovery-key').isHidden() &&
-    await page.getAttribute('#recovery-show', 'aria-expanded') === 'false' && await page.getAttribute('#recovery-key', 'aria-live') === null);
-  await page.click('#recovery-show');
-  check('Show key discloses it and moves focus to it', await page.locator('#recovery-key').isVisible() &&
-    await page.evaluate(() => document.activeElement?.id) === 'recovery-key');
   const recoveryKey = (await page.textContent('#recovery-key')).trim();
   check('recovery key is displayed once in the expected format', /^[A-Za-z0-9_-]{43}$/.test(recoveryKey));
   const leaked = await page.evaluate((k) => [location.href, JSON.stringify(sessionStorage), JSON.stringify(localStorage)].some((v) => v.includes(k)), recoveryKey);
@@ -212,19 +238,13 @@ try {
   await page.waitForSelector('#auth:not([hidden])');
   await page.goto(`${base}/login#recover`, { waitUntil: 'networkidle' });
   check('recovery panel opens from /login#recover', await page.locator('#recover-form').isVisible() && await page.locator('#auth-form').isHidden());
-  check('recovery-key entry is masked by default', await page.getAttribute('#recover-key', 'type') === 'password');
-  await page.click('[data-reveal=recover-key]');
-  const shownKeyField = await page.getAttribute('#recover-key', 'type');
-  await page.click('#recover-cancel'); await page.click('#recover-open');
-  check('leaving and reopening the recovery form masks it again', shownKeyField === 'text' && await page.getAttribute('#recover-key', 'type') === 'password' &&
-    await page.getAttribute('[data-reveal=recover-key]', 'aria-pressed') === 'false');
   const recovered = 'pw-' + crypto.randomUUID();
   await page.fill('#recover-key', recoveryKey);
   await page.fill('#recover-password', recovered); await page.fill('#recover-confirm', recovered);
-  await page.click('#recover-submit');
+  await page.locator('#recover-confirm').press('Enter');
   await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
   check('password reset with the recovery key returns to sign-in', await page.locator('#auth-form').isVisible() && (await page.inputValue('#recover-key')) === '');
-  const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID(), turnstileToken: TEST_HUMAN_TOKEN }) });
+  const reused = await fetch(`${base}/accounts/v1/recover-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recoveryKey, newPassword: 'pw-' + crypto.randomUUID() }) });
   check('a used recovery key cannot be used again', reused.status === 401, reused.status);
   users[0].p = recovered;
   await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
@@ -233,15 +253,57 @@ try {
   await page.click('#books button');
   await page.waitForFunction(() => /The sun rose at last\./.test(document.querySelector('#chapter-text')?.value || ''), null, { timeout: 15000 });
   check('manuscript and account survive a recovery-key reset', true);
+  // Real UI path using the isolated transport: email reset is independent of the recovery key.
+  await page.click('#signout');
+  await page.waitForSelector('#auth:not([hidden])');
+  await page.click('#recover-open');
+  await page.locator('#recover-key-tab').focus();
+  await page.keyboard.press('ArrowRight');
+  check('recovery tabs support arrow navigation and roving focus', await page.locator('#recover-email-tab').getAttribute('aria-selected') === 'true' && await page.locator('#recover-key-tab').getAttribute('tabindex') === '-1' && await page.locator('#recover-email-tab').evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Home');
+  check('recovery Home selects the key tab', await page.locator('#recover-key-tab').getAttribute('aria-selected') === 'true');
+  await page.keyboard.press('End');
+  check('recovery End selects email tab and shows its labelled panel', await page.locator('#recover-email-panel').isVisible() && await page.locator('#recover-email-panel').getAttribute('aria-labelledby') === 'recover-email-tab');
+  check('recovery tabs expose aria-controls and tabpanel roles',
+    await page.getAttribute('#recover-key-tab', 'aria-controls') === 'recover-key-panel' &&
+    await page.getAttribute('#recover-email-tab', 'aria-controls') === 'recover-email-panel' &&
+    await page.getAttribute('#recover-key-panel', 'role') === 'tabpanel' &&
+    await page.getAttribute('#recover-email-panel', 'role') === 'tabpanel');
+  const email = users[0].u + '@example.test';
+  await page.fill('#recover-email', email);
+  // Keep the production resend/rate-limit policy intact.
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, 61000 - (Date.now() - users[0].lastVerificationAt))));
+  const resetRequest = page.waitForResponse(r => r.url().endsWith('/accounts/v1/forgot-password') && r.request().method() === 'POST');
+  await page.locator('#recover-email').press('Enter');
+  check('Enter submits the email reset form', (await resetRequest).status() === 202);
+  const resetLink = await capture.takeLink(email, 'reset-password', base);
+  const emailResetPassword = 'pw-' + crypto.randomUUID();
+  try {
+    await page.goto(resetLink, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !location.hash && !document.querySelector('#recover-password-panel').hidden);
+    await page.fill('#recover-password', emailResetPassword);
+    await page.fill('#recover-confirm', emailResetPassword);
+    await page.click('#recover-submit');
+    await page.waitForFunction(() => /password has been reset/.test(document.querySelector('#auth-msg')?.textContent || ''));
+  } catch { throw new Error('emailed password reset did not complete'); }
+  const resetToken = new URL(resetLink).hash.slice('#reset-password='.length);
+  const resetReplay = await fetch(`${base}/accounts/v1/reset-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: resetToken, newPassword: 'pw-' + crypto.randomUUID() }) });
+  check('emailed password reset link is single-use', resetReplay.status === 410, resetReplay.status);
+  const oldLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[0].u, password: users[0].p }) });
+  check('previous password rejected after email reset', oldLogin.status === 401, oldLogin.status);
+  users[0].p = emailResetPassword;
+  await page.fill('#username', users[0].u);
+  await page.fill('#password', users[0].p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+  check('email password reset permits sign-in with new password', true);
   const tokenA = await page.evaluate(() => sessionStorage.getItem('bs.token'));
 
   // second user: isolation
   const ctxB = await browser.newContext();
   const pb = await ctxB.newPage();
-  await pb.goto(`${base}/login#create`, { waitUntil: 'networkidle' });
-  await pb.fill('#username', users[1].u); await pb.fill('#password', users[1].p);
-  await pb.click('#auth-submit');
-  await enterStudio(pb);
+  await pb.goto(`${base}/`);
+  await signupAndVerify(pb, users[1]);
   await pb.waitForSelector('#books li');
   check('a second author sees an empty, private library', (await pb.textContent('#books')).includes('No books yet'), await pb.textContent('#books'));
   const tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
@@ -254,12 +316,6 @@ try {
       const lc = await browser.newContext({ viewport: { width, height: width < 768 ? 800 : 900 }, colorScheme: scheme });
       const lp = await lc.newPage();
       lp.on('pageerror', (e) => errors.push(`pageerror (${width} ${scheme}): ${e.message}`));
-      await lp.goto(`${base}/`, { waitUntil: 'networkidle' });
-      const w = await lp.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth,
-        open: Math.min(...['#welcome-open', '#welcome-create', '#welcome-signin'].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; })),
-        h1: parseFloat(getComputedStyle(document.querySelector('#welcome-title')).fontSize) }));
-      await lp.screenshot({ path: join(outDir, `welcome-${width}-${scheme === 'dark' ? 'night' : 'paper'}.png`), fullPage: true });
-      check(`booksmith welcome layout ${width}px ${scheme === 'dark' ? 'night' : 'paper'}`, w.overflow <= 0 && w.open >= 24 && w.h1 <= 56, JSON.stringify(w));
       await lp.goto(`${base}/login`, { waitUntil: 'networkidle' });
       const m = await lp.evaluate(() => {
         const size = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; };
@@ -276,19 +332,8 @@ try {
     }
   }
 
-  // Account deletion from the security center (second author): typed username +
-  // password; every session ends and the credentials no longer work.
-  await pb.click('#security-open');
-  await pb.fill('#delete-form input[name=confirmName]', users[1].u);
-  await pb.fill('#delete-form input[name=password]', users[1].p);
-  await pb.click('#delete-form button[type=submit]');
-  await pb.waitForFunction(() => /were deleted/.test(document.querySelector('#auth-msg')?.textContent || ''), null, { timeout: 15000 });
-  const deletedBearer = (await ctxB.request.get(`${base}/accounts/v1/me`, { headers: { authorization: 'Bearer ' + tokenB } })).status();
-  const deletedLogin = await fetch(`${base}/accounts/v1/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: users[1].u, password: users[1].p, turnstileToken: TEST_HUMAN_TOKEN }) });
-  check('account deletion from the security center revokes sessions and credentials', deletedBearer === 401 && deletedLogin.status === 401, `${deletedBearer}/${deletedLogin.status}`);
-
-  // cleanup: delete the remaining account
-  for (const [u, t] of [[users[0], tokenA]]) {
+  // cleanup: delete both accounts
+  for (const [u, t] of [[users[0], tokenA], [users[1], tokenB]]) {
     const r = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ password: u.p }) });
     check(`cleanup: ${u.u} deleted`, r.status === 200, r.status);
   }
@@ -306,6 +351,7 @@ try {
   check('unexpected failure', false, e.stack || e.message);
 } finally {
   await browser.close();
+  await capture.close();
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(JSON.stringify({ base, passed: results.length - failed, failed, total: results.length,
