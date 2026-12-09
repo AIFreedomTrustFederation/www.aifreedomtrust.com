@@ -8,6 +8,6 @@ The main tree contains portal documentation and federation verifier candidate to
 
 ## Repository responsibility and next acceptance
 
-Gateway and existing FIAM remain the public edge and human identity owner. Integrate authorized private peer services through scoped service identities, mail verification/recovery via existing relay, no direct public exposure of residential nodes. Verify actual external delivery, tenant isolation, replay/revocation, failure and rollback; keep Cloudflare and DNS unchanged until separately authorized. Do not change public maturity labels.
+Gateway and existing FIAM remain the public edge and human identity owner. Integrate authorized private peer services through scoped service identities, planned mail verification/recovery through the existing DEV/TEST relay candidate, pending FIAM integration and real delivery acceptance, no direct public exposure of residential nodes. Verify actual external delivery, tenant isolation, replay/revocation, failure and rollback; keep Cloudflare and DNS unchanged until separately authorized. Do not change public maturity labels.
 
 Reuse existing services; enforce least privilege, signed grants, resource ceilings, privacy and independent exact-head acceptance. No new PR or production change authorized. Refresh existing PR checks/reviews at the new head. Rollback: revert this documentation-only commit through normal protected workflow.
