@@ -683,18 +683,26 @@ async function boot() {
       if (reset) { setMode('recover'); setRecoverMode('token'); $('reset-token').value = reset[1]; history.replaceState(null, '', location.pathname); msg($('recover-msg'), 'Choose a new password using the link we emailed.', 'ok'); }
     }
   };
-  panelFromHash();
-  addEventListener('hashchange', panelFromHash);
-  const verifyHash = location.hash.match(/^#verify-email=([A-Za-z0-9_-]+)$/);
-  const confirmHash = location.hash.match(/^#confirm-email=([A-Za-z0-9_-]+)$/);
-  if (verifyHash || confirmHash) {
+  const accountLinkFromHash = () => {
+    const verifyHash = location.hash.match(/^#verify-email=([A-Za-z0-9_-]+)$/);
+    const confirmHash = location.hash.match(/^#confirm-email=([A-Za-z0-9_-]+)$/);
+    if (!verifyHash && !confirmHash) { panelFromHash(); return; }
     const token = (verifyHash || confirmHash)[1];
     const isVerify = !!verifyHash;
+    // Process both fresh navigation and same-document hash changes. Clear
+    // the token immediately, before any network request or asynchronous work.
+    history.replaceState(null, '', location.pathname);
+    if (!$('auth').hidden) setMode('signin');
     api(isVerify ? '/accounts/v1/verify-email' : '/accounts/v1/confirm-email-change', { method: 'POST', body: { token } })
-      .then(() => msg($('auth-msg'), isVerify ? 'Your email is verified. You can sign in.' : 'Your email has been changed. You were signed out for security; sign in again.', 'ok'))
-      .catch(() => msg($('auth-msg'), isVerify ? 'That verification link is invalid, expired or has already been used.' : 'That confirmation link is invalid, expired or has already been used.', 'err'))
-      .finally(() => history.replaceState(null, '', location.pathname));
-  }
+      .then(() => {
+        const notice = isVerify ? 'Your email is verified. You can sign in.' : 'Your email has been changed. You were signed out for security; sign in again.';
+        if (!isVerify && state.token) return signOut(true, notice);
+        msg($('auth-msg'), notice, 'ok');
+      })
+      .catch(() => msg($('auth-msg'), isVerify ? 'That verification link is invalid, expired or has already been used.' : 'That confirmation link is invalid, expired or has already been used.', 'err'));
+  };
+  accountLinkFromHash();
+  addEventListener('hashchange', accountLinkFromHash);
   const logoutWarning = sessionStorage.getItem('bs.logoutWarning');
   if (logoutWarning) { msg($('auth-msg'), logoutWarning, 'err'); sessionStorage.removeItem('bs.logoutWarning'); }
   $('security-open').addEventListener('click', openSecurity);
