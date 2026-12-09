@@ -64,3 +64,7 @@ If unsupported claims, private data, or secrets appear on the portal:
 3. Rotate any exposed credential outside the repository.
 4. Link back to the canonical source of truth.
 5. Add a validation checklist item when practical.
+
+## Sovereign stewardship policy direction (proposed)
+
+The [Millennium Covenant legal architecture](millennium-sovereign-stewardship.md) and [public release gate](public-legal-release-gate.md) extend the existing portal boundaries with zero-trust authorization, minimum disclosure, no sale or behavioral advertising, no private-content training without separate opt-in, segregated legal entities and tenant data, and verified deletion. These commitments are candidate requirements, not proof of implemented capabilities. Preserve this document's earlier status table as historical until reconciled with current deployment evidence. The four public policies must be adopted against verified operator identity and actual service behavior.
