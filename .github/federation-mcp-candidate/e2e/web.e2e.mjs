@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openLocalCapture } from './local-email-capture.mjs';
 import { CF_EXCEPTION_HOST, cloudflareInjectedHashes, classifyConsoleError } from './csp-exception.mjs';
 
 const require = createRequire(join(process.cwd(), 'noop.js'));
@@ -43,7 +44,35 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
 const tag = `web-${Date.now().toString(36)}`;
 const users = [{ u: `${tag}-a`, p: `pw-${crypto.randomUUID()}` }, { u: `${tag}-b`, p: `pw-${crypto.randomUUID()}` }];
 
-const browser = await chromium.launch();
+// Local fixture mode is explicit and impossible against a public gateway.
+// Production needs a separately authorized real-inbox acceptance path.
+if (new URL(base).hostname !== '127.0.0.1' || !process.env.FIAM_LOCAL_CAPTURE_TOKEN) {
+  console.error('Email-enabled browser acceptance requires isolated local capture or a commissioned real-inbox runner.');
+  process.exit(2);
+}
+const capture = await openLocalCapture({ token: process.env.FIAM_LOCAL_CAPTURE_TOKEN, port: Number(process.env.FIAM_LOCAL_CAPTURE_PORT || 8788) });
+const browser = await chromium.launch().catch(async () => { await capture.close(); throw new Error('browser launch failed'); });
+async function signupAndVerify(page, user) {
+  const email = user.u + '@example.test';
+  await page.click('#tab-signup');
+  await page.fill('#username', user.u);
+  await page.fill('#email', email);
+  await page.fill('#password', user.p);
+  await page.click('#auth-submit');
+  await page.waitForSelector('#verify-pending:not([hidden])');
+  check('registration requires email verification before studio access', await page.locator('#studio').isHidden());
+  const link = await capture.takeLink(email, 'verify-email', base);
+  // The token must never appear in CI error logs, screenshots or artifacts.
+  try {
+    await page.goto(link, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('#auth-msg')?.textContent.includes('Your email is verified') && !location.hash);
+  } catch { throw new Error('email verification link did not complete'); }
+  await page.click('#tab-signin');
+  await page.fill('#username', user.u);
+  await page.fill('#password', user.p);
+  await page.click('#auth-submit');
+  await enterStudio(page);
+}
 const errors = [];
 // Console errors are classified at the end, after every document response
 // has been hashed (see csp-exception.mjs for the single authorized exception).
@@ -90,10 +119,8 @@ try {
   check('password is masked again', await page.getAttribute('#password', 'type') === 'password');
 
   // sign up
-  await page.fill('#username', users[0].u); await page.fill('#password', users[0].p);
-  await page.click('#auth-submit');
-  await enterStudio(page);
-  check('sign-up creates an account and opens the studio', (await page.textContent('#who-name')).includes(users[0].u));
+  await signupAndVerify(page, users[0]);
+  check('verified sign-up creates an account and opens the studio', (await page.textContent('#who-name')).includes(users[0].u));
 
   // Account-wide session management (the same account, a second bearer).
   const otherSession = await page.evaluate(async u => {
@@ -220,9 +247,7 @@ try {
   const ctxB = await browser.newContext();
   const pb = await ctxB.newPage();
   await pb.goto(`${base}/`);
-  await pb.fill('#username', users[1].u); await pb.fill('#password', users[1].p);
-  await pb.click('#auth-submit');
-  await enterStudio(pb);
+  await signupAndVerify(pb, users[1]);
   await pb.waitForSelector('#books li');
   check('a second author sees an empty, private library', (await pb.textContent('#books')).includes('No books yet'), await pb.textContent('#books'));
   const tokenB = await pb.evaluate(() => sessionStorage.getItem('bs.token'));
@@ -270,6 +295,7 @@ try {
   check('unexpected failure', false, e.stack || e.message);
 } finally {
   await browser.close();
+  await capture.close();
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(JSON.stringify({ base, passed: results.length - failed, failed, total: results.length,
