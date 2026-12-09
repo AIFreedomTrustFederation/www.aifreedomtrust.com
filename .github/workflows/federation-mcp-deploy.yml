@@ -85,13 +85,14 @@ jobs:
           # Same names and app as ruleset "Protect main" (GitHub Actions, app id 15368).
           required=("validate" "acceptance" "Build and stage release")
           for attempt in $(seq 1 80); do
-            pending=0; failed=""
+            pending=0; failed=""; waiting=""
             runs=$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" --paginate \
               --jq '[.check_runs[] | select(.app.id == 15368) | {name, status, conclusion, completed_at}]' | jq -s 'add')
             for name in "${required[@]}"; do
               latest=$(jq -c --arg n "$name" '[.[] | select(.name == $n)] | sort_by(.completed_at // "9999") | last // empty' <<<"$runs")
               if [ -z "$latest" ] || [ "$(jq -r .status <<<"$latest")" != "completed" ]; then
                 pending=1
+                waiting="$waiting '$name'"
               elif [ "$(jq -r .conclusion <<<"$latest")" != "success" ]; then
                 failed="$failed '$name'=$(jq -r .conclusion <<<"$latest")"
               fi
@@ -104,9 +105,10 @@ jobs:
               echo "Required checks succeeded on $GITHUB_SHA: ${required[*]}" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
+            echo "Waiting for exact-SHA checks:$waiting (attempt $attempt/80)"
             sleep 30
           done
-          echo "::error::Required checks did not all complete on $GITHUB_SHA within 40 minutes; not deploying."
+          echo "::error::Required checks did not all complete on $GITHUB_SHA within 40 minutes; pending:$waiting; not deploying."
           exit 1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

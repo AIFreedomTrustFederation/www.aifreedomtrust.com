@@ -1,6 +1,10 @@
 name: Public release acceptance
+# Protect main and the exact-SHA gateway deployment both require this job.
+# A PR check is not a substitute for acceptance of the actual integrated SHA.
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 permissions:
