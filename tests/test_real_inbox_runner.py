@@ -5,6 +5,8 @@ import subprocess
 import sys
 import time
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 import urllib.request
 from pathlib import Path
 
@@ -18,6 +20,51 @@ def load_orchestrator():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_adapter():
+    spec = importlib.util.spec_from_file_location("fiam_real_inbox", ADAPTER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ImapConnectionTest(unittest.TestCase):
+    def setUp(self):
+        self.adapter = load_adapter()
+        self.store = self.adapter.MessageStore(["a@example.test", "b@example.test"], "imap", "fixture")
+        self.cfg = SimpleNamespace(imap_ssl=True, imap_insecure=False, imap_host="example.test", imap_port=993, imap_user="fixture", imap_password="fixture", imap_mailbox="INBOX")
+        self.client = Mock()
+        self.client.select.return_value = ("OK", [b"2"])
+        self.client.response.return_value = ("UIDVALIDITY", [b"123"])
+        def uid(command, *args):
+            if command.lower() != "search":
+                raise AssertionError("unsupported UID command")
+            return "OK", [b"4 9"]
+        self.client.uid.side_effect = uid
+
+    def test_connect_reads_uidvalidity_from_select(self):
+        source = self.adapter.ImapSource(self.store, self.cfg)
+        with patch.object(self.adapter.imaplib, "IMAP4_SSL", return_value=self.client):
+            source.connect()
+        self.client.response.assert_called_once_with("UIDVALIDITY")
+        self.client.uid.assert_called_once_with("search", None, "ALL")
+        self.assertEqual(self.store.uid_validity, 123)
+        self.assertEqual(self.store.max_uid, 9)
+
+    def test_missing_uidvalidity_fails_closed(self):
+        self.client.response.return_value = ("UIDVALIDITY", [None])
+        with patch.object(self.adapter.imaplib, "IMAP4_SSL", return_value=self.client):
+            with self.assertRaisesRegex(RuntimeError, "UIDVALIDITY"):
+                self.adapter.ImapSource(self.store, self.cfg).connect()
+        self.client.uid.assert_not_called()
+
+    def test_start_does_not_reconnect(self):
+        source = self.adapter.ImapSource(self.store, self.cfg)
+        source.imap = self.client
+        with patch.object(source, "connect") as connect, patch.object(self.adapter.threading, "Thread"):
+            source.start()
+        connect.assert_not_called()
 
 
 class PureFunctionsTest(unittest.TestCase):
@@ -38,6 +85,14 @@ class PureFunctionsTest(unittest.TestCase):
         self.assertIn("#<redacted>", cleaned)
         self.assertIn("[redacted-email]", cleaned)
         self.assertIn("[redacted]", cleaned)
+
+    def test_address_validation_is_bounded_and_rejects_empty_labels(self):
+        for module in (self.orchestrator, load_adapter()):
+            for valid in ("a+b@example.test", " A@EXAMPLE.TEST "):
+                self.assertTrue(module.valid_address(valid))
+            for invalid in ("a@a..test", "a@.test", "a@a.test.", "a@a", "a@b.test@c", "a @b.test", "a@" + "x." * 120000 + "@"):
+                self.assertFalse(module.valid_address(invalid))
+        self.assertEqual(self.orchestrator.sanitize("a@" + "x." * 120000 + "@"), "[redacted-email]")
 
     def test_parse_counts_reads_json_summary(self):
         output = '{"passed": 3, "failed": 0, "total": 3}\n[INFO] done\n'

@@ -44,7 +44,6 @@ from typing import Any
 TOKEN_MIN = 32
 DEFAULT_POLL_SECONDS = 2.0
 DEFAULT_MAX_MESSAGES = 500
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+(?:\.[^@\s]+)+$")
 
 
 def sha256_text(value: str) -> str:
@@ -60,7 +59,12 @@ def normalize_address(value: str) -> str:
 
 
 def valid_address(value: str) -> bool:
-    return bool(EMAIL_RE.match(normalize_address(value))) and len(normalize_address(value)) <= 254
+    address = normalize_address(value)
+    if not address or len(address) > 254 or any(ch.isspace() for ch in address):
+        return False
+    local, sep, domain = address.partition("@")
+    labels = domain.split(".")
+    return bool(sep and local and "@" not in domain and len(labels) >= 2 and all(labels))
 
 
 def strip_html(value: str) -> str:
@@ -205,17 +209,18 @@ class ImapSource:
         else:
             self.imap = imaplib.IMAP4(self.cfg.imap_host, self.cfg.imap_port)
         self.imap.login(self.cfg.imap_user, self.cfg.imap_password)
-        self.imap.select(self.cfg.imap_mailbox, readonly=False)
+        status, _ = self.imap.select(self.cfg.imap_mailbox, readonly=False)
+        if status != "OK":
+            raise RuntimeError("IMAP mailbox selection failed")
+        kind, values = self.imap.response("UIDVALIDITY")
+        if kind != "UIDVALIDITY" or not values or not isinstance(values[0], bytes) or not values[0].isdigit() or int(values[0]) <= 0:
+            raise RuntimeError("IMAP mailbox UIDVALIDITY missing or invalid")
+        self.store.uid_validity = int(values[0])
         status, data = self.imap.uid("search", None, "ALL")
         if status != "OK":
             raise RuntimeError(f"IMAP search failed: {status!r}")
         uids = [int(part) for part in (data[0] or b"").split() if part]
         self.store.max_uid = max(uids, default=0)
-        status, data = self.imap.uid("status", self.cfg.imap_mailbox, "(UIDVALIDITY)")
-        if status == "OK" and data and data[0]:
-            match = re.search(rb"UIDVALIDITY\s+(\d+)", data[0])
-            if match:
-                self.store.uid_validity = int(match.group(1))
 
     def poll_once(self) -> int:
         with self._poll_lock:
@@ -255,7 +260,8 @@ class ImapSource:
             return fetched
 
     def start(self) -> None:
-        self.connect()
+        if self.imap is None:
+            self.connect()
         self._thread = threading.Thread(target=self._loop, name="inbox-imap-poll", daemon=True)
         self._thread.start()
 

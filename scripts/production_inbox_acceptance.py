@@ -43,12 +43,11 @@ API_SCRIPT = ROOT / "scripts" / "mcp_acceptance.py"
 BROWSER_E2E = ROOT / ".github" / "federation-mcp-candidate" / "e2e" / "web.e2e.mjs"
 ADAPTER = ROOT / "scripts" / "real_inbox_adapter.py"
 USER_AGENT = "aift-production-inbox-acceptance/1.0 (+https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com)"
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+(?:\.[^@\s]+)+$")
 LOCAL_BASE_RE = re.compile(r"^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?(?:/|$)", re.I)
 LINK_RE = re.compile(r"#(?:verify-email|reset-password|confirm-email)=([A-Za-z0-9._~%-]+)")
 BEARER_RE = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9._~+/-]{8,})=*")
 PASSWORD_RE = re.compile(r'(?i)("(?:password|currentPassword|newPassword|confirmation|token|recoveryKey)"\s*:\s*")[^"]*(")')
-EMAIL_ADDRESS_RE = re.compile(r"\b[^@\s]+@[^@\s]+\.[^@\s]+\b")
+EMAIL_TOKEN_RE = re.compile(r"\S+")
 
 
 def sha256_text(value: str) -> str:
@@ -64,7 +63,12 @@ def normalize_address(value: str) -> str:
 
 
 def valid_address(value: str) -> bool:
-    return bool(EMAIL_RE.match(normalize_address(value))) and len(normalize_address(value)) <= 254
+    address = normalize_address(value)
+    if not address or len(address) > 254 or any(ch.isspace() for ch in address):
+        return False
+    local, sep, domain = address.partition("@")
+    labels = domain.split(".")
+    return bool(sep and local and "@" not in domain and len(labels) >= 2 and all(labels))
 
 
 def sanitize(text: str) -> str:
@@ -72,7 +76,8 @@ def sanitize(text: str) -> str:
     text = LINK_RE.sub("#<redacted>", text)
     text = BEARER_RE.sub(r"Bearer [redacted]", text)
     text = PASSWORD_RE.sub(r'\1[redacted]\2', text)
-    text = EMAIL_ADDRESS_RE.sub("[redacted-email]", text)
+    # Redact whole non-whitespace tokens containing @, including malformed addresses.
+    text = EMAIL_TOKEN_RE.sub(lambda match: "[redacted-email]" if "@" in match.group() else match.group(), text)
     return text
 
 
