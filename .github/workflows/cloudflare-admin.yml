@@ -19,7 +19,7 @@ on:
         required: true
         default: audit
         type: choice
-        options: [audit, apply-zone-settings, apply-redirects, apply-cache-rules, purge-urls, purge-everything, pages-rollback, pages-retry-latest]
+        options: [audit, apply-zone-settings, apply-redirects, apply-cache-rules, apply-email-routing, purge-urls, purge-everything, pages-rollback, pages-retry-latest]
       mode:
         description: plan (show the change) or apply (make it)
         required: true

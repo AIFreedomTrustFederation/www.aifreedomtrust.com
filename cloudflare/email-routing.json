@@ -1,0 +1,11 @@
+{
+  "_comment": "Desired Cloudflare Email Routing for aifreedomtrust.com public contact addresses (Booksmith/OpenAI review, privacy rights, security reports). Applied additively by cloudflare-admin.yml (apply-email-routing, plan first). forward_to 'sole-verified-destination' means: forward to the account's only verified destination address; the address itself is never written to git, logs or evidence. Existing rules are never modified or deleted. An address is advertised as operational only after a real inbound delivery test is recorded.",
+  "forward_to": "sole-verified-destination",
+  "addresses": [
+    "support@aifreedomtrust.com",
+    "privacy@aifreedomtrust.com",
+    "security@aifreedomtrust.com",
+    "legal@aifreedomtrust.com",
+    "accessibility@aifreedomtrust.com"
+  ]
+}

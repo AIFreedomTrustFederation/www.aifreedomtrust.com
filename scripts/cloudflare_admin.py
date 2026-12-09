@@ -11,6 +11,8 @@ Operations (each writes JSON evidence; --mode plan shows the change, apply makes
   apply-zone-settings  Set zone settings that differ from cloudflare/zone-settings.json.
   apply-redirects      Replace Single Redirect rules with cloudflare/redirects.json.
   apply-cache-rules    Replace Cache Rules with cloudflare/cache-rules.json.
+  apply-email-routing  Add missing forward rules from cloudflare/email-routing.json
+                       (additive only; destination address never logged).
   purge-urls           Purge the given URLs (--urls, comma separated).
   purge-everything     Purge the whole zone cache (emergency).
   pages-rollback       Roll production back to a Pages deployment (--deployment ID).
@@ -155,10 +157,74 @@ def apply_rules(zone: str, op: str, apply: bool) -> dict:
     return result
 
 
+def _mask(email: str) -> str:
+    local, _, domain = (email or "").partition("@")
+    return (local[:1] + "***@" + domain) if domain else "***"
+
+
+def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], catch_all: dict | None) -> dict:
+    """Pure planner. Returns the rules to create and a public-safe report.
+    Never proposes changing or deleting an existing rule."""
+    if want.get("forward_to") != "sole-verified-destination":
+        raise ValueError("unsupported forward_to policy")
+    verified = [d["email"] for d in destinations if d.get("verified")]
+    report = {"verified_destinations": len(verified), "addresses": {}, "to_create": [],
+              "catch_all_enabled": bool((catch_all or {}).get("enabled"))}
+    if len(verified) != 1:
+        report["blocked"] = "need exactly one verified destination address"
+        return {"report": report, "create": []}
+    dest = verified[0]
+    create = []
+    for addr in want["addresses"]:
+        addr = addr.lower()
+        if not addr.endswith("@aifreedomtrust.com"):
+            raise ValueError("address outside the zone: " + addr)
+        match = [r for r in rules if any(m.get("type") == "literal" and m.get("field") == "to"
+                                         and (m.get("value") or "").lower() == addr for m in r.get("matchers", []))]
+        if not match:
+            state = "missing"
+            create.append({"name": f"AIFT public contact: {addr.split('@')[0]}", "enabled": True, "priority": 0,
+                           "matchers": [{"type": "literal", "field": "to", "value": addr}],
+                           "actions": [{"type": "forward", "value": [dest]}]})
+        else:
+            r = match[0]
+            fwd = [v for a in r.get("actions", []) if a.get("type") == "forward" for v in a.get("value", [])]
+            state = "ok" if r.get("enabled") and fwd == [dest] else "conflict-left-unchanged"
+        report["addresses"][addr] = state
+    report["to_create"] = [c["matchers"][0]["value"] for c in create]
+    report["destination"] = "sole verified destination " + _mask(dest)
+    return {"report": report, "create": create}
+
+
+def apply_email_routing(zone: str, account: str | None, apply: bool) -> dict:
+    if not account:
+        return {"ok": False, "error": "CLOUDFLARE_ACCOUNT_ID is not set"}
+    rules = call("GET", f"/zones/{zone}/email/routing/rules?per_page=50")
+    dests = call("GET", f"/accounts/{account}/email/routing/addresses?per_page=50")
+    catch_all = call("GET", f"/zones/{zone}/email/routing/rules/catch_all")
+    status = call("GET", f"/zones/{zone}/email/routing")
+    if not (rules.get("success") and dests.get("success")):
+        return {"ok": False, "error": "cannot read Email Routing (token needs Email Routing Rules/Addresses read)",
+                "errors": [rules.get("errors"), dests.get("errors")]}
+    plan = plan_email_routing(desired("email-routing.json"), rules.get("result") or [], dests.get("result") or [],
+                              catch_all.get("result"))
+    result = {**plan["report"], "routing_enabled": bool((status.get("result") or {}).get("enabled")), "planned": not apply}
+    result["ok"] = "blocked" not in result and "conflict-left-unchanged" not in result["addresses"].values()
+    if apply and result["ok"]:
+        created = []
+        for body in plan["create"]:
+            w = call("POST", f"/zones/{zone}/email/routing/rules", body)
+            created.append({"address": body["matchers"][0]["value"], "ok": bool(w.get("success")), "errors": w.get("errors")})
+        result["created"] = created
+        result["ok"] = all(c["ok"] for c in created)
+    result["note"] = "Routing rules are not delivery evidence; record a real inbound test before advertising an address."
+    return result
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("operation", choices=["audit", "token-status", "apply-zone-settings", "apply-redirects", "apply-cache-rules",
-                                         "purge-urls", "purge-everything", "pages-rollback", "pages-retry-latest"])
+                                         "apply-email-routing", "purge-urls", "purge-everything", "pages-rollback", "pages-retry-latest"])
     p.add_argument("--mode", choices=["plan", "apply"], default="plan")
     p.add_argument("--urls", default="")
     p.add_argument("--deployment", default="")
@@ -180,6 +246,9 @@ def main(argv=None) -> int:
         ok = not ev["result"]["warnings"]
     elif a.operation == "apply-zone-settings":
         ev["result"] = apply_zone_settings(zone, apply)
+        ok = ev["result"]["ok"]
+    elif a.operation == "apply-email-routing":
+        ev["result"] = apply_email_routing(zone, account, apply)
         ok = ev["result"]["ok"]
     elif a.operation in PHASES:
         ev["result"] = apply_rules(zone, a.operation, apply)

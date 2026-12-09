@@ -103,3 +103,69 @@ class IsolationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmailRoutingPlanTests(unittest.TestCase):
+    """apply-email-routing: additive, destination never exposed, plan before apply."""
+
+    WANT = ca.desired("email-routing.json")
+    DEST = [{"email": "owner.mailbox@gmail.example", "verified": True}]
+
+    def rule(self, addr, dest="owner.mailbox@gmail.example", enabled=True):
+        return {"enabled": enabled, "matchers": [{"type": "literal", "field": "to", "value": addr}],
+                "actions": [{"type": "forward", "value": [dest]}]}
+
+    def test_plans_all_five_when_none_exist_and_masks_destination(self):
+        plan = ca.plan_email_routing(self.WANT, [], self.DEST, {"enabled": False})
+        self.assertEqual(len(plan["create"]), 5)
+        public = json.dumps(plan["report"])
+        self.assertNotIn("owner.mailbox", public)
+        self.assertIn("o***@gmail.example", public)
+        self.assertEqual(set(plan["report"]["to_create"]), {a for a in self.WANT["addresses"]})
+
+    def test_existing_matching_rule_is_kept_and_conflicts_are_never_overwritten(self):
+        rules = [self.rule("support@aifreedomtrust.com"), self.rule("security@aifreedomtrust.com", dest="someone@else.example")]
+        plan = ca.plan_email_routing(self.WANT, rules, self.DEST, None)
+        self.assertEqual(plan["report"]["addresses"]["support@aifreedomtrust.com"], "ok")
+        self.assertEqual(plan["report"]["addresses"]["security@aifreedomtrust.com"], "conflict-left-unchanged")
+        self.assertNotIn("security@aifreedomtrust.com", plan["report"]["to_create"])
+        self.assertNotIn("support@aifreedomtrust.com", plan["report"]["to_create"])
+
+    def test_blocks_without_exactly_one_verified_destination(self):
+        for dests in ([], self.DEST + [{"email": "b@x.example", "verified": True}], [{"email": "c@x.example", "verified": False}]):
+            plan = ca.plan_email_routing(self.WANT, [], dests, None)
+            self.assertIn("blocked", plan["report"])
+            self.assertEqual(plan["create"], [])
+
+    def test_rejects_addresses_outside_the_zone(self):
+        with self.assertRaises(ValueError):
+            ca.plan_email_routing({**self.WANT, "addresses": ["help@other.example"]}, [], self.DEST, None)
+
+    def test_apply_only_posts_new_rules(self):
+        posted = []
+
+        def fake(method, path, body=None):
+            if method == "POST":
+                posted.append(body)
+                return {"success": True, "result": {}}
+            if path.endswith("/email/routing/addresses?per_page=50"):
+                return {"success": True, "result": self.DEST}
+            if "/email/routing/rules?" in path:
+                return {"success": True, "result": [self.rule("support@aifreedomtrust.com")]}
+            if path.endswith("/catch_all"):
+                return {"success": True, "result": {"enabled": False}}
+            return {"success": True, "result": {"enabled": True}}
+
+        orig = ca.call
+        ca.call = fake
+        try:
+            planned = ca.apply_email_routing("zone", "acct", apply=False)
+            self.assertTrue(planned["ok"])
+            self.assertEqual(posted, [])
+            applied = ca.apply_email_routing("zone", "acct", apply=True)
+        finally:
+            ca.call = orig
+        self.assertTrue(applied["ok"])
+        self.assertEqual(len(posted), 4)
+        self.assertTrue(all(b["actions"][0]["type"] == "forward" for b in posted))
+        self.assertNotIn("owner.mailbox", json.dumps(applied))
