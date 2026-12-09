@@ -30,7 +30,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
-import { buildEmailSender } from './email.mjs';
+import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
 import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
@@ -142,13 +142,13 @@ async function route(request, env) {
   }
 
   if (path === '/health' && method === 'GET') {
-    const emailSender = buildEmailSender(env);
+    const emailSender = buildGatedEmailSender(env);
     return json({
       status: 'ok', service: SERVICE, protocol: PROTOCOL,
       sourceCommit: isGitCommit(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
       provenance: provenance(env),
       mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
-      email: { verification: 'single-use-link', recovery: 'verified-email-link', delivery: emailSender.configured ? 'configured' : 'not_configured' },
+      email: { verification: 'single-use-link', recovery: 'verified-email-link', delivery: emailSender.configured ? 'configured' : 'not_configured', destinationGate: env.EMAIL_DESTINATION_GATE === 'cloudflare' ? 'cloudflare-verified' : 'none' },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
   }
@@ -276,7 +276,7 @@ export class AccountStore extends DurableObject {
     this.logic = new AccountsLogic(ctx.storage, {
       iterations: Number(env.PBKDF2_ITERATIONS) || undefined,
       ttlMs: Number(env.TOKEN_TTL_MS) || undefined,
-      emailSender: buildEmailSender(env),
+      emailSender: buildGatedEmailSender(env),
       emailBaseUrl: env.EMAIL_PUBLIC_BASE_URL || '',
     });
   }

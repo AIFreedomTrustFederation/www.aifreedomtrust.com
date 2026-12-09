@@ -400,7 +400,7 @@ test('resend invalidates the previous link and is rate limited per address', asy
   s.advance(61 * 1000);
   const before = s.mail.size;
   const result = await s.resendVerification({ email }, '203.0.113.7');
-  assert.deepEqual(result, { status: 'pending_verification', message: 'If that address can receive a verification email, a new link has been sent.' });
+  assert.deepEqual(result, { status: 'pending_verification', message: 'If that address can receive a verification email, a new link has been sent. If you have not yet confirmed the one-time message from our mail provider, Cloudflare, confirm it first and then resend.' });
   assert.equal(s.mail.size, before + 1);
   // The old link was replaced by the resend.
   await assert.rejects(() => s.store.verifyEmail({ token: first }), (e) => e.code === 'token_invalid');

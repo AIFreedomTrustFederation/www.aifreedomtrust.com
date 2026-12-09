@@ -87,6 +87,38 @@ The gateway can send only through a configured sender; with no sender it fails c
 
 `/health` reports `email.delivery` as `configured` only when a sender with a credential is present; it is `not_configured` otherwise. The `TestEmailSender` is selected only by `EMAIL_SENDER=test` plus `EMAIL_TEST_DOUBLES=1` and must never be set in a production environment.
 
+### Mail v1 on Cloudflare (free plan): the chosen provider path
+
+Provider for items 1-3 above: Cloudflare Email Service via the `aift-mail` Worker (VPS repo,
+`cloudflare/mail-worker/`, design `docs/federation-mail-cloudflare.md`). Deployed 2026-12-08 with its
+**kill switch on**; not yet wired to this gateway. On the Workers Free plan Cloudflare delivers only to
+**verified destination addresses**, so the gateway gates every send on that status
+(`src/email-destinations.mjs`, enabled by `EMAIL_DESTINATION_GATE=cloudflare`):
+
+- Sign-up, resend, reset and email change keep their existing code paths and generic responses. If the
+  address is not yet a verified Cloudflare destination, the gateway registers it (Cloudflare emails the
+  member a one-time confirmation) and sends nothing; after confirming, the member chooses
+  "Resend verification email" and receives the gateway's own single-use link. Cloudflare's confirmation
+  is never treated as proof of account ownership.
+- Abuse limits: the existing per-address and per-client caps run first, with per-client keys on the IPv4
+  address or IPv6 /64 (`clientKey`, ported verbatim from 276a9fec on PR #95). New destinations are refused
+  when 25 are pending or the account holds 190 of Cloudflare's 200; unconfirmed destinations older than
+  24 hours are pruned. Turnstile is not on this branch and is not added here.
+- Account deletion and a confirmed email change remove the retired address from Cloudflare (best effort).
+- Logs carry reason codes only: no address, token, link or body.
+
+Gateway configuration at go-live (none of it is set yet):
+
+| Name | Kind | Value |
+|---|---|---|
+| `EMAIL_WEBHOOK_URL` | var | `https://aift-mail.aifreedomtrust.workers.dev/v1/send` |
+| `EMAIL_WEBHOOK_SECRET` | secret | the same HMAC secret as the `aift-mail` Worker's `MAIL_RELAY_HMAC_SECRET` |
+| `EMAIL_FROM` | var | `Booksmith AI <no-reply@mail.aifreedomtrust.com>` |
+| `EMAIL_PUBLIC_BASE_URL` | var | `https://booksmith.aifreedomtrust.com` |
+| `EMAIL_DESTINATION_GATE` | var | `cloudflare` |
+| `CF_EMAIL_ACCOUNT_ID` | var or secret | the Cloudflare account id (not committed) |
+| `CF_EMAIL_DESTINATIONS_TOKEN` | secret | founder-created API token: **Account > Email Routing Addresses > Edit**, this account only, nothing else |
+
 ## Routine releases (no manual intervention)
 
 With `MCP_AUTO_DEPLOY=enabled`, every push to `main` that touches

@@ -203,9 +203,9 @@ async function onAuth(e) {
       const reg = await api('/accounts/v1/register', { method: 'POST', body: { username, password, email } });
       if (reg && reg.status === 'pending_verification') {
         state.pendingEmail = email;
-        $('verify-pending-text').textContent = `We sent a verification link to ${email}. It expires in 30 minutes.`;
+        $('verify-pending-text').textContent = `Check ${email}. A first-time address gets a one-time confirmation from our mail provider, Cloudflare, first: confirm it, then choose Resend verification email. Our own link expires in 30 minutes.`;
         $('verify-pending').hidden = false;
-        msg($('auth-msg'), 'Check your email to finish creating your account. The link expires in 30 minutes.', 'ok');
+        msg($('auth-msg'), 'Check your email to finish creating your account. If the first message is from Cloudflare, confirm it, then resend our link.', 'ok');
         $('verify-resend').focus();
         return;
       }

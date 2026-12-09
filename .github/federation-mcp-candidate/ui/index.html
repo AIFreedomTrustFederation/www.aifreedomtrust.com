@@ -108,11 +108,11 @@
           <p id="password-help" class="hint-line" role="status" aria-live="polite">Your device’s password manager can save and fill this.</p>
           <button type="button" id="password-generate" class="linkish">Suggest a strong password</button>
         </div>
-        <p class="consent" id="consent">Creating an account stores your username, your email address, a salted hash of your password and the work you save. We use the email address only to send a verification link and password-reset link; we do not use it for marketing. No tracking cookies run in this app. Sign-ups are counted per network address each hour to limit abuse. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a></p>
+        <p class="consent" id="consent">Creating an account stores your username, your email address, a salted hash of your password and the work you save. We use the email address only to send a verification link and password-reset link; we do not use it for marketing. Our mail provider, Cloudflare, asks you once to confirm the address and keeps it on our list of confirmed recipients until you delete your account. No tracking cookies run in this app. Sign-ups are counted per network address each hour to limit abuse. <a href="https://aifreedomtrust.com/docs/security-and-privacy.md">Security and privacy</a></p>
         <button type="submit" id="auth-submit" class="primary">Create account</button>
         <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
         <div id="verify-pending" hidden>
-          <p class="hint-line" id="verify-pending-text">We sent a verification link to your email. It expires in 30 minutes.</p>
+          <p class="hint-line" id="verify-pending-text">Check your email. A first-time address gets a one-time confirmation from Cloudflare first; confirm it, then resend our link.</p>
           <button type="button" id="verify-resend" class="linkish">Resend verification email</button>
         </div>
         <p class="alt-row" id="recover-row"><button type="button" class="linkish" id="recover-open">Forgot your password? Use your recovery key or an email link</button></p>

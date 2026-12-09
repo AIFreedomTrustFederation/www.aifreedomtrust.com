@@ -33,11 +33,11 @@ export const SECURITY_WINDOW_MS = 15 * 60 * 1000;
 
 const GENERIC_REGISTRATION = {
   status: 'pending_verification',
-  message: 'If that address is available and not already registered, we have sent a verification link.',
+  message: 'If that address is available and not already registered, we have sent a verification link. A first-time address may instead get a one-time confirmation from our mail provider, Cloudflare: confirm it, then choose Resend verification email.',
 };
 const GENERIC_RESEND = {
   status: 'pending_verification',
-  message: 'If that address can receive a verification email, a new link has been sent.',
+  message: 'If that address can receive a verification email, a new link has been sent. If you have not yet confirmed the one-time message from our mail provider, Cloudflare, confirm it first and then resend.',
 };
 const GENERIC_RESET = {
   status: 'pending_reset',
@@ -81,6 +81,72 @@ const SCHEMA_STATEMENTS = [
     last_sent_ms INTEGER NOT NULL)`,
 ];
 
+// Ported verbatim from 276a9fec (PR #95, feat/fiam-02-recovery-key) so both
+// branches key per-client limits identically.
+// FIAM-03 II.7 (review finding: IPv6 /64 rotation bypass). Per-client limiter
+// keys must not let one network mint unlimited budgets by changing address.
+//  - IPv4: per address (unchanged key form).
+//  - IPv4-mapped IPv6 (::ffff:a.b.c.d): the embedded IPv4 address.
+//  - Other IPv6: the /64 prefix, canonical lowercase hex, so compressed,
+//    expanded, upper-case and zone-id spellings of one network share a key.
+//  - Anything unparseable (or missing): one shared 'unknown' bucket, so
+//    varying garbage can never create fresh budgets.
+const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const HEX_GROUP_RE = /^[0-9a-f]{1,4}$/;
+
+function parseIpv6(text) {
+  // returns 8 sixteen-bit groups, or null
+  let t = text;
+  let tail = [];
+  const lastColon = t.lastIndexOf(':');
+  if (t.includes('.')) {
+    const v4 = t.slice(lastColon + 1);
+    if (!IPV4_RE.test(v4)) return null;
+    const o = v4.split('.').map(Number);
+    tail = [(o[0] << 8) | o[1], (o[2] << 8) | o[3]];
+    t = t.slice(0, lastColon + 1) + '0:0'; // placeholder groups, replaced below
+  }
+  const halves = t.split('::');
+  if (halves.length > 2) return null;
+  const parse = (part) => (part === '' ? [] : part.split(':'));
+  const head = parse(halves[0]);
+  const rest = halves.length === 2 ? parse(halves[1]) : [];
+  const all = head.concat(rest);
+  if (!all.every((g) => HEX_GROUP_RE.test(g))) return null;
+  let groups;
+  if (halves.length === 2) {
+    const missing = 8 - all.length;
+    if (missing < 1) return null; // '::' must stand for at least one group
+    groups = head.concat(Array(missing).fill('0'), rest);
+  } else {
+    if (all.length !== 8) return null;
+    groups = head;
+  }
+  const n = groups.map((g) => parseInt(g, 16));
+  if (tail.length) { n[6] = tail[0]; n[7] = tail[1]; }
+  return n;
+}
+
+export function clientKey(ip) {
+  if (typeof ip !== 'string') return 'unknown';
+  let t = ip.trim().toLowerCase();
+  if (!t || t.length > 128) return 'unknown';
+  if (t.startsWith('[') && t.endsWith(']')) t = t.slice(1, -1);
+  if (IPV4_RE.test(t)) return t;
+  if (!t.includes(':')) return 'unknown';
+  const pct = t.indexOf('%');
+  if (pct !== -1) {
+    if (pct === t.length - 1) return 'unknown'; // empty zone id
+    t = t.slice(0, pct);
+  }
+  const g = parseIpv6(t);
+  if (!g) return 'unknown';
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+  }
+  return `v6:${g.slice(0, 4).map((x) => x.toString(16)).join(':')}/64`;
+}
+
 export class AccountsLogic {
   constructor(storage, { clock = Date.now, uuid = () => crypto.randomUUID(), iterations = DEFAULT_ITERATIONS, ttlMs = TOKEN_TTL_MS, emailSender = new NullEmailSender(), emailBaseUrl = '' } = {}) {
     this.storage = storage;
@@ -122,7 +188,7 @@ export class AccountsLogic {
 
   _registerWindow(ip) {
     const hour = Math.floor(this.clock() / 3600000);
-    return `ip:${String(ip).slice(0, 64)}:${hour}`;
+    return `ip:${clientKey(ip)}:${hour}`;
   }
 
   _checkRegistrationRate(w) {
@@ -155,7 +221,7 @@ export class AccountsLogic {
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
     const emailHash = await sha256Hex(normalizedEmail);
-    const ipKey = String(ip).slice(0, 64);
+    const ipKey = clientKey(ip);
     let outcome = 'created';
     this.storage.transactionSync(() => {
       const window = this._registerWindow(ip);
@@ -537,7 +603,7 @@ export class AccountsLogic {
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
     const emailHash = await sha256Hex(normalized);
-    const ipKey = String(ip).slice(0, 64);
+    const ipKey = clientKey(ip);
     let sent = false;
     this.storage.transactionSync(() => {
       if (!this._emailAllowance(emailHash, ipKey)) return;
@@ -568,7 +634,7 @@ export class AccountsLogic {
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
     const emailHash = await sha256Hex(normalized);
-    const ipKey = String(ip).slice(0, 64);
+    const ipKey = clientKey(ip);
     let sent = false;
     this.storage.transactionSync(() => {
       if (!this._emailAllowance(emailHash, ipKey)) return;
@@ -654,7 +720,7 @@ export class AccountsLogic {
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
     const emailHash = await sha256Hex(normalized);
-    const ipKey = String(ip).slice(0, 64);
+    const ipKey = clientKey(ip);
     const outcome = this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
       const account = this._account(auth.username);
@@ -690,12 +756,14 @@ export class AccountsLogic {
       throw new PolicyError(400, 'invalid_token', 'This link is invalid or has expired.');
     }
     const tokenHash = await sha256Hex(token);
+    let retiredEmail = null;
     const outcome = this.storage.transactionSync(() => {
       const row = this._consumeEmailTokenTx(tokenHash, 'change_email');
       if (!row) return { ok: false };
       const account = this._account(row.username);
       if (!account || account.deleted_at) return { ok: false };
       const now = nowIso(this.clock());
+      if (account.email && account.email !== row.target_email) retiredEmail = account.email;
       this.sql.exec('UPDATE accounts_v1 SET email = ?, email_verified_at = ? WHERE id = ?',
         row.target_email, now, row.account_id);
       // The old address is replaced; invalidate every other pending link and
@@ -707,6 +775,7 @@ export class AccountsLogic {
       return { ok: true };
     });
     if (!outcome.ok) throw new PolicyError(410, 'token_invalid', 'This link is invalid, expired or has already been used.');
+    if (retiredEmail) await this._forgetDestination(retiredEmail);
     return { emailChanged: true };
   }
 
@@ -714,14 +783,24 @@ export class AccountsLogic {
   // The caller is responsible for purging the author's workspace.
   async delete(bearer, { password }) {
     const proof = await this._passwordProof(bearer, password);
-    return this.storage.transactionSync(() => {
+    let retiredEmail = null;
+    const out = this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
       const deletedAt = nowIso(this.clock());
+      retiredEmail = this.sql.exec('SELECT email FROM accounts_v1 WHERE id = ?', auth.accountId).toArray()[0]?.email ?? null;
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
       return { deleted: true, accountId: auth.accountId, deletedAt };
     });
+    // Mail v1: retire the member's Cloudflare destination address (best effort,
+    // after the deletion has committed; the sender never logs the address).
+    if (retiredEmail) await this._forgetDestination(retiredEmail);
+    return out;
+  }
+
+  async _forgetDestination(email) {
+    try { await this.emailSender?.forget?.(email); } catch { /* best effort */ }
   }
 }
 
