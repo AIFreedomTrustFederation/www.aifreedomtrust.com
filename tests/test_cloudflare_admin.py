@@ -109,7 +109,7 @@ class EmailRoutingPlanTests(unittest.TestCase):
     """apply-email-routing: additive, destination never exposed, plan before apply."""
 
     WANT = ca.desired("email-routing.json")
-    DEST = [{"email": "owner.mailbox@gmail.example", "verified": True}]
+    DEST = [{"email": "owner.mailbox@gmail.example", "verified": "2026-12-01T00:00:00Z"}]
 
     def rule(self, addr, dest="owner.mailbox@gmail.example", enabled=True):
         return {"enabled": enabled, "matchers": [{"type": "literal", "field": "to", "value": addr}],
@@ -132,7 +132,7 @@ class EmailRoutingPlanTests(unittest.TestCase):
         self.assertNotIn("support@aifreedomtrust.com", plan["report"]["to_create"])
 
     def test_blocks_without_exactly_one_verified_destination(self):
-        for dests in ([], self.DEST + [{"email": "b@x.example", "verified": True}], [{"email": "c@x.example", "verified": False}]):
+        for dests in ([], self.DEST + [{"email": "b@x.example", "verified": "2026-12-01T00:00:00Z"}], [{"email": "c@x.example", "verified": None}]):
             plan = ca.plan_email_routing(self.WANT, [], dests, None)
             self.assertIn("blocked", plan["report"])
             self.assertEqual(plan["create"], [])
@@ -232,8 +232,18 @@ class EmailRoutingPlanTests(unittest.TestCase):
 
     def test_malformed_destination_verification_is_blocked(self):
         for dest in ({"email": "x@example.test", "verified": "false"},
-                     {"email": "", "verified": True}, {"verified": True}):
+                     {"email": "x@example.test", "verified": True},
+                     {"email": "x@example.test", "verified": "2026-12-01"},
+                     {"email": "x@example.test", "verified": "2026-12-01T00:00:00"},
+                     {"email": "x@example.test"},
+                     {"email": "", "verified": "2026-12-01T00:00:00Z"}, {"verified": "2026-12-01T00:00:00Z"}):
             with self.subTest(dest=dest):
                 plan = ca.plan_email_routing(self.WANT, [], [dest], None)
                 self.assertIn("blocked", plan["report"])
                 self.assertEqual(plan["create"], [])
+
+
+    def test_pending_destination_does_not_block_verified_timestamp(self):
+        plan = ca.plan_email_routing(self.WANT, [], self.DEST + [{"email": "pending@example.test", "verified": None}], None)
+        self.assertEqual(len(plan["create"]), 5)
+        self.assertEqual(plan["report"]["verified_destinations"], 1)

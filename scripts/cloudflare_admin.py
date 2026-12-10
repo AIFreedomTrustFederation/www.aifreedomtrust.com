@@ -167,12 +167,25 @@ def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], 
     Never proposes changing or deleting an existing rule."""
     if want.get("forward_to") != "sole-verified-destination":
         raise ValueError("unsupported forward_to policy")
-    # Provider verification must be an explicit boolean, never a truthy string.
-    if any(not isinstance(d, dict) or type(d.get("verified")) is not bool
-           or not isinstance(d.get("email"), str) or not d["email"].strip()
-           for d in destinations):
-        return {"report": {"blocked": "invalid destination inventory", "addresses": {}, "to_create": []}, "create": []}
-    verified = [d["email"] for d in destinations if d["verified"] is True]
+    # Cloudflare returns a timezone-aware verification timestamp or null.
+    from datetime import datetime
+    verified = []
+    for d in destinations:
+        if (not isinstance(d, dict) or "verified" not in d
+                or not isinstance(d.get("email"), str) or not d["email"].strip()):
+            return {"report": {"blocked": "invalid destination inventory", "addresses": {}, "to_create": []}, "create": []}
+        stamp = d["verified"]
+        if stamp is None:
+            continue
+        try:
+            if not isinstance(stamp, str) or "T" not in stamp:
+                raise ValueError("invalid timestamp")
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.utcoffset() is None:
+                raise ValueError("missing timezone")
+        except ValueError:
+            return {"report": {"blocked": "invalid destination inventory", "addresses": {}, "to_create": []}, "create": []}
+        verified.append(d["email"])
     report = {"verified_destinations": len(verified), "addresses": {}, "to_create": [],
               "catch_all_enabled": bool((catch_all or {}).get("enabled"))}
     if len(verified) != 1:
