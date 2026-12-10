@@ -188,8 +188,11 @@ def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], 
                            "actions": [{"type": "forward", "value": [dest]}]})
         else:
             r = match[0]
-            fwd = [v for a in r.get("actions", []) if a.get("type") == "forward" for v in a.get("value", [])]
-            state = "ok" if r.get("enabled") and fwd == [dest] else "conflict-left-unchanged"
+            expected_matchers = [{"type": "literal", "field": "to", "value": addr}]
+            expected_actions = [{"type": "forward", "value": [dest]}]
+            state = ("ok" if len(match) == 1 and r.get("enabled") is True
+                     and r.get("matchers") == expected_matchers
+                     and r.get("actions") == expected_actions else "conflict-left-unchanged")
         report["addresses"][addr] = state
     report["to_create"] = [c["matchers"][0]["value"] for c in create]
     report["destination"] = "sole verified destination"

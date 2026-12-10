@@ -197,3 +197,14 @@ class EmailRoutingPlanTests(unittest.TestCase):
                 finally:
                     ca.call = orig
                 self.assertEqual(posted, [])
+
+    def test_ambiguous_or_extra_actions_are_conflicts(self):
+        addr = "support@aifreedomtrust.com"
+        good = self.rule(addr)
+        extra = self.rule(addr)
+        extra["actions"].append({"type": "worker", "value": ["synthetic"]})
+        for rules in ([good, self.rule(addr, dest="other@example.test")], [extra]):
+            with self.subTest(rules=rules):
+                plan = ca.plan_email_routing(self.WANT, rules, self.DEST, None)
+                self.assertEqual(plan["report"]["addresses"][addr], "conflict-left-unchanged")
+                self.assertNotIn(addr, plan["report"]["to_create"])
