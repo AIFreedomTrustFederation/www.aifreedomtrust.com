@@ -170,6 +170,27 @@ class EmailRoutingPlanTests(unittest.TestCase):
         self.assertTrue(all(b["actions"][0]["type"] == "forward" for b in posted))
         self.assertNotIn("owner.mailbox", json.dumps(applied))
 
+
+    def test_truncated_routing_inventory_never_posts(self):
+        for metadata in ({"total_count": 51, "page": 1, "total_pages": 2}, {}):
+            with self.subTest(metadata=metadata):
+                posted = []
+                def fake(method, path, body=None):
+                    if method == "POST":
+                        posted.append(body)
+                    if "/rules?" in path:
+                        return {"success": True, "result": [], "result_info": metadata}
+                    if "/addresses?" in path:
+                        return {"success": True, "result": self.DEST}
+                    return {"success": True, "result": {"enabled": not path.endswith("/catch_all")}}
+                orig = ca.call
+                ca.call = fake
+                try:
+                    self.assertFalse(ca.apply_email_routing("zone", "acct", True)["ok"])
+                finally:
+                    ca.call = orig
+                self.assertEqual(posted, [])
+
     def test_incomplete_routing_reads_never_post(self):
         for failed in ("rules", "destinations", "catch_all", "status", "disabled"):
             with self.subTest(failed=failed):

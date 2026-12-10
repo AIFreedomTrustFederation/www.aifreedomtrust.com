@@ -216,6 +216,18 @@ def apply_email_routing(zone: str, account: str | None, apply: bool) -> dict:
         return {"ok": False, "error": "cannot confirm catch-all status"}
     if not isinstance(rules.get("result"), list) or not isinstance(dests.get("result"), list):
         return {"ok": False, "error": "invalid Email Routing inventory"}
+    # Never plan writes from a potentially truncated inventory.
+    for response in (rules, dests):
+        info = response.get("result_info")
+        if info is not None:
+            if (not isinstance(info, dict)
+                    or type(info.get("total_count")) is not int
+                    or info["total_count"] != len(response["result"])
+                    or info.get("page", 1) != 1
+                    or info.get("total_pages", 1) != 1):
+                return {"ok": False, "error": "incomplete Email Routing inventory"}
+        elif len(response["result"]) >= 50:
+            return {"ok": False, "error": "unconfirmed Email Routing inventory completeness"}
     plan = plan_email_routing(desired("email-routing.json"), rules.get("result") or [], dests.get("result") or [],
                               catch_all.get("result"))
     result = {**plan["report"], "routing_enabled": bool((status.get("result") or {}).get("enabled")), "planned": not apply}
