@@ -206,6 +206,28 @@ export class AccountsLogic {
     // Old accepted deletion requests may have encountered a swallowed purge
     // failure. Retry them idempotently, never schedule an active account.
     this.sql.exec("INSERT OR IGNORE INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) SELECT id, deleted_at, 'pending', 0 FROM accounts_v1 WHERE deleted_at IS NOT NULL");
+    this._scrubLegacyTombstones();
+  }
+
+  // Accounts deleted before the deletion transaction cleared personal data
+  // can still hold an email, its verification time, a password hash and salt,
+  // email links, a recovery key or unrevoked sessions, and they can never call
+  // delete again. Reduce every deleted account to the same minimal tombstone
+  // a new deletion leaves (id, username, created/deleted timestamps).
+  // Idempotent: each statement matches only deleted accounts that still hold
+  // something, so a clean store is left unchanged. This clears the gateway's
+  // own rows only; it is not a claim of physical erasure from storage media
+  // or of removal from any mail provider (see forget() in email-destinations).
+  _scrubLegacyTombstones() {
+    const deleted = 'SELECT id FROM accounts_v1 WHERE deleted_at IS NOT NULL';
+    this.storage.transactionSync(() => {
+      this.sql.exec(`UPDATE accounts_v1 SET email = NULL, email_verified_at = NULL, password_hash = '', salt = ''
+        WHERE deleted_at IS NOT NULL AND (email IS NOT NULL OR email_verified_at IS NOT NULL OR password_hash <> '' OR salt <> '')`);
+      this.sql.exec(`DELETE FROM email_tokens_v1 WHERE account_id IN (${deleted})`);
+      this.sql.exec(`DELETE FROM recovery_keys_v1 WHERE account_id IN (${deleted})`);
+      this.sql.exec(`UPDATE tokens_v1 SET revoked_at = (SELECT deleted_at FROM accounts_v1 a WHERE a.id = tokens_v1.account_id)
+        WHERE revoked_at IS NULL AND account_id IN (${deleted})`);
+    });
   }
 
   _ensureColumn(table, column, ddl) {
@@ -883,8 +905,11 @@ export class AccountsLogic {
       this.sql.exec("INSERT INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) VALUES(?, ?, 'pending', ?)", auth.accountId, deletedAt, this.clock());
       return { deleted: true, accountId: auth.accountId, deletedAt, workspacePurge: 'pending' };
     });
-    // Mail v1: retire the member's Cloudflare destination address (best effort,
-    // after the deletion has committed; the sender never logs the address).
+    // Mail v1: tell the sender the address is no longer used by this account.
+    // The current sender deliberately RETAINS the provider destination (it may
+    // be shared; ownership is unverified), so the address can remain with the
+    // mail provider after deletion until an operator reconciles it. Nothing
+    // here retries, and nothing claims the provider copy was removed.
     if (retiredEmail) await this._forgetDestination(retiredEmail);
     return out;
   }

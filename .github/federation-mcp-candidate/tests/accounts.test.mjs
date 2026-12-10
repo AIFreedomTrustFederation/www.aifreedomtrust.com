@@ -420,6 +420,57 @@ test('previously disabled accounts are backfilled but active accounts are not', 
   assert.deepEqual(s.reopen().duePurges(), [old.accountId]);
 });
 
+test('accounts deleted before PII clearing are reduced to a tombstone on reopen, idempotently', async () => {
+  const s = setup();
+  const old = await s.register('legacy-pii', 'strong-password-old', { email: 'legacy@example.test' });
+  const live = await s.register('legacy-live', 'strong-password-live', { email: 'live@example.test' });
+  const oldSession = await s.login('legacy-pii', 'strong-password-old');
+  const liveSession = await s.login('legacy-live', 'strong-password-live');
+  const sql = s.storage.sql;
+  // Simulate the pre-#103 deletion: only deleted_at was set; PII, a pending
+  // email link, a recovery key and the session stayed behind.
+  sql.exec("INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES('h-old', ?, 'reset_password', 'legacy@example.test', '2026-01-01T00:00:00Z', 9e15)", old.accountId);
+  sql.exec("INSERT INTO recovery_keys_v1(account_id, key_hash, created_at) VALUES(?, 'rk-old', '2026-01-01T00:00:00Z')", old.accountId);
+  sql.exec("INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES('h-live', ?, 'reset_password', 'live@example.test', '2026-01-01T00:00:00Z', 9e15)", live.accountId);
+  sql.exec('UPDATE accounts_v1 SET deleted_at = ? WHERE id = ?', '2026-01-01T00:00:00Z', old.accountId);
+  const before = sql.exec('SELECT email, password_hash FROM accounts_v1 WHERE id = ?', old.accountId).toArray()[0];
+  assert.equal(before.email, 'legacy@example.test');
+  assert.notEqual(before.password_hash, '');
+
+  const store = s.reopen();
+  const row = sql.exec('SELECT id, username, created_at, deleted_at, email, email_verified_at, password_hash, salt FROM accounts_v1 WHERE id = ?', old.accountId).toArray()[0];
+  assert.deepEqual([row.email, row.email_verified_at, row.password_hash, row.salt], [null, null, '', '']);
+  assert.equal(row.username, 'legacy-pii');
+  assert.equal(row.deleted_at, '2026-01-01T00:00:00Z');
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM email_tokens_v1 WHERE account_id = ?', old.accountId).toArray()[0].n, 0);
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM recovery_keys_v1 WHERE account_id = ?', old.accountId).toArray()[0].n, 0);
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM tokens_v1 WHERE account_id = ? AND revoked_at IS NULL', old.accountId).toArray()[0].n, 0);
+  await assert.rejects(() => store.authorize(oldSession.token), (e) => e.code === 'account_deleted');
+  await assert.rejects(() => store.login({ username: 'legacy-pii', password: 'strong-password-old' }));
+  // The freed address no longer collides with the unique email index.
+  assert.equal(sql.exec("SELECT COUNT(*) AS n FROM accounts_v1 WHERE email = 'legacy@example.test'").toArray()[0].n, 0);
+  assert.deepEqual(store.duePurges(), [old.accountId]);
+
+  // Active accounts are untouched.
+  const liveRow = sql.exec('SELECT email, email_verified_at, password_hash FROM accounts_v1 WHERE id = ?', live.accountId).toArray()[0];
+  assert.equal(liveRow.email, 'live@example.test');
+  assert.ok(liveRow.email_verified_at);
+  assert.notEqual(liveRow.password_hash, '');
+  assert.equal(sql.exec("SELECT COUNT(*) AS n FROM email_tokens_v1 WHERE token_hash = 'h-live'").toArray()[0].n, 1);
+  assert.equal((await store.authorize(liveSession.token)).accountId, live.accountId);
+
+  // A second reopen changes nothing.
+  const snapshot = () => JSON.stringify([
+    sql.exec('SELECT * FROM accounts_v1 ORDER BY id').toArray(),
+    sql.exec('SELECT * FROM tokens_v1 ORDER BY token_hash').toArray(),
+    sql.exec('SELECT * FROM email_tokens_v1 ORDER BY token_hash').toArray(),
+    sql.exec('SELECT * FROM recovery_keys_v1 ORDER BY account_id').toArray(),
+  ]);
+  const first = snapshot();
+  s.reopen();
+  assert.equal(snapshot(), first);
+});
+
 test('fault injection: retry backoff grows, caps at one hour and never schedules other authors', async () => {
   const s = setup();
   const a = await s.register('backoff-a', 'strong-password-aaa');
