@@ -167,7 +167,12 @@ def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], 
     Never proposes changing or deleting an existing rule."""
     if want.get("forward_to") != "sole-verified-destination":
         raise ValueError("unsupported forward_to policy")
-    verified = [d["email"] for d in destinations if d.get("verified")]
+    # Provider verification must be an explicit boolean, never a truthy string.
+    if any(not isinstance(d, dict) or type(d.get("verified")) is not bool
+           or not isinstance(d.get("email"), str) or not d["email"].strip()
+           for d in destinations):
+        return {"report": {"blocked": "invalid destination inventory", "addresses": {}, "to_create": []}, "create": []}
+    verified = [d["email"] for d in destinations if d["verified"] is True]
     report = {"verified_destinations": len(verified), "addresses": {}, "to_create": [],
               "catch_all_enabled": bool((catch_all or {}).get("enabled"))}
     if len(verified) != 1:

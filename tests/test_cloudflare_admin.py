@@ -229,3 +229,11 @@ class EmailRoutingPlanTests(unittest.TestCase):
                 plan = ca.plan_email_routing(self.WANT, rules, self.DEST, None)
                 self.assertEqual(plan["report"]["addresses"][addr], "conflict-left-unchanged")
                 self.assertNotIn(addr, plan["report"]["to_create"])
+
+    def test_malformed_destination_verification_is_blocked(self):
+        for dest in ({"email": "x@example.test", "verified": "false"},
+                     {"email": "", "verified": True}, {"verified": True}):
+            with self.subTest(dest=dest):
+                plan = ca.plan_email_routing(self.WANT, [], [dest], None)
+                self.assertIn("blocked", plan["report"])
+                self.assertEqual(plan["create"], [])
