@@ -192,7 +192,7 @@ def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], 
             state = "ok" if r.get("enabled") and fwd == [dest] else "conflict-left-unchanged"
         report["addresses"][addr] = state
     report["to_create"] = [c["matchers"][0]["value"] for c in create]
-    report["destination"] = "sole verified destination " + _mask(dest)
+    report["destination"] = "sole verified destination"
     return {"report": report, "create": create}
 
 
@@ -221,7 +221,7 @@ def apply_email_routing(zone: str, account: str | None, apply: bool) -> dict:
         created = []
         for body in plan["create"]:
             w = call("POST", f"/zones/{zone}/email/routing/rules", body)
-            created.append({"address": body["matchers"][0]["value"], "ok": bool(w.get("success")), "errors": w.get("errors")})
+            created.append({"address": body["matchers"][0]["value"], "ok": w.get("success") is True})
         result["created"] = created
         result["ok"] = all(c["ok"] for c in created)
     result["note"] = "Routing rules are not delivery evidence; record a real inbound test before advertising an address."

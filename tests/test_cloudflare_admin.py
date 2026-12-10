@@ -120,7 +120,7 @@ class EmailRoutingPlanTests(unittest.TestCase):
         self.assertEqual(len(plan["create"]), 5)
         public = json.dumps(plan["report"])
         self.assertNotIn("owner.mailbox", public)
-        self.assertIn("o***@gmail.example", public)
+        self.assertNotIn("gmail.example", public)
         self.assertEqual(set(plan["report"]["to_create"]), {a for a in self.WANT["addresses"]})
 
     def test_existing_matching_rule_is_kept_and_conflicts_are_never_overwritten(self):
@@ -147,7 +147,7 @@ class EmailRoutingPlanTests(unittest.TestCase):
         def fake(method, path, body=None):
             if method == "POST":
                 posted.append(body)
-                return {"success": True, "result": {}}
+                return {"success": True, "result": {}, "errors": [{"message": "owner.mailbox@gmail.example"}]}
             if path.endswith("/email/routing/addresses?per_page=50"):
                 return {"success": True, "result": self.DEST}
             if "/email/routing/rules?" in path:
