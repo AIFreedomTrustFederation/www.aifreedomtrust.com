@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { AccountsLogic } from '../src/accounts.mjs';
+import { AccountsLogic, REGISTER_WINDOW_MS, LOGIN_FAILURE_RETENTION_MS } from '../src/accounts.mjs';
 import { TestEmailSender } from '../src/email.mjs';
 
 function makeStorage() {
@@ -535,4 +535,57 @@ test('deletion clears personal account data, email links and the mail destinatio
   // The erased account cannot sign in or be re-registered under the same username.
   await assert.rejects(() => s.login('pii-author', 'strong-password-pii'));
   await assert.rejects(() => s.register('pii-author', 'strong-password-new', { email: 'fresh@example.test' }));
+});
+
+test('registration retention prunes ended IPv4 and IPv6 windows without resetting live or future quotas', async () => {
+  const s = setup();
+  const sql = s.store.sql;
+  const hour = Math.floor(s.clock() / REGISTER_WINDOW_MS);
+  const live = s.store._registerWindow('2001:db8:1:2::1');
+  for (const [key, n] of [
+    ['ip:198.51.100.7:' + (hour - 1), 10],
+    ['ip:2001:db8:1:2:' + (hour - 1), 10],
+    [live, 10],
+    ['ip:unknown:' + (hour + 1), 4],
+  ]) sql.exec('INSERT INTO register_windows_v1(window, n) VALUES(?, ?)', key, n);
+  s.reopen();
+  assert.deepEqual(sql.exec('SELECT window FROM register_windows_v1 ORDER BY window').toArray().map(r => r.window), [live, 'ip:unknown:' + (hour + 1)].sort());
+  await assert.rejects(() => s.store.register({username: 'retention-user', password: 'strong-password-retention', email: 'retention@example.test'}, '2001:db8:1:2::2'), e => e.code === 'rate_limited');
+  s.advance(REGISTER_WINDOW_MS - s.clock() % REGISTER_WINDOW_MS);
+  await s.store.register({username: 'retention-user', password: 'strong-password-retention', email: 'retention@example.test'}, '2001:db8:1:2::2');
+  assert.equal(sql.exec('SELECT n FROM register_windows_v1 WHERE window = ?', live).toArray().length, 0);
+});
+
+test('identity retention removes expired credentials and stale failure rows but keeps active controls', async () => {
+  const s = setup();
+  const account = await s.register('retention-account', 'strong-password-retention');
+  const expired = await s.login('retention-account', 'strong-password-retention');
+  const sql = s.store.sql;
+  const hash = async token => (await import('node:crypto')).createHash('sha256').update(token).digest('hex');
+  const expiredHash = await hash(expired.token);
+  const now = s.clock();
+  sql.exec('UPDATE tokens_v1 SET expires_ms = ? WHERE token_hash = ?', now, expiredHash);
+  await assert.rejects(() => s.store.authorize(expired.token), e => e.code === 'token_expired');
+  // Insert pending, expired and already-consumed link fixtures with no real address.
+  for (const [id, expiry, consumed] of [['expired-link', now, null], ['consumed-link', now+60000, 'used'], ['live-link', now+60000, null]]) {
+    sql.exec('INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms, consumed_at) VALUES(?,?,?,?,?,?,?)', id, account.accountId, 'reset_password', 'fixture@example.test', 'fixture', expiry, consumed);
+  }
+  for (const [name, updated, lock] of [['stale-name', now-LOGIN_FAILURE_RETENTION_MS, 0], ['active-lock', now-LOGIN_FAILURE_RETENTION_MS, now+60000], ['recent-name', now-LOGIN_FAILURE_RETENTION_MS+1, 0]]) {
+    sql.exec('INSERT INTO login_failures_v1(username, fails, locked_until_ms, updated_ms) VALUES(?,?,?,?)', name, 7, lock, updated);
+  }
+  const active = await s.login('retention-account', 'strong-password-retention');
+  await s.store.logout(active.token);
+  const live = await s.login('retention-account', 'strong-password-retention');
+  const reopened = s.reopen();
+  assert.equal(sql.exec('SELECT token_hash FROM tokens_v1 WHERE token_hash = ?', expiredHash).toArray().length, 0);
+  await assert.rejects(() => reopened.authorize(expired.token), e => e.code === 'invalid_token');
+  await assert.rejects(() => reopened.authorize(active.token), e => e.code === 'token_revoked');
+  assert.equal((await reopened.authorize(live.token)).accountId, account.accountId);
+  assert.deepEqual(sql.exec('SELECT token_hash FROM email_tokens_v1 ORDER BY token_hash').toArray().map(r => r.token_hash), ['live-link']);
+  assert.deepEqual(sql.exec('SELECT username FROM login_failures_v1 ORDER BY username').toArray().map(r => r.username), ['active-lock', 'recent-name']);
+  await assert.rejects(() => reopened.login({username:'active-lock',password:'wrong-password'}), e => e.code === 'rate_limited');
+  s.advance(60000);
+  s.reopen();
+  assert.equal(sql.exec('SELECT token_hash FROM email_tokens_v1').toArray().length, 0);
+  assert.equal(sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
 });

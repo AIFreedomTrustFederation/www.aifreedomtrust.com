@@ -33,6 +33,10 @@ import {
 export const MAX_LOGIN_FAILURES = 8;
 export const LOCKOUT_MS = 15 * 60 * 1000;
 export const REGISTER_PER_IP_PER_HOUR = 10;
+export const REGISTER_WINDOW_MS = 3600000;
+// Preserve accumulated partial failures for a full inactive day, and never
+// remove a still-active lock. Per-client throttles remain independent.
+export const LOGIN_FAILURE_RETENTION_MS = 24 * 3600000;
 export const SECURITY_ATTEMPTS_PER_WINDOW = 8;
 export const SECURITY_WINDOW_MS = 15 * 60 * 1000;
 // Email send-limit windows (see _emailAllowance and _pruneEmailSendWindows).
@@ -211,7 +215,33 @@ export class AccountsLogic {
     // failure. Retry them idempotently, never schedule an active account.
     this.sql.exec("INSERT OR IGNORE INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) SELECT id, deleted_at, 'pending', 0 FROM accounts_v1 WHERE deleted_at IS NOT NULL");
     this._scrubLegacyTombstones();
-    this._pruneEmailSendWindows(this.clock());
+    this._pruneIdentityRetention(this.clock());
+  }
+
+  // Existing registration keys end in a decimal UTC hour, including IPv6
+  // keys that contain colons. Parse only the final digit suffix; retain
+  // current and future windows (clock rollback must not reset a quota).
+  _pruneRegistrationWindows(now) {
+    this.sql.exec(`DELETE FROM register_windows_v1
+      WHERE substr(rtrim(window, '0123456789'), -1) = ':'
+        AND length(window) > length(rtrim(window, '0123456789'))
+        AND CAST(substr(window, length(rtrim(window, '0123456789')) + 1) AS INTEGER) < ?`,
+    Math.floor(now / REGISTER_WINDOW_MS));
+  }
+
+  _pruneIdentityRetention(now) {
+    this._pruneRegistrationWindows(now);
+    this._pruneEmailSendWindows(now);
+    // Consumed links can never be replayed, expired ones already fail closed.
+    this.sql.exec('DELETE FROM email_tokens_v1 WHERE consumed_at IS NOT NULL OR expires_ms <= ?', now);
+    // Keep every unexpired session, even revoked sessions, so revocation and
+    // active-token denial semantics do not change. After expiry and cleanup,
+    // a formerly expired token is unknown (still HTTP 401).
+    this.sql.exec('DELETE FROM tokens_v1 WHERE expires_ms <= ?', now);
+    this.sql.exec('DELETE FROM login_failures_v1 WHERE updated_ms <= ? AND locked_until_ms <= ?', now - LOGIN_FAILURE_RETENTION_MS, now);
+    this.sql.exec('DELETE FROM client_limits_v1 WHERE expires_ms <= ?', now);
+    this.sql.exec('DELETE FROM security_attempts_v1 WHERE window_start_ms <= ?', now - SECURITY_WINDOW_MS);
+    this.sql.exec('DELETE FROM session_containment_attempts_v1 WHERE window_start_ms <= ?', now - SECURITY_WINDOW_MS);
   }
 
   // email_send_windows_v1 keys hold a deterministic email digest or a source
@@ -303,7 +333,7 @@ export class AccountsLogic {
   }
 
   _registerWindow(ip) {
-    const hour = Math.floor(this.clock() / 3600000);
+    const hour = Math.floor(this.clock() / REGISTER_WINDOW_MS);
     return `ip:${clientKey(ip)}:${hour}`;
   }
 
@@ -324,6 +354,7 @@ export class AccountsLogic {
     if (!this.emailSender?.configured) {
       throw new PolicyError(503, 'email_sender_unavailable', 'email delivery is not configured');
     }
+    this._pruneIdentityRetention(this.clock());
     if (!this._checkRegistrationRate(this._registerWindow(ip))) {
       throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
     }
@@ -390,6 +421,7 @@ export class AccountsLogic {
     if (!/^[a-z0-9][a-z0-9-]{2,31}$/.test(username)) {
       throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
     }
+    this._pruneIdentityRetention(this.clock());
     const readLock = () => this.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', username).toArray()[0];
     const lockedError = () => new PolicyError(429, 'rate_limited', 'too many failed attempts; this account name is locked for a few minutes');
     if ((readLock()?.locked_until_ms ?? 0) > this.clock()) throw lockedError();
@@ -697,7 +729,7 @@ export class AccountsLogic {
   // do not reveal whether an account exists. Call inside a transaction.
   _emailAllowance(emailHash, ipKey) {
     const now = this.clock();
-    this._pruneEmailSendWindows(now);
+    this._pruneIdentityRetention(now);
     const hour = Math.floor(now / EMAIL_HOUR_WINDOW_MS);
     const day = Math.floor(now / EMAIL_DAY_WINDOW_MS);
     const emailHour = this._windowRow(`email:${emailHash}:h:${hour}`, hour * EMAIL_HOUR_WINDOW_MS);
