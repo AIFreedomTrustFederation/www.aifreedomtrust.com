@@ -544,7 +544,7 @@ test('registration retention prunes ended IPv4 and IPv6 windows without resettin
   const live = s.store._registerWindow('2001:db8:1:2::1');
   for (const [key, n] of [
     ['ip:198.51.100.7:' + (hour - 1), 10],
-    ['ip:2001:db8:1:2:' + (hour - 1), 10],
+    [live.slice(0, live.lastIndexOf(':') + 1) + (hour - 1), 10],
     [live, 10],
     ['ip:unknown:' + (hour + 1), 4],
   ]) sql.exec('INSERT INTO register_windows_v1(window, n) VALUES(?, ?)', key, n);
@@ -561,8 +561,11 @@ test('identity retention removes expired credentials and stale failure rows but 
   const account = await s.register('retention-account', 'strong-password-retention');
   const expired = await s.login('retention-account', 'strong-password-retention');
   const sql = s.store.sql;
-  const hash = async token => (await import('node:crypto')).createHash('sha256').update(token).digest('hex');
-  const expiredHash = await hash(expired.token);
+  // The first login created the sole session for this account. Read its
+  // stored identifier directly instead of handling the raw bearer as a hash input.
+  const initialSessions = sql.exec('SELECT token_hash FROM tokens_v1 WHERE account_id = ?', account.accountId).toArray();
+  assert.equal(initialSessions.length, 1);
+  const expiredHash = initialSessions[0].token_hash;
   const now = s.clock();
   sql.exec('UPDATE tokens_v1 SET expires_ms = ? WHERE token_hash = ?', now, expiredHash);
   await assert.rejects(() => s.store.authorize(expired.token), e => e.code === 'token_expired');
@@ -588,4 +591,23 @@ test('identity retention removes expired credentials and stale failure rows but 
   s.reopen();
   assert.equal(sql.exec('SELECT token_hash FROM email_tokens_v1').toArray().length, 0);
   assert.equal(sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
+});
+
+test('retention indexes are installed idempotently on store reopen', () => {
+  const s = setup();
+  const indexes = [
+    ['tokens_v1', 'tokens_v1_expiry', 'expires_ms'],
+    ['login_failures_v1', 'login_failures_updated_v1', 'updated_ms'],
+    ['security_attempts_v1', 'security_attempts_window_v1', 'window_start_ms'],
+  ];
+  // Simulate upgrading an existing store that predates these indexes.
+  for (const [, name] of indexes) s.store.sql.exec('DROP INDEX ' + name);
+  for (let i = 0; i < 2; i++) {
+    const reopened = s.reopen();
+    for (const [table, name, column] of indexes) {
+      const list = reopened.sql.exec('PRAGMA index_list(' + table + ')').toArray();
+      assert.equal(list.filter(row => row.name === name).length, 1);
+      assert.deepEqual(reopened.sql.exec('PRAGMA index_info(' + name + ')').toArray().map(row => row.name), [column]);
+    }
+  }
 });

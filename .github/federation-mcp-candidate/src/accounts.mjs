@@ -85,11 +85,14 @@ const SCHEMA_STATEMENTS = [
     scopes TEXT NOT NULL, created_at TEXT NOT NULL, expires_ms INTEGER NOT NULL,
     revoked_at TEXT, hash_alg TEXT NOT NULL DEFAULT '${TOKEN_HASH_ALG}')`,
   `CREATE INDEX IF NOT EXISTS tokens_v1_account ON tokens_v1(account_id)`,
+  `CREATE INDEX IF NOT EXISTS tokens_v1_expiry ON tokens_v1(expires_ms)`,
   `CREATE TABLE IF NOT EXISTS login_failures_v1 (
     username TEXT PRIMARY KEY, fails INTEGER NOT NULL, locked_until_ms INTEGER NOT NULL DEFAULT 0,
     updated_ms INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS login_failures_updated_v1 ON login_failures_v1(updated_ms)`,
   `CREATE TABLE IF NOT EXISTS security_attempts_v1 (
     account_id TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS security_attempts_window_v1 ON security_attempts_v1(window_start_ms)`,
   `CREATE TABLE IF NOT EXISTS session_containment_attempts_v1 (
     token_hash TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS session_containment_window_v1 ON session_containment_attempts_v1(window_start_ms)`,
