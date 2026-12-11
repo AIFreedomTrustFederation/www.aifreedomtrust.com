@@ -33,3 +33,40 @@ The original operator-delivered script Git blob IDs are recorded below. Archive 
 - archive/aift-production-automation-v4.sh: a0519d8caca8c77e389f21353179f9a3f845d822
 - archive/aift-production-automation-v5.sh: f9ca89017d06a67bcd50a49abfb9225b377f7ee2
 - archive/aift-production-automation-v6.sh: 9bc0f59ca8e2b5f1be5f0d0ae31e6c6cb28b102a
+
+## Permanent Cloudflare DNS health verification
+
+The canonical DNS verifier is [scripts/cloudflare_dns_health.py](../../../../scripts/cloudflare_dns_health.py).
+It replaces the standalone DNS recovery guide for repeated use. It checks active token,
+expected active zone, DNS list authorization, and the exact DNS-only Biozoe CNAME.
+It performs only GET requests, never modifies DNS, and does not establish write permission.
+The operator's successful Termux run on 2026-12-11 established DNS read access;
+the hosted job must separately prove access for its own credential.
+
+For a one-time local installation, review the exact main revision and its CI first,
+then use the already authenticated GitHub CLI:
+
+    repo=AIFreedomTrustFederation/www.aifreedomtrust.com
+    rev=$(gh api "repos/$repo/branches/main" --jq .commit.sha)
+    mkdir -p "$HOME/.local/bin"
+    tmp=$(mktemp "$HOME/.local/bin/.cloudflare-dns.XXXXXX")
+    if gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/scripts/cloudflare_dns_health.py?ref=$rev" > "$tmp" && python "$tmp" --self-test; then
+      chmod 700 "$tmp"
+      mv "$tmp" "$HOME/.local/bin/aift-cloudflare-dns.py"
+    else
+      rm -f "$tmp"
+    fi
+
+    python "$HOME/.local/bin/aift-cloudflare-dns.py"
+
+The tool uses the existing CLOUDFLARE_API_TOKEN environment variable or reads the
+owner-private ~/.config/aift/cloudflare.env assignment without executing that file.
+This is separate from the deployment token documented above.
+
+For unattended verification, the Cloudflare DNS health workflow runs hourly at
+minute 37 UTC, on relevant main pushes and on manual dispatch. Configure the
+repository Actions secret CLOUDFLARE_DNS_READ_TOKEN with a **separate** Cloudflare
+token restricted to aifreedomtrust.com, Zone Read and DNS Read only.
+Never use an administrator or deployment credential for this job. Missing or
+unauthorized credentials fail the job; PRs run only offline fixtures and receive
+no DNS token. The workflow does not have a DNS mutation operation.
