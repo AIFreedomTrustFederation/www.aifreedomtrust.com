@@ -3,12 +3,14 @@ name: Dependabot auto-merge
 # Merges Dependabot's GitHub Actions updates once every check on the pull request
 # has passed: minor and patch updates automatically; major updates are left for
 # review with a comment, because they can change workflow behaviour.
-# Runs as pull_request_target so it can merge; it never checks out or runs the
-# pull request's code. The repository has no required status checks, so this job
-# waits for the PR's own check runs itself before merging.
+# Runs on pull_request: GitHub has blocked pull_request_target on public
+# repositories by default since December 2026, which made every run fail at
+# startup. Dependabot's own pull_request runs get the write permissions below.
+# It never checks out or runs the pull request's code, and it waits for the PR's
+# own check runs itself before merging.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/')
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
