@@ -588,3 +588,75 @@ test('Federation sender is the default and an explicit sender remains supported'
   assert.equal(buildEmailSender({ EMAIL_WEBHOOK_URL: options.url, EMAIL_WEBHOOK_SECRET: options.secret }).from, expected);
   assert.equal(buildEmailSender({ EMAIL_WEBHOOK_URL: options.url, EMAIL_WEBHOOK_SECRET: options.secret, EMAIL_FROM: 'Booksmith AI <no-reply@mail.aifreedomtrust.com>' }).from, 'Booksmith AI <no-reply@mail.aifreedomtrust.com>');
 });
+
+// V62 review 6291237160: send-window rows carry a deterministic email digest
+// or source network key. Rows from ended windows must not accumulate, and
+// pruning must never reset a limit that is still in force.
+test('ended email send windows are pruned; current windows and live limits are kept', async () => {
+  const s = setup();
+  const rows = () => s.store.sql.exec('SELECT key, count FROM email_send_windows_v1 ORDER BY key').toArray().map((r) => ({ ...r }));
+  const kinds = () => rows().map((r) => r.key.replace(/:[0-9a-f]{64}:/, ':<email>:').replace(/:\d+$/, '')).sort();
+  const email = 'prune-cap@example.test';
+  const ip = '198.51.100.77';
+  await s.register('prune-user', OLD, email, ip); // send 1 of 5 this hour
+  for (let i = 0; i < 4; i++) {
+    s.advance(61 * 1000);
+    await s.resendVerification({ email }, ip);
+  }
+  const capped = s.mail.size;
+  // Another address prunes before its own send decision; the live hourly cap
+  // for the first address must survive that prune.
+  s.advance(61 * 1000);
+  await s.resendVerification({ email: 'other-prune@example.test' }, '192.0.2.10');
+  await s.resendVerification({ email }, ip);
+  assert.equal(s.mail.size, capped, 'the hourly per-address cap still holds after a prune');
+  assert.ok(rows().some((r) => r.key.includes(':h:') && r.count === 5), 'current hour row kept');
+
+  // Next hour (same UTC day at this fixed clock): every hour row of the ended
+  // hour is gone; the day rows remain with their counts.
+  s.advance(3600000);
+  await s.resendVerification({ email: 'trigger-a@example.test' }, '192.0.2.11');
+  const hourIdx = Math.floor((1_700_000_000_000 + 5 * 61000 + 3600000) / 3600000);
+  assert.ok(rows().filter((r) => r.key.includes(':h:')).every((r) => r.key.endsWith(`:h:${hourIdx}`)), 'only current-hour rows remain');
+  const day = rows().find((r) => r.key.includes(':d:') && r.count === 5);
+  assert.ok(day, 'the first address keeps its day count across the hour boundary');
+
+  // Next UTC day: the previous day rows are pruned as well.
+  s.advance(3600000);
+  await s.resendVerification({ email: 'trigger-b@example.test' }, '192.0.2.12');
+  const dayIdx = Math.floor((1_700_000_000_000 + 5 * 61000 + 2 * 3600000) / 86400000);
+  assert.ok(rows().filter((r) => r.key.includes(':d:')).every((r) => r.key.endsWith(`:d:${dayIdx}`)), 'only current-day rows remain');
+  assert.deepEqual(kinds(), ['email:<email>:d', 'email:<email>:h', 'ip:192.0.2.12:h']);
+  // And the first address can send again in the new windows.
+  const before = s.mail.size;
+  await s.resendVerification({ email }, ip);
+  assert.equal(s.mail.size, before + 1);
+});
+
+test('reopening the store prunes ended send windows even without new sends', () => {
+  const db = new DatabaseSync(':memory:');
+  const storage = {
+    sql: {
+      exec(query, ...args) {
+        const stmt = db.prepare(query);
+        if (/^\s*(SELECT|PRAGMA)/i.test(query)) return { toArray: () => stmt.all(...args) };
+        stmt.run(...args);
+        return { toArray: () => [] };
+      },
+    },
+    transactionSync(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } },
+  };
+  const t0 = 1_700_000_000_000;
+  const hour = Math.floor(t0 / 3600000) * 3600000;
+  const day = Math.floor(t0 / 86400000) * 86400000;
+  new AccountsLogic(storage, { clock: () => t0, iterations: 100000 });
+  const ins = db.prepare('INSERT INTO email_send_windows_v1(key, window_start_ms, count, last_sent_ms) VALUES(?,?,?,?)');
+  ins.run('email:old:h:1', hour - 3600000, 3, 0);   // ended hour
+  ins.run('ip:old:h:1', hour - 7200000, 9, 0);      // ended hour
+  ins.run('email:old:d:1', day - 86400000, 4, 0);   // ended day
+  ins.run('email:live:h:2', hour, 5, t0);           // current hour
+  ins.run('email:live:d:2', day, 7, t0);            // current day
+  new AccountsLogic(storage, { clock: () => t0, iterations: 100000 });
+  const left = db.prepare('SELECT key, count FROM email_send_windows_v1 ORDER BY key').all().map((r) => `${r.key}=${r.count}`);
+  assert.deepEqual(left, ['email:live:d:2=7', 'email:live:h:2=5']);
+});

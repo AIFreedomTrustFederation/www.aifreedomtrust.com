@@ -35,6 +35,9 @@ export const LOCKOUT_MS = 15 * 60 * 1000;
 export const REGISTER_PER_IP_PER_HOUR = 10;
 export const SECURITY_ATTEMPTS_PER_WINDOW = 8;
 export const SECURITY_WINDOW_MS = 15 * 60 * 1000;
+// Email send-limit windows (see _emailAllowance and _pruneEmailSendWindows).
+export const EMAIL_HOUR_WINDOW_MS = 3600000;
+export const EMAIL_DAY_WINDOW_MS = 86400000;
 // FIAM-03 II.7: per-client limits taken atomically BEFORE any hashing, and a
 // ceiling on concurrent key-derivation work in this single account store.
 export const LOGIN_PER_CLIENT_PER_WINDOW = 30;
@@ -108,6 +111,7 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS email_send_windows_v1 (
     key TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, count INTEGER NOT NULL,
     last_sent_ms INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS email_send_windows_start_v1 ON email_send_windows_v1(window_start_ms)`,
 ];
 
 // Ported verbatim from 276a9fec (PR #95, feat/fiam-02-recovery-key) so both
@@ -207,6 +211,20 @@ export class AccountsLogic {
     // failure. Retry them idempotently, never schedule an active account.
     this.sql.exec("INSERT OR IGNORE INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) SELECT id, deleted_at, 'pending', 0 FROM accounts_v1 WHERE deleted_at IS NOT NULL");
     this._scrubLegacyTombstones();
+    this._pruneEmailSendWindows(this.clock());
+  }
+
+  // email_send_windows_v1 keys hold a deterministic email digest or a source
+  // network key plus the window index. Only the current hour and day windows
+  // enforce a limit (_windowRow resets any row from an older window), so a
+  // row whose window has ended carries no abuse control and is deleted:
+  // hour rows once their hour is over, day rows once their day is over.
+  // Rows for the current windows are kept, so live limits never reset early.
+  // Runs on store open and before each send decision.
+  _pruneEmailSendWindows(now) {
+    this.sql.exec(`DELETE FROM email_send_windows_v1
+      WHERE window_start_ms <= ? OR (instr(key, ':h:') > 0 AND window_start_ms <= ?)`,
+    now - EMAIL_DAY_WINDOW_MS, now - EMAIL_HOUR_WINDOW_MS);
   }
 
   // Accounts deleted before the deletion transaction cleared personal data
@@ -679,14 +697,15 @@ export class AccountsLogic {
   // do not reveal whether an account exists. Call inside a transaction.
   _emailAllowance(emailHash, ipKey) {
     const now = this.clock();
-    const hour = Math.floor(now / 3600000);
-    const day = Math.floor(now / 86400000);
-    const emailHour = this._windowRow(`email:${emailHash}:h:${hour}`, hour * 3600000);
+    this._pruneEmailSendWindows(now);
+    const hour = Math.floor(now / EMAIL_HOUR_WINDOW_MS);
+    const day = Math.floor(now / EMAIL_DAY_WINDOW_MS);
+    const emailHour = this._windowRow(`email:${emailHash}:h:${hour}`, hour * EMAIL_HOUR_WINDOW_MS);
     if (emailHour.count >= EMAIL_SENDS_PER_EMAIL_PER_HOUR) return false;
     if (now - emailHour.last_sent_ms < EMAIL_RESEND_MIN_INTERVAL_MS) return false;
-    const emailDay = this._windowRow(`email:${emailHash}:d:${day}`, day * 86400000);
+    const emailDay = this._windowRow(`email:${emailHash}:d:${day}`, day * EMAIL_DAY_WINDOW_MS);
     if (emailDay.count >= EMAIL_SENDS_PER_EMAIL_PER_DAY) return false;
-    const ipHour = this._windowRow(`ip:${ipKey}:h:${hour}`, hour * 3600000);
+    const ipHour = this._windowRow(`ip:${ipKey}:h:${hour}`, hour * EMAIL_HOUR_WINDOW_MS);
     if (ipHour.count >= EMAIL_SENDS_PER_IP_PER_HOUR) return false;
     for (const row of [emailHour, emailDay, ipHour]) {
       this.sql.exec('UPDATE email_send_windows_v1 SET count = count + 1, last_sent_ms = ? WHERE key = ?', now, row.key);
