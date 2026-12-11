@@ -35,3 +35,12 @@ test('legal links use canonical HTTPS URLs on the Federation apex', () => {
   assert.ok(hrefs.length >= 4);
   for (const h of hrefs) assert.ok(REQUIRED.includes(h), `non-canonical legal URL ${h}`);
 });
+
+
+test('registration does not promise deletion of mail-provider recipient information', () => {
+  const consent = html.match(/<p class="consent" id="consent">([\s\S]*?)<\/p>/);
+  assert.ok(consent, 'consent paragraph is missing');
+  assert.match(consent[1], /may retain confirmed recipient information after account deletion/);
+  assert.match(consent[1], /does not guarantee removal from the mail provider/);
+  assert.doesNotMatch(consent[1], /until you delete your account/);
+});
