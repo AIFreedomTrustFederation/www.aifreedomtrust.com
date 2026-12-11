@@ -379,12 +379,18 @@ test('no raw email or token leaks in responses, me, or the token table', async (
   const resetJson = JSON.stringify(reset);
   assert.ok(!resetJson.includes(token) && !resetJson.includes(email));
   const rows = s.tokenRows();
-  assert.ok(rows.length >= 2);
+  // Retention removes the consumed verification link; the pending reset
+  // remains hashed and usable. Verify the raw value of each issued link.
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].purpose, 'reset_password');
+  const resetToken = s.tokenFor('reset-password', email);
   for (const row of rows) {
     assert.match(row.token_hash, /^[a-f0-9]{64}$/);
     assert.ok(!JSON.stringify(row).includes(token));
+    assert.ok(!JSON.stringify(row).includes(resetToken));
     assert.equal(row.target_email, email);
   }
+  await assert.rejects(() => s.store.verifyEmail({ token }), (e) => e.code === 'token_invalid');
   // The account row holds the normalized address (required to send mail), but
   // never a token; the token table never holds a raw token.
   const accountJson = JSON.stringify(s.account('leak-user'));
