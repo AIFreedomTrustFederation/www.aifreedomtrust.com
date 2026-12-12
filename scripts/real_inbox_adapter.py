@@ -490,7 +490,7 @@ def main() -> int:
             print("ERROR: --imap-insecure is allowed only with --allow-local", file=sys.stderr)
             return 2
         if not args.imap_password_env or not os.environ.get(args.imap_password_env):
-            print(f"ERROR: environment {args.imap_password_env} is not set", file=sys.stderr)
+            print("ERROR: IMAP password environment variable is not set", file=sys.stderr)
             return 2
     else:
         if not args.allow_local:
