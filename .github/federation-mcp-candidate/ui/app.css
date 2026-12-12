@@ -260,6 +260,8 @@ input[type="file"]::file-selector-button { font: 500 13px var(--text); color: va
 /* ---------- footer ---------- */
 .foot { padding: 20px clamp(16px, 4vw, 32px) 28px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); text-align: center; }
 .foot p { max-width: 96ch; margin: 0 auto 6px; }
+.foot-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 10px auto 8px; }
+.foot-legal a { display: inline-block; padding: 6px 2px; min-height: 24px; }
 
 /* ---------- focus mode ---------- */
 .studio[data-focus] { grid-template-columns: minmax(0, 1fr); }
