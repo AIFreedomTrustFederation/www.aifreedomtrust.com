@@ -1,65 +1,77 @@
 name: Dependabot auto-merge
 
-# Merges Dependabot's GitHub Actions updates once every check on the pull request
-# has passed: minor and patch updates automatically; major updates are left for
-# review with a comment, because they can change workflow behaviour.
-# Runs on pull_request: GitHub has blocked pull_request_target on public
-# repositories by default since December 2026, which made every run fail at
-# startup. Dependabot's own pull_request runs get the write permissions below.
-# It never checks out or runs the pull request's code, and it waits for the PR's
-# own check runs itself before merging.
-
+# Only authenticated Dependabot GitHub Actions minor/patch updates are eligible.
+# No checkout or execution of PR code. Missing metadata or checks fail closed.
+# Repository rules remain authoritative; never use an administrative bypass.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: write
-  pull-requests: write
-  checks: read
+permissions: {}
 
 jobs:
   automerge:
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/')
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main' && !github.event.pull_request.draft && startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/')
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
       SHA: ${{ github.event.pull_request.head.sha }}
-      TITLE: ${{ github.event.pull_request.title }}
     steps:
-      - name: Classify the update
+      - name: Fetch authenticated update metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@d7267f607e9d3fb96fc2fbe83e0af444713e90b7
+        with:
+          github-token: ${{ github.token }}
+      - name: Classify update
         id: kind
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
         run: |
           set -euo pipefail
-          # Single bumps: "bump X from A to B"; grouped minor/patch PRs come from the
-          # github-actions-minor-and-patch group in .github/dependabot.yml.
-          kind=minor
-          if [[ "$TITLE" =~ from\ v?([0-9]+)[^\ ]*\ to\ v?([0-9]+) ]] && [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then kind=major; fi
-          echo "kind=$kind" >> "$GITHUB_OUTPUT"
-          echo "Update kind: $kind ($TITLE)"
-      - name: Leave major updates for review
-        if: steps.kind.outputs.kind == 'major'
-        run: |
-          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --jq .id >/dev/null \
-            -f body="Major version update: not merged automatically. Check the action's release notes, then merge if the checks pass." || true
-      - name: Wait for every check on the pull request
-        if: steps.kind.outputs.kind != 'major'
+          eligible=false
+          if [[ "$ECOSYSTEM" == "github_actions" || "$ECOSYSTEM" == "github-actions" ]]; then
+            case "$UPDATE_TYPE" in
+              version-update:semver-minor|version-update:semver-patch) eligible=true ;;
+            esac
+          fi
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+          if [[ "$eligible" != true ]]; then
+            echo "::notice::Major, unknown or mixed update metadata requires manual review."
+          fi
+      - name: Wait for complete exact-head checks
+        if: steps.kind.outputs.eligible == 'true'
         run: |
           set -euo pipefail
           for i in $(seq 1 80); do
-            runs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?per_page=100" \
-              --jq '[.check_runs[] | select(.name != "automerge") | {status, conclusion}]')"
-            total="$(echo "$runs" | jq length)"
-            pending="$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')"
-            bad="$(echo "$runs" | jq '[.[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not))] | length')"
-            echo "checks: total=$total pending=$pending failed=$bad"
-            if [ "$bad" != "0" ]; then echo "::error::A check failed; not merging."; exit 1; fi
-            if [ "$total" != "0" ] && [ "$pending" = "0" ]; then exit 0; fi
+            current="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")"
+            jq -e --arg sha "$SHA" '.state == "open" and .draft == false and .head.sha == $sha and .base.ref == "main" and .user.login == "dependabot[bot]" and .head.repo.full_name == .base.repo.full_name' <<< "$current" >/dev/null
+            runs="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?per_page=100&filter=latest" | jq -ce '[.[].check_runs[] | select(.name != "automerge") | {name, status, conclusion}]')"
+            statuses="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/commits/${SHA}/statuses?per_page=100" | jq -ce 'add // [] | group_by(.context) | map(max_by(.id))')"
+            # Explicitly require the known Protect main checks, not merely any green check.
+            # Additional repository rules are enforced by the non-admin merge request.
+            if jq -e 'any(.[]; .status == "completed" and (.conclusion | IN("success","skipped","neutral") | not))' <<< "$runs" >/dev/null; then
+              echo "::error::A check failed; not merging."
+              exit 1
+            fi
+            if jq -e 'any(.[]; .state == "failure" or .state == "error")' <<< "$statuses" >/dev/null; then
+              echo "::error::A commit status failed; not merging."
+              exit 1
+            fi
+            if jq -e 'all(.[]; .status == "completed") and ([.[] | select(.status == "completed" and .conclusion == "success") | .name] | contains(["validate","acceptance","Build and stage release"]))' <<< "$runs" >/dev/null && jq -e 'all(.[]; .state == "success")' <<< "$statuses" >/dev/null; then
+              exit 0
+            fi
             sleep 30
           done
-          echo "::error::Checks did not finish in time."; exit 1
-      - name: Merge
-        if: steps.kind.outputs.kind != 'major'
+          echo "::error::Required checks did not finish successfully in time."
+          exit 1
+      - name: Merge exact accepted head
+        if: steps.kind.outputs.eligible == 'true'
         run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"
