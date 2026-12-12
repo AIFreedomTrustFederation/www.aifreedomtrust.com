@@ -30,3 +30,11 @@ test('Booksmith has a first-level menu link, homepage entry and canonical public
   assert.doesNotMatch(landing, /Opening soon|Hosted generative writing is not yet available/);
   assert.match(landing, /AI image generation is not yet available/);
 });
+
+test('Mysterion Cortex is directly accessible from the homepage hero and application doors', () => {
+  const hero = home.match(/<p class="home-actions">[\s\S]*?<\/p>/)[0];
+  const doors = home.match(/<ul class="cards doors">[\s\S]*?<\/ul>/)[0];
+  assert.match(hero, /href="https:\/\/mysterion\.aifreedomtrust\.com\/">Open Mysterion Cortex<\/a>/);
+  assert.match(doors, /href="https:\/\/mysterion\.aifreedomtrust\.com\/"><strong>Mysterion Cortex<\/strong>/);
+  assert.equal((home.match(/href="https:\/\/mysterion\.aifreedomtrust\.com\/"/g) || []).length, 2);
+});
