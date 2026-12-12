@@ -37,6 +37,10 @@ export class FuipGrantStore {
       expires_ms INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS fuip_refresh_account_v1 ON fuip_refresh_v1(account_id,audience)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS fuip_replay_account_v1 ON fuip_replay_v1(account_id,audience)');
+    // Stable opaque subject per account and audience; never expose the internal account id.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS fuip_subjects_v1 (
+      account_id TEXT NOT NULL, audience TEXT NOT NULL, subject TEXT NOT NULL UNIQUE,
+      PRIMARY KEY(account_id,audience))`);
   }
 
   _client(clientId, audience) {
@@ -179,7 +183,14 @@ export class FuipGrantStore {
           data.client_id!==row.client_id || data.audience!==row.audience) return {active:false};
       const membership=this._membership(data,data.role);
       if (!membership || membership.client.resource_server!==resourceServerId) return {active:false};
-      return {active:true,issuer:this.registry.issuer,...data,expires_at:Math.floor(row.expires_ms/1000)};
+      let pair=this.sql.exec('SELECT subject FROM fuip_subjects_v1 WHERE account_id=? AND audience=?',row.account_id,row.audience).toArray()[0];
+      if(!pair){
+        this.sql.exec('INSERT INTO fuip_subjects_v1(account_id,audience,subject) VALUES (?,?,?)',row.account_id,row.audience,randomToken());
+        pair=this.sql.exec('SELECT subject FROM fuip_subjects_v1 WHERE account_id=? AND audience=?',row.account_id,row.audience).toArray()[0];
+      }
+      if(!pair||!TOKEN.test(pair.subject))return {active:false};
+      // Explicit response allowlist; internal account identifiers remain provider-only.
+      return {active:true,issuer:this.registry.issuer,subject:pair.subject,client_id:data.client_id,audience:data.audience,tenant:data.tenant,resource:data.resource,scopes:data.scopes,role:data.role,session_id:data.session_id,grant_id:data.grant_id,issued_at:data.issued_at,expires_at:Math.floor(row.expires_ms/1000)};
     });
   }
 

@@ -47,7 +47,11 @@ test('real SQLite code exchange, independent audience revocation and account rev
   await assert.rejects(()=>account.authorize(ct.access_token));
   const inspect=(token,resourceServerId,audience)=>store.introspect({token,resourceServerId,audience});
   const ci=await inspect(ct.access_token,'cloud-api','aift-cloud');
-  assert.equal(ci.active,true);assert.equal(ci.subject,subject);assert.equal(ci.tenant,'tenant-1');
+  assert.equal(ci.active,true);assert.notEqual(ci.subject,subject);assert.match(ci.subject,/^[A-Za-z0-9_-]{43}$/);assert.equal(ci.tenant,'tenant-1');
+  const bookSubject=(await inspect(bt.access_token,'books-api','aift-booksmith')).subject;
+  assert.notEqual(bookSubject,subject);assert.notEqual(bookSubject,ci.subject);
+  const reopened=new FuipGrantStore(storage,options);
+  assert.equal((await reopened.introspect({token:ct.access_token,resourceServerId:'cloud-api',audience:'aift-cloud'})).subject,ci.subject);
   assert.equal((await inspect(ct.access_token,'books-api','aift-cloud')).active,false);
   assert.equal((await inspect(ct.access_token,'books-api','aift-booksmith')).active,false);
   assert.equal((await inspect(bt.access_token,'books-api','aift-booksmith')).active,true);
@@ -59,6 +63,7 @@ test('real SQLite code exchange, independent audience revocation and account rev
   const rotated=await store.refresh({refreshToken:bt.refresh_token,clientId:books.clientId});
   assert.equal((await inspect(bt.access_token,'books-api','aift-booksmith')).active,false);
   assert.equal((await inspect(rotated.access_token,'books-api','aift-booksmith')).active,true);
+  assert.equal((await inspect(rotated.access_token,'books-api','aift-booksmith')).subject,bookSubject);
   await assert.rejects(()=>store.refresh({refreshToken:bt.refresh_token,clientId:books.clientId}));
   assert.equal((await inspect(rotated.access_token,'books-api','aift-booksmith')).active,false);
   const b2=await store.issueCode(books);
@@ -131,6 +136,19 @@ test('HTTP adapter with existing account authority: real login, consent, isolati
   assert.equal((await inspect(book.access_token,books)).active,true);
   await assert.rejects(()=>call('authorize',grant,identity.token));
   const memberships=await call('memberships',{},other.token);assert.deepEqual(memberships.memberships,[]);
+  const overview=await call('overview',{},identity.token);
+  assert.deepEqual(overview.profile,{username:'fuip-alice',emailVerified:true});
+  assert.equal(overview.memberships.length,2);assert.equal(overview.activeCount,2);
+  assert.equal(overview.sessions.filter(s=>s.current).length,1);
+  const serialized=JSON.stringify(overview);
+  for(const secret of [identity.token,alice.token,await sha256Hex(identity.token),alice.accountId,bob.accountId])assert.equal(serialized.includes(secret),false);
+  const bobOverview=await call('overview',{},other.token);assert.equal(bobOverview.memberships.length,0);assert.equal(bobOverview.profile.username,'fuip-bob');
+  await assert.rejects(()=>call('overview',{},alice.token));
+  await assert.rejects(()=>call('revoke-others',{password:'wrong-password'},identity.token));
+  await call('revoke-others',{password},identity.token);
+  assert.equal((await call('overview',{},identity.token)).activeCount,1);
+  await assert.rejects(()=>account.authorize(alice.token));
+  assert.equal((await inspect(book.access_token,books)).active,true);
   await assert.rejects(()=>call('revoke-all',{password:'wrong-password'},identity.token));
   await call('revoke-all',{password},identity.token);
   assert.equal((await inspect(book.access_token,books)).active,false);
@@ -138,7 +156,7 @@ test('HTTP adapter with existing account authority: real login, consent, isolati
   assert.equal((await account.authorize(bob.token)).accountId,bob.accountId);
   const relogin=await account.login({username:'fuip-alice',password});
   await account.delete(relogin.token,{password});
-  for(const table of ['fuip_grants_v1','fuip_refresh_v1','fuip_replay_v1','fuip_memberships_v1']){
+  for(const table of ['fuip_grants_v1','fuip_refresh_v1','fuip_replay_v1','fuip_memberships_v1','fuip_subjects_v1']){
    assert.equal(storage.sql.exec(`SELECT count(*) AS n FROM ${table} WHERE account_id=?`,alice.accountId).toArray()[0].n,0);
   }
  }finally{db.close();}

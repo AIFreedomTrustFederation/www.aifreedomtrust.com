@@ -65,8 +65,8 @@ export async function fuipHttp(request,env,call,verifyLogin){
   return json(await call('introspect',{token:body.token,resourceServerId:client.resource_server,audience:client.audience}));
  }
  if(!bearer)throw deny();
- if(action==='revoke-all')return json(await call('revoke-all',{bearer,password:body.password}));
- if(!['consent','authorize','revoke','logout','memberships'].includes(action))throw new PolicyError(404,'not_found','unknown identity action');
+ if(action==='revoke-all'||action==='revoke-others')return json(await call(action,{bearer,password:body.password}));
+ if(!['consent','authorize','revoke','logout','memberships','overview'].includes(action))throw new PolicyError(404,'not_found','unknown identity action');
  // Only hash the presented actual credential; never trust a claimed anchor hash.
  const anchor=await sha256Hex(bearer);
  return json(await call(action,{anchor,clientId:body.clientId,audience:body.audience,tenant:body.tenant,resource:body.resource,scopes:body.scopes,challenge:body.challenge,redirectUri:body.redirectUri}));
@@ -90,7 +90,7 @@ export class FuipProvider{
   pruneFuipRetention(this.sql,this.accounts.clock());
   this.accounts._takeClientSlot('fuip',ip,120,60000);
   if(action==='login')return this.accounts.login({username:args.username,password:args.password},ip,true);
-  if(action==='revoke-all')return this.accounts.revokeSessions(args.bearer,{password:args.password,includeCurrent:true},'aift-identity');
+  if(action==='revoke-all'||action==='revoke-others')return this.accounts.revokeSessions(args.bearer,{password:args.password,includeCurrent:action==='revoke-all'},'aift-identity');
   if(action==='exchange')return this.grants.exchange(args);
   if(action==='refresh')return this.grants.refresh(args);
   if(action==='introspect')return this.grants.introspect(args);
@@ -113,7 +113,16 @@ export class FuipProvider{
     return {updated:true};
    }
    const a=this._anchor(args.anchor);
-   if(action==='memberships')return {memberships:this.sql.exec('SELECT client_id,audience,tenant,resource,role,allowed,consented,active FROM fuip_memberships_v1 WHERE account_id=?',a.account_id).toArray().map(r=>({...r,allowed:JSON.parse(r.allowed),consented:JSON.parse(r.consented),active:r.active===1}))};
+   if(action==='memberships'||action==='overview'){
+    const memberships=this.sql.exec('SELECT client_id,audience,tenant,resource,role,allowed,consented,active FROM fuip_memberships_v1 WHERE account_id=? ORDER BY audience,client_id,tenant,resource',a.account_id).toArray().map(r=>({...r,allowed:JSON.parse(r.allowed),consented:JSON.parse(r.consented),active:r.active===1}));
+    if(action==='memberships')return {memberships};
+    const now=this.accounts.clock();
+    const profile=this.sql.exec('SELECT username,email_verified_at FROM accounts_v1 WHERE id=? AND deleted_at IS NULL',a.account_id).toArray()[0];
+    if(!profile)throw deny();
+    const activeCount=Number(this.sql.exec('SELECT count(*) AS n FROM tokens_v1 WHERE account_id=? AND revoked_at IS NULL AND expires_ms>?',a.account_id,now).toArray()[0].n);
+    const sessions=this.sql.exec('SELECT token_hash,audience,created_at,expires_ms FROM tokens_v1 WHERE account_id=? AND revoked_at IS NULL AND expires_ms>? ORDER BY created_at DESC,token_hash LIMIT 100',a.account_id,now).toArray().map(row=>({current:row.token_hash===args.anchor,audience:row.audience,createdAt:row.created_at,expiresAt:new Date(row.expires_ms).toISOString()}));
+    return {profile:{username:profile.username,emailVerified:!!profile.email_verified_at},memberships,activeCount,sessions,truncated:activeCount>sessions.length};
+   }
    if(action==='logout'){
     this.sql.exec('UPDATE tokens_v1 SET revoked_at=? WHERE token_hash=?',new Date(this.accounts.clock()).toISOString(),args.anchor);
     for(const t of ['fuip_grants_v1','fuip_refresh_v1'])this.sql.exec(`DELETE FROM ${t} WHERE anchor_hash=?`,args.anchor);
