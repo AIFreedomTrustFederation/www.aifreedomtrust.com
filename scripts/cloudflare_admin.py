@@ -29,6 +29,8 @@ Usage: python scripts/cloudflare_admin.py OPERATION [--mode plan|apply] [--urls 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -217,7 +219,9 @@ def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], 
     return {"report": report, "create": create}
 
 
-def apply_email_routing(zone: str, account: str | None, apply: bool) -> dict:
+def apply_email_routing(zone: str, account: str | None, apply: bool, *,
+                        authorized_destination: str = "", plan_key: str = "",
+                        reviewed_digest: str = "", source_sha: str = "") -> dict:
     if not account:
         return {"ok": False, "error": "CLOUDFLARE_ACCOUNT_ID is not set"}
     rules = call("GET", f"/zones/{zone}/email/routing/rules?per_page=50")
@@ -246,10 +250,34 @@ def apply_email_routing(zone: str, account: str | None, apply: bool) -> dict:
                 return {"ok": False, "error": "incomplete Email Routing inventory"}
         elif len(response["result"]) >= 50:
             return {"ok": False, "error": "unconfirmed Email Routing inventory completeness"}
-    plan = plan_email_routing(desired("email-routing.json"), rules.get("result") or [], dests.get("result") or [],
-                              catch_all.get("result"))
+    want = desired("email-routing.json")
+    plan = plan_email_routing(want, rules["result"], dests["result"], catch_all["result"])
     result = {**plan["report"], "routing_enabled": bool((status.get("result") or {}).get("enabled")), "planned": not apply}
     result["ok"] = "blocked" not in result and "conflict-left-unchanged" not in result["addresses"].values()
+    if result["ok"]:
+        # A verified mailbox is not necessarily authorized for confidential mail.
+        # Never expose the mailbox, raw inventory, or key in a receipt.
+        verified = [d["email"] for d in dests["result"] if d["verified"] is not None]
+        if not authorized_destination or verified != [authorized_destination]:
+            return {"ok": False, "error": "institutional destination not authorized"}
+        if len(plan_key.encode("utf-8")) < 32 or len(source_sha) != 40 or any(
+                c not in "0123456789abcdef" for c in source_sha):
+            return {"ok": False, "error": "routing plan binding configuration missing or invalid"}
+        # Bind the complete observed state, desired rules and exact source.
+        # A keyed digest prevents offline guessing of confidential addresses.
+        snapshot = {"version": 1, "zone": zone, "account": account, "source": source_sha,
+                    "destination": authorized_destination, "want": want,
+                    "rules": rules["result"], "destinations": dests["result"],
+                    "catch_all": catch_all["result"], "status": status["result"],
+                    "create": plan["create"]}
+        payload = json.dumps(snapshot, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=True, allow_nan=False).encode("utf-8")
+        digest = hmac.new(plan_key.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+        if apply and (len(reviewed_digest) != 64 or any(
+                c not in "0123456789abcdef" for c in reviewed_digest)
+                or not hmac.compare_digest(digest, reviewed_digest)):
+            return {"ok": False, "error": "reviewed routing plan does not match current state"}
+        result["plan_digest"] = digest
     if apply and result["ok"]:
         created = []
         for body in plan["create"]:
@@ -288,7 +316,12 @@ def main(argv=None) -> int:
         ev["result"] = apply_zone_settings(zone, apply)
         ok = ev["result"]["ok"]
     elif a.operation == "apply-email-routing":
-        ev["result"] = apply_email_routing(zone, account, apply)
+        ev["result"] = apply_email_routing(
+            zone, account, apply,
+            authorized_destination=os.environ.get("AIFT_ROUTING_AUTHORIZED_DESTINATION", ""),
+            plan_key=os.environ.get("AIFT_ROUTING_PLAN_KEY", ""),
+            reviewed_digest=os.environ.get("AIFT_ROUTING_REVIEWED_DIGEST", ""),
+            source_sha=os.environ.get("GITHUB_SHA", ""))
         ok = ev["result"]["ok"]
     elif a.operation in PHASES:
         ev["result"] = apply_rules(zone, a.operation, apply)

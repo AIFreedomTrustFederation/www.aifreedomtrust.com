@@ -30,6 +30,10 @@ on:
         description: purge-urls only — comma-separated full URLs (max 30)
         required: false
         default: ""
+      routing_plan_digest:
+        description: Email routing apply only — reviewed plan_digest from successful plan
+        required: false
+        default: ""
       deployment:
         description: pages-rollback only — Pages deployment ID to roll back to
         required: false
@@ -83,6 +87,10 @@ jobs:
           fi
       - name: Run operation
         id: op
+        env:
+          AIFT_ROUTING_AUTHORIZED_DESTINATION: ${{ secrets.AIFT_ROUTING_AUTHORIZED_DESTINATION }}
+          AIFT_ROUTING_PLAN_KEY: ${{ secrets.AIFT_ROUTING_PLAN_KEY }}
+          AIFT_ROUTING_REVIEWED_DIGEST: ${{ inputs.routing_plan_digest }}
         run: |
           python scripts/cloudflare_admin.py "$OPERATION" --mode "$MODE" --urls "$URLS" \
             --deployment "$DEPLOYMENT" --evidence evidence/cloudflare-admin.json

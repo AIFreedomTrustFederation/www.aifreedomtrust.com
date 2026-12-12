@@ -141,6 +141,10 @@ class EmailRoutingPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ca.plan_email_routing({**self.WANT, "addresses": ["help@other.example"]}, [], self.DEST, None)
 
+    BINDING = {"authorized_destination": "owner.mailbox@gmail.example",
+               "plan_key": "synthetic-test-key-not-for-production-123456",
+               "source_sha": "a" * 40}
+
     def test_apply_only_posts_new_rules(self):
         posted = []
 
@@ -159,10 +163,11 @@ class EmailRoutingPlanTests(unittest.TestCase):
         orig = ca.call
         ca.call = fake
         try:
-            planned = ca.apply_email_routing("zone", "acct", apply=False)
+            planned = ca.apply_email_routing("zone", "acct", apply=False, **self.BINDING)
             self.assertTrue(planned["ok"])
             self.assertEqual(posted, [])
-            applied = ca.apply_email_routing("zone", "acct", apply=True)
+            applied = ca.apply_email_routing("zone", "acct", apply=True,
+                                            reviewed_digest=planned["plan_digest"], **self.BINDING)
         finally:
             ca.call = orig
         self.assertTrue(applied["ok"])
@@ -247,3 +252,59 @@ class EmailRoutingPlanTests(unittest.TestCase):
         plan = ca.plan_email_routing(self.WANT, [], self.DEST + [{"email": "pending@example.test", "verified": None}], None)
         self.assertEqual(len(plan["create"]), 5)
         self.assertEqual(plan["report"]["verified_destinations"], 1)
+
+
+    def test_reviewed_plan_is_bound_to_authorized_mailbox_and_inventory(self):
+        from unittest.mock import patch
+        posted = []
+        destinations = [dict(self.DEST[0])]
+        rules = []
+        catch_all = {"enabled": False}
+
+        def fake(method, path, body=None):
+            if method == "POST":
+                posted.append(body)
+                return {"success": True}
+            if "/addresses?" in path:
+                result = destinations
+            elif "/rules?" in path:
+                result = rules
+            elif path.endswith("/catch_all"):
+                result = catch_all
+            else:
+                result = {"enabled": True}
+            return {"success": True, "result": result}
+
+        with patch.object(ca, "call", fake):
+            self.assertFalse(ca.apply_email_routing("zone", "acct", False)["ok"])
+            plan = ca.apply_email_routing("zone", "acct", False, **self.BINDING)
+            self.assertTrue(plan["ok"])
+            digest = plan["plan_digest"]
+            self.assertEqual(len(digest), 64)
+            self.assertNotIn(self.DEST[0]["email"], json.dumps(plan))
+            self.assertNotIn(self.BINDING["plan_key"], json.dumps(plan))
+            self.assertEqual(posted, [])
+            for supplied in ("", "f" * 64, "é" * 64):
+                self.assertFalse(ca.apply_email_routing("zone", "acct", True,
+                    reviewed_digest=supplied, **self.BINDING)["ok"])
+            self.assertFalse(ca.apply_email_routing("zone", "acct", True,
+                reviewed_digest=digest, **{**self.BINDING, "source_sha": "b" * 40})["ok"])
+            destinations[0]["email"] = "swapped@example.test"
+            self.assertFalse(ca.apply_email_routing("zone", "acct", True,
+                reviewed_digest=digest, **self.BINDING)["ok"])
+            self.assertFalse(ca.apply_email_routing("zone", "acct", True,
+                reviewed_digest=digest, **{**self.BINDING,
+                    "authorized_destination": "swapped@example.test"})["ok"])
+            destinations[0]["email"] = self.DEST[0]["email"]
+            rules.append(self.rule("support@aifreedomtrust.com"))
+            self.assertFalse(ca.apply_email_routing("zone", "acct", True,
+                reviewed_digest=digest, **self.BINDING)["ok"])
+            rules.clear()
+            catch_all["enabled"] = True
+            self.assertFalse(ca.apply_email_routing("zone", "acct", True,
+                reviewed_digest=digest, **self.BINDING)["ok"])
+            catch_all["enabled"] = False
+            self.assertEqual(posted, [])
+            self.assertTrue(ca.apply_email_routing("zone", "acct", True,
+                reviewed_digest=digest, **self.BINDING)["ok"])
+            self.assertEqual(len(posted), 5)
