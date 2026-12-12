@@ -1,0 +1,52 @@
+name: Cloudflare DNS health
+
+on:
+  pull_request:
+    paths:
+      - scripts/cloudflare_dns_health.py
+      - .github/workflows/cloudflare-dns-health.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/cloudflare_dns_health.py
+      - .github/workflows/cloudflare-dns-health.yml
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-dns-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  self-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - run: python scripts/cloudflare_dns_health.py --self-test
+
+  live-read-only:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Verify credential and DNS without changing records
+        env:
+          CLOUDFLARE_DNS_READ_TOKEN: ${{ secrets.CLOUDFLARE_DNS_READ_TOKEN }}
+        run: python scripts/cloudflare_dns_health.py --ci
