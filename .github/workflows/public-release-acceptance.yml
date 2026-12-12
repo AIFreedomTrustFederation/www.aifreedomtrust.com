@@ -1,13 +1,19 @@
 name: Public release acceptance
+# Protect main and the exact-SHA gateway deployment both require this job.
+# A PR check is not a substitute for acceptance of the actual integrated SHA.
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: public-release-acceptance-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep superseded PR checks cancellable, but isolate integrated commits by SHA.
+  # A shared main group can cancel an older pending run even with cancellation disabled.
+  group: public-release-acceptance-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
