@@ -117,7 +117,7 @@ jobs:
           fi
           echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
       - name: Upload public-site artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: public-site
           path: _site
@@ -243,7 +243,7 @@ jobs:
             --wait 240
       - name: Upload preview evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-evidence-${{ github.sha }}
           path: evidence/
@@ -317,7 +317,7 @@ jobs:
             --expected-run-id "${{ github.run_id }}" \
             --require-deployment-id
       - name: Upload preview receipt
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-receipt-${{ github.sha }}
           path: preview-receipt.json
@@ -512,7 +512,7 @@ jobs:
           PY
       - name: Upload production IDs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: production-ids-${{ github.sha }}
           path: production-ids.json
@@ -609,7 +609,7 @@ jobs:
             --expected-run-id "${{ github.run_id }}"
       - name: Upload production evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: production-evidence-${{ github.sha }}
           path: evidence/
@@ -617,7 +617,7 @@ jobs:
           retention-days: 90
       - name: Upload final receipt
         if: success()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: final-receipt-${{ github.sha }}
           path: final-receipt.json

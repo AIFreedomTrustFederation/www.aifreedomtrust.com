@@ -144,7 +144,7 @@ jobs:
           node tests/aift-os-phase2-browser.mjs
           test ! -s /tmp/aift-legacy-hits.log || { echo "legacy ports were contacted:"; cat /tmp/aift-legacy-hits.log; exit 1; }
           node -e "const r=require('./artifacts/aift-os/gateway-only/acceptance.json');console.log('### AIFT-OS gateway-only negative acceptance (8794/8080 decoys)\n'+r.passed+'/'+r.total+' checks passed')" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: aift-os-acceptance
