@@ -1,0 +1,11 @@
+{
+  "_comment": "Desired public contact routing. Additive only. Before planning, the operator must configure the explicitly authorized institutional mailbox (AIFT_ROUTING_AUTHORIZED_DESTINATION) and a random secret key of at least 32 bytes (AIFT_ROUTING_PLAN_KEY) in the protected cloudflare-admin environment. The sole verified mailbox must match that authorization. Apply requires the reviewed plan_digest from a successful same-source plan within 24 hours; any state drift requires a new plan. Neither the mailbox nor raw inventory or key is published. Real inbound delivery acceptance is required before advertising addresses.",
+  "forward_to": "sole-verified-destination",
+  "addresses": [
+    "support@aifreedomtrust.com",
+    "privacy@aifreedomtrust.com",
+    "security@aifreedomtrust.com",
+    "legal@aifreedomtrust.com",
+    "accessibility@aifreedomtrust.com"
+  ]
+}

@@ -19,7 +19,7 @@ on:
         required: true
         default: audit
         type: choice
-        options: [audit, apply-zone-settings, apply-redirects, apply-cache-rules, purge-urls, purge-everything, pages-rollback, pages-retry-latest]
+        options: [audit, apply-zone-settings, apply-redirects, apply-cache-rules, apply-email-routing, purge-urls, purge-everything, pages-rollback, pages-retry-latest]
       mode:
         description: plan (show the change) or apply (make it)
         required: true
@@ -28,6 +28,10 @@ on:
         options: [plan, apply]
       urls:
         description: purge-urls only — comma-separated full URLs (max 30)
+        required: false
+        default: ""
+      routing_plan_digest:
+        description: Email routing apply only — reviewed plan_digest from successful plan
         required: false
         default: ""
       deployment:
@@ -83,6 +87,10 @@ jobs:
           fi
       - name: Run operation
         id: op
+        env:
+          AIFT_ROUTING_AUTHORIZED_DESTINATION: ${{ secrets.AIFT_ROUTING_AUTHORIZED_DESTINATION }}
+          AIFT_ROUTING_PLAN_KEY: ${{ secrets.AIFT_ROUTING_PLAN_KEY }}
+          AIFT_ROUTING_REVIEWED_DIGEST: ${{ inputs.routing_plan_digest }}
         run: |
           python scripts/cloudflare_admin.py "$OPERATION" --mode "$MODE" --urls "$URLS" \
             --deployment "$DEPLOYMENT" --evidence evidence/cloudflare-admin.json
@@ -106,6 +114,6 @@ jobs:
           RESULT: ${{ steps.op.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          detail="$(python -c 'import json;e=json.load(open("evidence/cloudflare-admin.json"));r=e.get("result",{});print((("drift: "+"; ".join(r.get("drift",[]))) if r.get("drift") else ("changes: "+json.dumps(r.get("changes") or r.get("changed") or r.get("success"))))[:900])' 2>/dev/null || echo 'no evidence (did not run)')"
+          detail="$(python -c 'import json;e=json.load(open("evidence/cloudflare-admin.json"));r=e.get("result",{});print((("drift: "+"; ".join(r.get("drift",[]))) if r.get("drift") else ("changes: "+json.dumps(({k:r[k] for k in ("ok","to_create","addresses","failed_reads","error") if k in r} if e.get("operation") == "apply-email-routing" else r.get("changes",r.get("changed",r.get("success")))))))[:900])' 2>/dev/null || echo 'no evidence (did not run)')"
           body="$(printf '**Cloudflare admin** `%s` (%s) by %s on `%s`: **%s**\n\n%s\n\n%s' "$OPERATION" "$MODE" "$GITHUB_ACTOR" "${GITHUB_SHA:0:12}" "${RESULT:-skipped}" "$detail" "$RUN_URL")"
           gh api "repos/${GITHUB_REPOSITORY}/issues/82/comments" -f body="$body" >/dev/null
