@@ -37,11 +37,31 @@ jobs:
           eligible=false
           commits="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/commits?per_page=100")"
           if jq -e --arg sha "$SHA" 'length == 1 and .[0].sha == $sha and .[0].author.login == "dependabot[bot]" and .[0].commit.verification.verified == true' <<< "$commits" >/dev/null; then
-            types="$(jq -r '.[0].commit.message' <<< "$commits" | tr -d '\r' \
-              | sed -n '/^updated-dependencies:/,/^\.\.\.$/p' \
-              | sed -n 's/^[[:space:]-]*update-type:[[:space:]]*//p')"
-            echo "update types: ${types:-none}"
-            if [[ -n "$types" ]] && ! grep -qvxE 'version-update:semver-(minor|patch)' <<< "$types"; then
+            # Require exactly one complete metadata block, with one approved update type
+            # for every dependency entry. Unexpected layout is manual review, not a merge.
+            if jq -r '.[0].commit.message' <<< "$commits" | tr -d '\r' | awk '
+              BEGIN { blocks=0; active=0; ended=0; rows=0; types=0; bad=0 }
+              function finish_row() { if (rows > 0 && types != 1) bad=1 }
+              /^updated-dependencies:[[:space:]]*$/ {
+                if (active || blocks != 0) bad=1
+                blocks++; active=1; next
+              }
+              active && /^\.\.\.[[:space:]]*$/ {
+                finish_row(); active=0; ended++; next
+              }
+              active && /^-[[:space:]]+dependency-name:[[:space:]]+[^[:space:]]/ {
+                finish_row(); rows++; types=0; next
+              }
+              active && /^[[:space:]]+update-type:[[:space:]]*/ {
+                if (rows == 0) bad=1
+                types++
+                if ($0 !~ /^[[:space:]]+update-type:[[:space:]]+version-update:semver-(minor|patch)[[:space:]]*$/) bad=1
+                next
+              }
+              active && /^[[:space:]]+[a-z][a-z-]*:[[:space:]]*/ { if (rows == 0) bad=1; next }
+              active { bad=1 }
+              END { if (blocks != 1 || active || ended != 1 || rows < 1 || bad) exit 1 }
+            '; then
               eligible=true
             fi
           else
