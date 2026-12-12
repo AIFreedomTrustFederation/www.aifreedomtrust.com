@@ -101,7 +101,10 @@ class UniversalInfrastructureRegistryTests(unittest.TestCase):
             observed = entry["observed"]
             stamp = datetime.fromisoformat(observed["observed_at"].replace("Z", "+00:00"))
             self.assertEqual(stamp.utcoffset(), timezone.utc.utcoffset(None))
+            self.assertLessEqual(stamp, datetime.now(timezone.utc))
             self.assertTrue(observed["evidence"])
+            for url in observed["evidence"]:
+                self.assertRegex(url, r"\Ahttps://github\.com/AIFreedomTrustFederation/www\.aifreedomtrust\.com/actions/runs/[1-9][0-9]*\Z")
             self.assertRegex(observed["evidence_source_commit"], r"^[0-9a-f]{40}$")
             self.assertNotIn("head_commit", observed)
             if entry["kind"] == "dns_zone":
