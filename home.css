@@ -309,3 +309,14 @@ footer.site .footer-legal-links a:focus-visible{outline:3px solid var(--focus);o
 .home .aift-tree-explorer__meta-grid dd{border-bottom:1px solid var(--line)}
 /* The keyboard skip link needs its own contrast surface when focused. */
 .home .skip:focus{background:#0b111c}
+
+/* Two transparent, immediately visible entrances; the main navigation stays intact. */
+.home .home-downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 18px;padding:0;border:0}
+.home .home-download{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:10px 6px;min-height:92px;border:1px solid var(--entrance);border-radius:16px;color:#eef2ff;text-decoration:none;background:transparent}
+.home .home-download--app{--entrance:#c5a7ff}
+.home .home-download--game{--entrance:#62ed96}
+.home .home-download__symbol{font-size:20px;line-height:1;color:var(--entrance)}
+.home .home-download strong{font:600 clamp(14px,2.2vw,19px)/1.25 var(--text);color:var(--entrance)}
+.home .home-download span:not(.home-download__symbol){font-size:clamp(12px,1.8vw,15px);line-height:1.35;overflow-wrap:anywhere}
+.home .home-download:hover,.home .home-download:focus-visible{border-color:#fff;color:#fff}
+.home .home-downloads p{grid-column:1/-1;margin:0;text-align:center;color:#dfe6f7;font-size:12px;line-height:1.4}
