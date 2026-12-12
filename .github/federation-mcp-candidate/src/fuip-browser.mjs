@@ -1,5 +1,6 @@
 // Confidential-client browser authorization candidate. No OIDC or public-client claim.
 import { providerConfig } from './fuip-provider.mjs';
+import {oidcConfig,oidcMetadata,signIdentityToken,validNonce} from './fuip-oidc.mjs';
 import { turnstilePublic, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { sha256Hex, constantTimeEqual, json } from './policy.mjs';
 export const IDENTITY_ORIGIN='https://identity.aifreedomtrust.com';
@@ -7,7 +8,7 @@ const COOKIE='__Host-aift_identity';
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const ID=/^[A-Za-z0-9_-]{1,128}$/;
 const STATE=/^[A-Za-z0-9._~-]{22,256}$/;
-const PARAMS=['response_type','client_id','redirect_uri','scope','state','code_challenge','code_challenge_method','fuip_tenant','fuip_resource'];
+const PARAMS=['response_type','client_id','redirect_uri','scope','state','code_challenge','code_challenge_method','fuip_tenant','fuip_resource','nonce','prompt','response_mode'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const baseHeaders={'cache-control':'no-store','pragma':'no-cache','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','strict-transport-security':'max-age=31536000','permissions-policy':'camera=(), microphone=(), geolocation=()'};
 const input=(name,value)=>'<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';
@@ -36,16 +37,19 @@ async function form(request,allowed){
  const bytes=new Uint8Array(size);let n=0;for(const b of chunks){bytes.set(b,n);n+=b.byteLength;}
  return unique(new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),allowed);
 }
-export function authorizationRequest(values,config){
+export function authorizationRequest(values,config,oidc=null){
  const c=config.clients.find(x=>x.id===values.client_id);
  if(!c||!c.redirect_uris.includes(values.redirect_uri))return null;
  const uri=new URL(values.redirect_uri);
  if(['code','state','iss','error','error_description'].some(k=>uri.searchParams.has(k)))return null;
- const scopes=typeof values.scope==='string'?values.scope.split(' '):[];
+ const requested=typeof values.scope==='string'?values.scope.split(' '):[];
+ const isOidc=requested.includes('openid');
+ if((isOidc&&(!oidc||!validNonce(values.nonce)))||(!isOidc&&(values.nonce!==undefined||values.prompt!==undefined))||(values.response_mode!==undefined&&values.response_mode!=='query')||(values.prompt!==undefined&&!['none','consent','login'].includes(values.prompt))||new Set(requested).size!==requested.length)return null;
+ const scopes=requested.filter(s=>s!=='openid');
  if(values.response_type!=='code'||values.code_challenge_method!=='S256'||!TOKEN.test(values.code_challenge||'')||!STATE.test(values.state||'')||!ID.test(values.fuip_tenant||'')||!ID.test(values.fuip_resource||'')||!scopes.length||scopes.length>32||new Set(scopes).size!==scopes.length||scopes.some(s=>!/^[A-Za-z0-9:_-]{1,100}$/.test(s)))return null;
- return {client:c,redirectUri:values.redirect_uri,state:values.state,scopes,tenant:values.fuip_tenant,resource:values.fuip_resource,challenge:values.code_challenge,values:Object.fromEntries(PARAMS.map(k=>[k,values[k]]))};
+ return {client:c,redirectUri:values.redirect_uri,state:values.state,scopes,tenant:values.fuip_tenant,resource:values.fuip_resource,challenge:values.code_challenge,oidcNonce:isOidc?values.nonce:undefined,prompt:values.prompt,values:Object.fromEntries(PARAMS.filter(k=>values[k]!==undefined).map(k=>[k,values[k]]))};
 }
-const hidden=a=>a?PARAMS.map(k=>input(k,a.values[k])).join(''):'';
+const hidden=a=>a?Object.entries(a.values).map(([k,v])=>input(k,v)).join(''):'';
 const authorizePath=a=>'/oauth/authorize?'+new URLSearchParams(a.values).toString();
 function responseToClient(a,result){
  const uri=new URL(a.redirectUri);for(const [k,v] of Object.entries(result))uri.searchParams.set(k,v);
@@ -63,14 +67,14 @@ function consentPage(a,overview){
  const m=overview.memberships.find(m=>m.client_id===a.client.id&&m.audience===a.client.audience&&m.tenant===a.tenant&&m.resource===a.resource&&m.active===true&&a.scopes.every(s=>m.allowed.includes(s)));
  if(!m)return responseToClient(a,{error:'access_denied'});
  const app=a.client.audience==='aift-cloud'?'Sovereign Cloud':'Booksmith AI';
- return html('Authorize '+app,'<p>Signed in as <strong>'+esc(overview.profile.username)+'</strong>.</p><section><p>Application: '+esc(app)+'</p><p>Tenant: '+esc(a.tenant)+'<br>Resource: '+esc(a.resource)+'</p><p>Requested permissions:</p><ul>'+a.scopes.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></section><form action="/oauth/authorize" method="post">'+hidden(a)+'<button name="action" value="approve">Allow requested access</button><button name="action" value="deny">Deny</button></form><p><a href="/">Manage identity</a></p>',{callbackOrigin:new URL(a.redirectUri).origin});
+ return html('Authorize '+app,'<p>Signed in as <strong>'+esc(overview.profile.username)+'</strong>.</p><section><p>Application: '+esc(app)+'</p><p>Tenant: '+esc(a.tenant)+'<br>Resource: '+esc(a.resource)+'</p><p>Requested permissions:</p>'+(a.oidcNonce?'<p>Share your application-specific identity identifier to sign in.</p>':'')+'<ul>'+a.scopes.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></section><form action="/oauth/authorize" method="post">'+hidden(a)+'<button name="action" value="approve">Allow requested access</button><button name="action" value="deny">Deny</button></form><p><a href="/">Manage identity</a></p>',{callbackOrigin:new URL(a.redirectUri).origin});
 }
 function overviewPage(o){
  const memberships=o.memberships.map(m=>'<section><strong>'+esc(m.audience)+'</strong><p>'+esc(m.tenant)+' / '+esc(m.resource)+' · '+esc(m.role)+' · '+(m.active?'Active':'Disabled')+'</p><p>Consented: '+esc(m.consented.join(', ')||'None')+'</p><form method="post" action="/">'+input('action','revoke')+input('clientId',m.client_id)+'<button>Revoke application access</button></form></section>').join('');
  return html('Federation Identity Center','<p>'+esc(o.profile.username)+' · '+(o.profile.emailVerified?'Verified email':'Email not verified')+'</p><h2>Authorized applications</h2>'+(memberships||'<p>No application memberships.</p>')+'<h2>Active sessions ('+esc(o.activeCount)+')</h2><ul>'+o.sessions.map(s=>'<li>'+esc(s.audience)+(s.current?' · Current session':'')+' · expires '+esc(s.expiresAt)+'</li>').join('')+'</ul>'+(o.truncated?'<p>Showing the first 100 sessions.</p>':'')+'<form method="post" action="/"><label>Confirm password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label><button name="action" value="revoke-others">Sign out other sessions</button><button name="action" value="revoke-all">Sign out everywhere</button></form><form method="post" action="/">'+input('action','logout')+'<button>Sign out</button></form>');
 }
 function oauthError(error,status=400){return json({error},status,{...baseHeaders,...(status===401?{'www-authenticate':'Basic realm="Federation OAuth"'}:{})});}
-async function token(request,config,call){
+async function token(request,config,call,oidc){
  if(request.method!=='POST')return oauthError('invalid_request',405);
  let b;try{b=await form(request,['grant_type','code','redirect_uri','code_verifier','refresh_token']);}catch{return oauthError('invalid_request');}
  const basic=/^Basic ([A-Za-z0-9+/=]{1,512})$/i.exec(request.headers.get('authorization')||'');
@@ -81,7 +85,10 @@ async function token(request,config,call){
  try{
   if(b.grant_type==='authorization_code'){
    if(!b.code||!b.redirect_uri||!b.code_verifier||b.refresh_token)return oauthError('invalid_request');
-   return json(await call('exchange',{clientId:client.id,code:b.code,redirectUri:b.redirect_uri,verifier:b.code_verifier}),200,baseHeaders);
+   const result=await call('exchange',{clientId:client.id,code:b.code,redirectUri:b.redirect_uri,verifier:b.code_verifier,allowOidc:!!oidc});
+   const {oidc_claims,...publicResult}=result;
+   if(oidc_claims)publicResult.id_token=await signIdentityToken(oidc,oidc_claims,client.id);
+   return json(publicResult,200,baseHeaders);
   }
   if(b.grant_type==='refresh_token'){
    if(!b.refresh_token||b.code||b.redirect_uri||b.code_verifier)return oauthError('invalid_request');
@@ -93,7 +100,12 @@ async function token(request,config,call){
 export async function fuipBrowser(request,env,call,verifyLogin){
  const url=new URL(request.url),config=providerConfig(env);
  if(url.origin!==IDENTITY_ORIGIN||env.FUIP_BROWSER_ENABLED!=='true'||!config)return errorPage(503);
- if(url.pathname==='/oauth/token')return token(request,config,call);
+ const oidc=await oidcConfig(env,config);
+ if(['/.well-known/openid-configuration','/oauth/jwks'].includes(url.pathname)){
+  if(!oidc||request.method!=='GET'||url.search)return errorPage(404);
+  return json(url.pathname==='/oauth/jwks'?{keys:[oidc.publicJwk]}:oidcMetadata(),200,baseHeaders);
+ }
+ if(url.pathname==='/oauth/token')return token(request,config,call,oidc);
  if(!['/','/oauth/authorize'].includes(url.pathname))return errorPage(404);
  if(!['GET','POST'].includes(request.method))return errorPage(405);
  if(url.search.length>8192)return errorPage(400);
@@ -104,30 +116,42 @@ export async function fuipBrowser(request,env,call,verifyLogin){
  let b,a;
  try{
   b=request.method==='GET'?unique(url.searchParams,isAuth?PARAMS:[]):await form(request,[...(isAuth?PARAMS:[]),'action','username','password','cf-turnstile-response','clientId']);
-  a=isAuth?authorizationRequest(b,config):null;
+  a=isAuth?authorizationRequest(b,config,oidc):null;
   if(isAuth&&!a)return errorPage(400);
  }catch{return errorPage(400);}
  const cookie=anchorCookie(request),anchor=cookie?await sha256Hex(cookie):'';
  let overview=null;
  if(anchor){try{overview=await call('overview',{anchor});}catch(e){if(e?.code!=='fuip_denied')return errorPage(503);}}
  try{
-  if(request.method==='GET')return !overview?loginPage(env,a):isAuth?consentPage(a,overview):overviewPage(overview);
+  if(request.method==='GET'){
+   if(a?.prompt==='none'){
+    if(!overview)return responseToClient(a,{error:'login_required'});
+    const m=overview.memberships.find(m=>m.client_id===a.client.id&&m.audience===a.client.audience&&m.tenant===a.tenant&&m.resource===a.resource&&m.active===true&&a.scopes.every(s=>m.allowed.includes(s)&&m.consented.includes(s)));
+    if(!m)return responseToClient(a,{error:'consent_required'});
+    const result=await call('authorize',{anchor,clientId:a.client.id,audience:a.client.audience,tenant:a.tenant,resource:a.resource,scopes:a.scopes,challenge:a.challenge,redirectUri:a.redirectUri,oidcNonce:a.oidcNonce});
+    if(!TOKEN.test(result.code))return errorPage(503);
+    return responseToClient(a,{code:result.code});
+   }
+   return !overview||a?.prompt==='login'?loginPage(env,a):isAuth?consentPage(a,overview):overviewPage(overview);
+  }
   if(b.action==='login'){
-   if(overview)return errorPage(409);
+   if(overview&&a?.prompt!=='login')return errorPage(409);
    await verifyLogin(b['cf-turnstile-response']);
    const result=await call('login',{username:b.username,password:b.password});
    if(result.audience!=='aift-identity'||!TOKEN.test(result.token))return errorPage(503);
    const age=Math.min(86400,Math.floor((Date.parse(result.expiresAt)-Date.now())/1000));
    if(!Number.isFinite(age)||age<=0)return errorPage(503);
+   if(overview&&a?.prompt==='login')await call('logout',{anchor});
+   if(a?.prompt==='login')delete a.values.prompt;
    return redirect(a?authorizePath(a):'/',cookieFor(result.token,age));
   }
   if(!overview)return errorPage(403);
   if(isAuth){
    if(b.action==='deny')return responseToClient(a,{error:'access_denied'});
-   if(b.action!=='approve')return errorPage(400);
+   if(b.action!=='approve'||a.prompt==='login'||a.prompt==='none')return errorPage(400);
    const m=overview.memberships.find(m=>m.client_id===a.client.id&&m.audience===a.client.audience&&m.tenant===a.tenant&&m.resource===a.resource&&m.active===true&&a.scopes.every(s=>m.allowed.includes(s)));
    if(!m)return responseToClient(a,{error:'access_denied'});
-   const args={anchor,clientId:a.client.id,audience:a.client.audience,tenant:a.tenant,resource:a.resource,scopes:a.scopes,challenge:a.challenge,redirectUri:a.redirectUri};
+   const args={anchor,clientId:a.client.id,audience:a.client.audience,tenant:a.tenant,resource:a.resource,scopes:a.scopes,challenge:a.challenge,redirectUri:a.redirectUri,oidcNonce:a.oidcNonce};
    // Persist explicit consent only when necessary; an existing narrower grant
    // must not be expanded silently, and repeat approval need not revoke sessions.
    if(!a.scopes.every(s=>m.consented.includes(s)))await call('consent',args);

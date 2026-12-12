@@ -96,7 +96,7 @@ export class FuipProvider{
   if(action==='introspect')return this.grants.introspect(args);
   if(action==='authorize'){
    const c=this._client(args.clientId);
-   return this.grants.issueCode({identitySessionHash:args.anchor,clientId:c.id,audience:c.audience,tenant:args.tenant,resource:args.resource,scopes:args.scopes,challenge:args.challenge,redirectUri:args.redirectUri});
+   return this.grants.issueCode({identitySessionHash:args.anchor,clientId:c.id,audience:c.audience,tenant:args.tenant,resource:args.resource,scopes:args.scopes,challenge:args.challenge,redirectUri:args.redirectUri,oidcNonce:args.oidcNonce});
   }
   return this.storage.transactionSync(()=>{
    if(action==='membership'){

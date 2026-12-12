@@ -71,6 +71,17 @@ test('real SQLite code exchange, independent audience revocation and account rev
   store.revokeApplication(anchor,'aift-cloud');
   assert.equal((await inspect(ct.access_token,'cloud-api','aift-cloud')).active,false);
   assert.equal((await inspect(fresh.access_token,'books-api','aift-booksmith')).active,true);
+  const nonce=randomToken(),oidcCode=await store.issueCode({...cloud,oidcNonce:nonce});
+  const oidcExchange={code:oidcCode.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier};
+  await assert.rejects(()=>store.exchange(oidcExchange));
+  const oidcToken=await store.exchange({...oidcExchange,allowOidc:true});
+  assert.equal(oidcToken.scope,'openid cloud:workspace:read');
+  assert.equal(oidcToken.oidc_claims.nonce,nonce);
+  assert.equal(oidcToken.oidc_claims.subject,ci.subject);
+  assert.equal(oidcToken.oidc_claims.client_id,cloud.clientId);
+  assert.equal(Object.hasOwn(await inspect(oidcToken.access_token,'cloud-api','aift-cloud'),'nonce'),false);
+  const oidcRefresh=await store.refresh({refreshToken:oidcToken.refresh_token,clientId:cloud.clientId});
+  assert.equal(Object.hasOwn(oidcRefresh,'oidc_claims'),false);
   const expired=await store.issueCode(cloud);now+=60001;
   await assert.rejects(()=>store.exchange({code:expired.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier}));
   await account.revokeSessions(identity.token,{password:'a-strong-fixture-password',includeCurrent:true},'aift-identity');

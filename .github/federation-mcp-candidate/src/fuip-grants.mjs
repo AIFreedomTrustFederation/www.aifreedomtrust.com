@@ -62,7 +62,7 @@ export class FuipGrantStore {
     // an identity anchor. Future canonical authentication must issue a separate
     // aift-identity anchor in tokens_v1 after approved authentication.
     return this.sql.exec(
-      `SELECT t.account_id,t.expires_ms FROM tokens_v1 t JOIN accounts_v1 a ON a.id=t.account_id
+      `SELECT t.account_id,t.expires_ms,t.created_at FROM tokens_v1 t JOIN accounts_v1 a ON a.id=t.account_id
        WHERE t.token_hash=? AND t.audience='aift-identity' AND t.hash_alg='sha256'
          AND t.revoked_at IS NULL AND t.expires_ms>? AND a.deleted_at IS NULL
          AND a.email IS NOT NULL AND a.email_verified_at IS NOT NULL`, hash, now).toArray()[0] ?? null;
@@ -81,10 +81,10 @@ export class FuipGrantStore {
     return {role:m.role,client:c.client};
   }
 
-  async issueCode({identitySessionHash, clientId, audience, redirectUri, tenant, resource, scopes, challenge}) {
+  async issueCode({identitySessionHash, clientId, audience, redirectUri, tenant, resource, scopes, challenge, oidcNonce}) {
     const c = this._client(clientId,audience);
     if (!c || typeof redirectUri !== 'string' || !c.client.redirect_uris.includes(redirectUri) ||
-        typeof challenge !== 'string' || !TOKEN.test(challenge)) throw denied();
+        typeof challenge !== 'string' || !TOKEN.test(challenge) || (oidcNonce!==undefined&&(typeof oidcNonce!=='string'||!/^[A-Za-z0-9._~-]{22,256}$/.test(oidcNonce)))) throw denied();
     const code = randomToken(), hash = await sha256Hex(code);
     return this.storage.transactionSync(() => {
       const now = this.clock(), anchor = this._anchor(identitySessionHash,now);
@@ -98,6 +98,7 @@ export class FuipGrantStore {
       const count = this.sql.exec('SELECT count(*) AS n FROM fuip_grants_v1 WHERE account_id=?',anchor.account_id).toArray()[0];
       if (!count || Number(count.n)>=MAX_ROWS) throw denied();
       data.role=membership.role;
+      if(oidcNonce!==undefined)data.oidc_nonce=oidcNonce;
       const expires=Math.min(now+CODE_MS,anchor.expires_ms);
       this.sql.exec('INSERT INTO fuip_grants_v1 VALUES (?,?,?,?,?,?,?,?)',hash,'code',anchor.account_id,identitySessionHash,audience,clientId,JSON.stringify(data),expires);
       return {code,expires_at_ms:expires};
@@ -117,10 +118,10 @@ export class FuipGrantStore {
     if(!count||Number(count.n)>=2048) throw denied();
     this.sql.exec('INSERT INTO fuip_grants_v1 VALUES (?,?,?,?,?,?,?,?)',tokenHash,'access',row.account_id,row.anchor_hash,row.audience,row.client_id,JSON.stringify(data),expires);
     this.sql.exec('INSERT INTO fuip_refresh_v1 VALUES (?,?,?,?,?,?,?,0)',refreshHash,row.account_id,row.anchor_hash,row.audience,row.client_id,JSON.stringify(data),anchor.expires_ms);
-    return {access_token:token,refresh_token:refresh,token_type:'Bearer',audience:row.audience,expires_in:Math.floor((expires-now)/1000)};
+    return {access_token:token,refresh_token:refresh,token_type:'Bearer',audience:row.audience,expires_in:Math.floor((expires-now)/1000),scope:[...(data.oidc===true?['openid']:[]),...data.scopes].join(' ')};
   }
 
-  async exchange({code,clientId,redirectUri,verifier}) {
+  async exchange({code,clientId,redirectUri,verifier,allowOidc=false}) {
     if (typeof code !== 'string' || !TOKEN.test(code) || typeof verifier !== 'string' || !VERIFIER.test(verifier)) throw invalid();
     const hash=await sha256Hex(code);
     const challenge=b64urlEncode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
@@ -140,12 +141,20 @@ export class FuipGrantStore {
           data.client_id!==row.client_id || data.audience!==row.audience ||
           data.redirect_uri!==redirectUri || data.challenge!==challenge) throw invalid();
       const membership=this._membership(data,data.role);
-      if (!membership || !membership.client.redirect_uris.includes(redirectUri)) throw invalid();
+      if (!membership || !membership.client.redirect_uris.includes(redirectUri) || (data.oidc_nonce!==undefined&&allowOidc!==true)) throw invalid();
       data.session_id=randomToken();
       this.sql.exec("DELETE FROM fuip_grants_v1 WHERE token_hash=? AND kind='code'",hash);
       this.sql.exec('INSERT INTO fuip_replay_v1 VALUES (?,?,?,?,?,?)',hash,row.account_id,row.audience,row.client_id,JSON.stringify({challenge,redirect_uri:redirectUri,session_id:data.session_id}),anchor.expires_ms);
       delete data.challenge; delete data.redirect_uri;
-      return this._mint(row,data,anchor,now,token,tokenHash,refresh,refreshHash);
+      const nonce=data.oidc_nonce;delete data.oidc_nonce;
+      if(nonce!==undefined)data.oidc=true;
+      const minted=this._mint(row,data,anchor,now,token,tokenHash,refresh,refreshHash);
+      if(nonce!==undefined){
+        const subject=this._pairwise(row.account_id,row.audience),authTime=Math.floor(Date.parse(anchor.created_at)/1000);
+        if(!subject||!Number.isSafeInteger(authTime)||authTime>Math.floor(now/1000))throw invalid();
+        minted.oidc_claims={issuer:this.registry.issuer,subject,client_id:row.client_id,nonce,auth_time:authTime,issued_at:Math.floor(now/1000),expires_at:Math.floor(Math.min(now+ACCESS_MS,anchor.expires_ms)/1000)};
+      }
+      return minted;
     });
     if(!result)throw invalid(); // revoke commits before reporting replay
     return result;
@@ -169,6 +178,16 @@ export class FuipGrantStore {
     return result;
   }
 
+  _pairwise(accountId,audience){
+      let pair=this.sql.exec('SELECT subject FROM fuip_subjects_v1 WHERE account_id=? AND audience=?',accountId,audience).toArray()[0];
+      if(!pair){
+        this.sql.exec('INSERT INTO fuip_subjects_v1(account_id,audience,subject) VALUES (?,?,?)',accountId,audience,randomToken());
+        pair=this.sql.exec('SELECT subject FROM fuip_subjects_v1 WHERE account_id=? AND audience=?',accountId,audience).toArray()[0];
+      }
+      return pair&&TOKEN.test(pair.subject)?pair.subject:null;
+
+  }
+
   // resourceServerId must be supplied by a separately authenticated service
   // channel. This module is not itself client authentication or an HTTP handler.
   async introspect({token,resourceServerId,audience}) {
@@ -183,14 +202,10 @@ export class FuipGrantStore {
           data.client_id!==row.client_id || data.audience!==row.audience) return {active:false};
       const membership=this._membership(data,data.role);
       if (!membership || membership.client.resource_server!==resourceServerId) return {active:false};
-      let pair=this.sql.exec('SELECT subject FROM fuip_subjects_v1 WHERE account_id=? AND audience=?',row.account_id,row.audience).toArray()[0];
-      if(!pair){
-        this.sql.exec('INSERT INTO fuip_subjects_v1(account_id,audience,subject) VALUES (?,?,?)',row.account_id,row.audience,randomToken());
-        pair=this.sql.exec('SELECT subject FROM fuip_subjects_v1 WHERE account_id=? AND audience=?',row.account_id,row.audience).toArray()[0];
-      }
-      if(!pair||!TOKEN.test(pair.subject))return {active:false};
+      const subject=this._pairwise(row.account_id,row.audience);
+      if(!subject)return {active:false};
       // Explicit response allowlist; internal account identifiers remain provider-only.
-      return {active:true,issuer:this.registry.issuer,subject:pair.subject,client_id:data.client_id,audience:data.audience,tenant:data.tenant,resource:data.resource,scopes:data.scopes,role:data.role,session_id:data.session_id,grant_id:data.grant_id,issued_at:data.issued_at,expires_at:Math.floor(row.expires_ms/1000)};
+      return {active:true,issuer:this.registry.issuer,subject,client_id:data.client_id,audience:data.audience,tenant:data.tenant,resource:data.resource,scopes:data.scopes,role:data.role,session_id:data.session_id,grant_id:data.grant_id,issued_at:data.issued_at,expires_at:Math.floor(row.expires_ms/1000)};
     });
   }
 
