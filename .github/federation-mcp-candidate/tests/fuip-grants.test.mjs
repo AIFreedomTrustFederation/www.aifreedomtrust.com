@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { AccountsLogic } from '../src/accounts.mjs';
 import { TestEmailSender } from '../src/email.mjs';
 import { FuipGrantStore } from '../src/fuip-grants.mjs';
+import { FuipProvider, providerConfig, fuipHttp } from '../src/fuip-provider.mjs';
 import { sha256Hex, randomToken, b64urlEncode } from '../src/policy.mjs';
 
 test('real SQLite code exchange, independent audience revocation and account revocation',async()=>{
@@ -18,9 +19,10 @@ test('real SQLite code exchange, independent audience revocation and account rev
   const legacy=await account.login({username:'fuip-member',password:'a-strong-fixture-password'});
   const subject=legacy.accountId;
   const legacyHash=await sha256Hex(legacy.token);
-  // Fixture inserts the dedicated anchor directly; actual identity issuance is NOT implemented.
-  const anchor=await sha256Hex(randomToken());
-  storage.sql.exec('INSERT INTO tokens_v1(token_hash,account_id,audience,scopes,created_at,expires_ms,hash_alg) VALUES(?,?,?,?,?,?,?)',anchor,subject,'aift-identity','[]',new Date(now).toISOString(),now+3600000,'sha256');
+  const identity=await account.login({username:'fuip-member',password:'a-strong-fixture-password'},'203.0.113.7',true);
+  assert.equal(identity.accountId,subject);assert.equal(identity.audience,'aift-identity');
+  await assert.rejects(()=>account.authorize(identity.token));
+  const anchor=await sha256Hex(identity.token);
   const applications=[{audience:'aift-cloud',enabled:true,roles:{member:['cloud:workspace:read']}},{audience:'aift-booksmith',enabled:true,roles:{member:['booksmith:read']}}];
   const registry={schema:'aift.fuip.authorization.v1',status:'active',issuer_commissioned:true,issuer:'https://identity.aifreedomtrust.com',applications};
   const clients=[{id:'cloud-web',audience:'aift-cloud',resource_server:'cloud-api',redirect_uris:['https://cloud.example.test/callback']},{id:'books-web',audience:'aift-booksmith',resource_server:'books-api',redirect_uris:['https://books.example.test/callback']}];
@@ -42,7 +44,6 @@ test('real SQLite code exchange, independent audience revocation and account rev
   await assert.rejects(()=>store.exchange({code:c.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier:'z'.repeat(64)}));
   const ct=await store.exchange({code:c.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier});
   const bt=await store.exchange({code:b.code,clientId:books.clientId,redirectUri:books.redirectUri,verifier});
-  await assert.rejects(()=>store.exchange({code:c.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier}));
   await assert.rejects(()=>account.authorize(ct.access_token));
   const inspect=(token,resourceServerId,audience)=>store.introspect({token,resourceServerId,audience});
   const ci=await inspect(ct.access_token,'cloud-api','aift-cloud');
@@ -53,13 +54,92 @@ test('real SQLite code exchange, independent audience revocation and account rev
   consent=false;assert.equal((await inspect(ct.access_token,'cloud-api','aift-cloud')).active,false);consent=true;
   const rows=JSON.stringify(storage.sql.exec('SELECT * FROM fuip_grants_v1').toArray());
   for(const raw of [c.code,b.code,ct.access_token,bt.access_token,verifier])assert.equal(rows.includes(raw),false);
+  await assert.rejects(()=>store.exchange({code:c.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier}));
+  assert.equal((await inspect(ct.access_token,'cloud-api','aift-cloud')).active,false);
+  const rotated=await store.refresh({refreshToken:bt.refresh_token,clientId:books.clientId});
+  assert.equal((await inspect(bt.access_token,'books-api','aift-booksmith')).active,false);
+  assert.equal((await inspect(rotated.access_token,'books-api','aift-booksmith')).active,true);
+  await assert.rejects(()=>store.refresh({refreshToken:bt.refresh_token,clientId:books.clientId}));
+  assert.equal((await inspect(rotated.access_token,'books-api','aift-booksmith')).active,false);
+  const b2=await store.issueCode(books);
+  const fresh=await store.exchange({code:b2.code,clientId:books.clientId,redirectUri:books.redirectUri,verifier});
   store.revokeApplication(anchor,'aift-cloud');
   assert.equal((await inspect(ct.access_token,'cloud-api','aift-cloud')).active,false);
-  assert.equal((await inspect(bt.access_token,'books-api','aift-booksmith')).active,true);
+  assert.equal((await inspect(fresh.access_token,'books-api','aift-booksmith')).active,true);
   const expired=await store.issueCode(cloud);now+=60001;
   await assert.rejects(()=>store.exchange({code:expired.code,clientId:cloud.clientId,redirectUri:cloud.redirectUri,verifier}));
-  await account.revokeSessions(legacy.token,{password:'a-strong-fixture-password',includeCurrent:true});
-  assert.equal((await inspect(bt.access_token,'books-api','aift-booksmith')).active,false);
+  await account.revokeSessions(identity.token,{password:'a-strong-fixture-password',includeCurrent:true},'aift-identity');
+  assert.equal((await inspect(fresh.access_token,'books-api','aift-booksmith')).active,false);
   await assert.rejects(()=>store.issueCode(cloud));
+ }finally{db.close();}
+});
+
+test('HTTP adapter with existing account authority: real login, consent, isolation, emergency revoke and deletion',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const storage={sql:{exec(q,...args){const stmt=db.prepare(q);if(/^SELECT/i.test(q))return {toArray:()=>stmt.all(...args)};stmt.run(...args);return {toArray:()=>[]};}},transactionSync(fn){db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}};
+ try{
+  const mail=new TestEmailSender(), password='a-strong-fixture-password';
+  let now=1700000000000;
+  const account=new AccountsLogic(storage,{clock:()=>now,emailSender:mail,emailBaseUrl:'https://mail.example.test',iterations:100000});
+  const legacy=async (username,email)=>{
+   await account.register({username,password,email},'203.0.113.7');
+   await account.verifyEmail({token:new URL(mail.latest(email).url).hash.split('=')[1]});
+   return account.login({username,password});
+  };
+  const alice=await legacy('fuip-alice','alice@example.test'),bob=await legacy('fuip-bob','bob@example.test');
+  const client={id:'cloud-web',audience:'aift-cloud',resource_server:'cloud-api',redirect_uris:['https://cloud.example.test/callback'],client_secret:randomToken(),resource_secret:randomToken()};
+  const books={...client,id:'books-web',audience:'aift-booksmith',resource_server:'books-api',redirect_uris:['https://books.example.test/callback'],client_secret:randomToken(),resource_secret:randomToken()};
+  const admin=randomToken();
+  const env={FUIP_ENABLED:'true',FUIP_CLIENTS_JSON:JSON.stringify([client,books]),FUIP_ENABLED_AUDIENCES_JSON:JSON.stringify(['aift-cloud','aift-booksmith']),FUIP_MEMBERSHIP_ADMIN_SECRET:admin};
+  assert.equal(providerConfig({}),null);
+  assert.equal(providerConfig({...env,FUIP_MEMBERSHIP_ADMIN_SECRET:client.client_secret}),null);
+  const config=providerConfig(env);assert.ok(config);
+  const provider=new FuipProvider(storage,account,config);
+  let challenges=0;
+  const request=(action,body,bearer='',override=env,origin='https://identity.aifreedomtrust.com')=>fuipHttp(new Request(origin+'/identity/v1/'+action,{method:'POST',headers:{'content-type':'application/json',...(bearer?{authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)}),override,(action,args)=>provider.dispatch(action,args,'203.0.113.7'),async()=>{challenges++;});
+  const call=async(...args)=>(await request(...args)).json();
+  await assert.rejects(()=>call('login',{username:'fuip-alice',password},'',{}));
+  await assert.rejects(()=>call('login',{username:'fuip-alice',password},'',env,'https://booksmith.example.test'));
+  const identity=await call('login',{username:'fuip-alice',password});
+  const other=await call('login',{username:'fuip-bob',password});
+  assert.equal(challenges,2);assert.equal(identity.accountId,alice.accountId);assert.equal(identity.audience,'aift-identity');
+  await assert.rejects(()=>account.authorize(identity.token));
+  const membership={subject:alice.accountId,clientId:client.id,tenant:'tenant-1',resource:'workspace-1',role:'member',allowed:['cloud:workspace:read'],active:true};
+  await assert.rejects(()=>call('membership',membership,identity.token));
+  await call('membership',membership,admin);
+  await call('membership',{...membership,clientId:books.id,allowed:['booksmith:read']},admin);
+  const verifier='x'.repeat(64),challenge=b64urlEncode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+  const grant={clientId:client.id,tenant:'tenant-1',resource:'workspace-1',scopes:['cloud:workspace:read'],redirectUri:client.redirect_uris[0],challenge};
+  await assert.rejects(()=>call('authorize',grant,identity.token));
+  await assert.rejects(()=>call('consent',grant,other.token));
+  await assert.rejects(()=>call('consent',{...grant,scopes:['cloud:compute:execute']},identity.token));
+  await call('consent',grant,identity.token);
+  const bookGrant={...grant,clientId:books.id,scopes:['booksmith:read'],redirectUri:books.redirect_uris[0]};
+  await call('consent',bookGrant,identity.token);
+  const code=await call('authorize',grant,identity.token),bookCode=await call('authorize',bookGrant,identity.token);
+  const exchange={clientId:client.id,code:code.code,redirectUri:grant.redirectUri,verifier};
+  await assert.rejects(()=>call('exchange',exchange,books.client_secret));
+  const cloud=await call('exchange',exchange,client.client_secret);
+  const book=await call('exchange',{clientId:books.id,code:bookCode.code,redirectUri:bookGrant.redirectUri,verifier},books.client_secret);
+  const inspect=(token,c)=>call('introspect',{token,resourceServerId:c.resource_server},c.resource_secret);
+  assert.equal((await inspect(cloud.access_token,client)).active,true);
+  assert.equal((await inspect(cloud.access_token,books)).active,false);
+  await assert.rejects(()=>call('introspect',{token:cloud.access_token,resourceServerId:client.resource_server},books.resource_secret));
+  assert.equal((await inspect(book.access_token,books)).active,true);
+  await call('revoke',{clientId:client.id},identity.token);
+  assert.equal((await inspect(cloud.access_token,client)).active,false);
+  assert.equal((await inspect(book.access_token,books)).active,true);
+  await assert.rejects(()=>call('authorize',grant,identity.token));
+  const memberships=await call('memberships',{},other.token);assert.deepEqual(memberships.memberships,[]);
+  await assert.rejects(()=>call('revoke-all',{password:'wrong-password'},identity.token));
+  await call('revoke-all',{password},identity.token);
+  assert.equal((await inspect(book.access_token,books)).active,false);
+  await assert.rejects(()=>account.authorize(alice.token));
+  assert.equal((await account.authorize(bob.token)).accountId,bob.accountId);
+  const relogin=await account.login({username:'fuip-alice',password});
+  await account.delete(relogin.token,{password});
+  for(const table of ['fuip_grants_v1','fuip_refresh_v1','fuip_replay_v1','fuip_memberships_v1']){
+   assert.equal(storage.sql.exec(`SELECT count(*) AS n FROM ${table} WHERE account_id=?`,alice.accountId).toArray()[0].n,0);
+  }
  }finally{db.close();}
 });

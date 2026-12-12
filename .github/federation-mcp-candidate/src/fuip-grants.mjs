@@ -28,6 +28,15 @@ export class FuipGrantStore {
       client_id TEXT NOT NULL, data TEXT NOT NULL, expires_ms INTEGER NOT NULL)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS fuip_grants_account_v1 ON fuip_grants_v1(account_id,audience)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS fuip_grants_expiry_v1 ON fuip_grants_v1(expires_ms)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS fuip_replay_v1 (
+      token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, audience TEXT NOT NULL,
+      client_id TEXT NOT NULL, data TEXT NOT NULL, expires_ms INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS fuip_refresh_v1 (
+      token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, anchor_hash TEXT NOT NULL,
+      audience TEXT NOT NULL, client_id TEXT NOT NULL, data TEXT NOT NULL,
+      expires_ms INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS fuip_refresh_account_v1 ON fuip_refresh_v1(account_id,audience)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS fuip_replay_account_v1 ON fuip_replay_v1(account_id,audience)');
   }
 
   _client(clientId, audience) {
@@ -59,10 +68,10 @@ export class FuipGrantStore {
     const c = this._client(data.client_id, data.audience);
     if (!c || !exact(data.subject) || !exact(data.tenant) || !exact(data.resource) || !list(data.scopes) ||
         typeof this.readMembership !== 'function') return null;
-    const m = this.readMembership({subject:data.subject,audience:data.audience,tenant:data.tenant,resource:data.resource});
+    const m = this.readMembership({subject:data.subject,audience:data.audience,tenant:data.tenant,resource:data.resource,client_id:data.client_id});
     if (!m || m.active !== true || m.subject !== data.subject || m.audience !== data.audience ||
         m.tenant !== data.tenant || m.resource !== data.resource || m.resource_tenant !== data.tenant ||
-        (role !== undefined && m.role !== role) || !Object.hasOwn(c.app.roles, m.role) ||
+        (role !== undefined && m.role !== role) || !c.app.roles || !Object.hasOwn(c.app.roles, m.role) ||
         !list(m.allowed_scopes) || !list(m.consented_scopes) ||
         !data.scopes.every(s => c.app.roles[m.role].includes(s) && m.allowed_scopes.includes(s) && m.consented_scopes.includes(s))) return null;
     return {role:m.role,client:c.client};
@@ -80,6 +89,8 @@ export class FuipGrantStore {
       const membership = this._membership(data);
       if (!membership) throw denied();
       this.sql.exec('DELETE FROM fuip_grants_v1 WHERE expires_ms<=?',now);
+      this.sql.exec('DELETE FROM fuip_replay_v1 WHERE expires_ms<=?',now);
+      this.sql.exec('DELETE FROM fuip_refresh_v1 WHERE expires_ms<=?',now);
       const count = this.sql.exec('SELECT count(*) AS n FROM fuip_grants_v1 WHERE account_id=?',anchor.account_id).toArray()[0];
       if (!count || Number(count.n)>=MAX_ROWS) throw denied();
       data.role=membership.role;
@@ -89,29 +100,69 @@ export class FuipGrantStore {
     });
   }
 
+  _revokeFamily(accountId,audience,family) {
+    for(const table of ['fuip_grants_v1','fuip_refresh_v1','fuip_replay_v1'])
+      this.sql.exec(`DELETE FROM ${table} WHERE account_id=? AND audience=? AND json_extract(data,'$.session_id')=?`,accountId,audience,family);
+  }
+
+  _mint(row,data,anchor,now,token,tokenHash,refresh,refreshHash) {
+    const expires=Math.min(now+ACCESS_MS,anchor.expires_ms);
+    if(expires-now<1000) throw invalid();
+    data.issued_at=Math.floor(now/1000); data.grant_id=randomToken();
+    const count=this.sql.exec('SELECT count(*) AS n FROM fuip_refresh_v1 WHERE account_id=?',row.account_id).toArray()[0];
+    if(!count||Number(count.n)>=2048) throw denied();
+    this.sql.exec('INSERT INTO fuip_grants_v1 VALUES (?,?,?,?,?,?,?,?)',tokenHash,'access',row.account_id,row.anchor_hash,row.audience,row.client_id,JSON.stringify(data),expires);
+    this.sql.exec('INSERT INTO fuip_refresh_v1 VALUES (?,?,?,?,?,?,?,0)',refreshHash,row.account_id,row.anchor_hash,row.audience,row.client_id,JSON.stringify(data),anchor.expires_ms);
+    return {access_token:token,refresh_token:refresh,token_type:'Bearer',audience:row.audience,expires_in:Math.floor((expires-now)/1000)};
+  }
+
   async exchange({code,clientId,redirectUri,verifier}) {
     if (typeof code !== 'string' || !TOKEN.test(code) || typeof verifier !== 'string' || !VERIFIER.test(verifier)) throw invalid();
     const hash=await sha256Hex(code);
     const challenge=b64urlEncode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
-    const token=randomToken(), tokenHash=await sha256Hex(token);
-    return this.storage.transactionSync(() => {
+    const token=randomToken(), tokenHash=await sha256Hex(token), refresh=randomToken(), refreshHash=await sha256Hex(refresh);
+    const result=this.storage.transactionSync(() => {
       const now=this.clock();
+      const replay=this.sql.exec('SELECT * FROM fuip_replay_v1 WHERE token_hash=?',hash).toArray()[0];
+      if(replay&&replay.expires_ms>now&&replay.client_id===clientId){
+        const d=JSON.parse(replay.data);
+        if(d.challenge===challenge&&d.redirect_uri===redirectUri)this._revokeFamily(replay.account_id,replay.audience,d.session_id);
+        return null;
+      }
       const row=this.sql.exec("SELECT * FROM fuip_grants_v1 WHERE token_hash=? AND kind='code'",hash).toArray()[0];
       if (!row || row.expires_ms<=now || row.client_id!==clientId) throw invalid();
-      const data=JSON.parse(row.data);
-      const anchor=this._anchor(row.anchor_hash,now);
+      const data=JSON.parse(row.data), anchor=this._anchor(row.anchor_hash,now);
       if (!anchor || anchor.account_id!==row.account_id || data.subject!==row.account_id ||
           data.client_id!==row.client_id || data.audience!==row.audience ||
           data.redirect_uri!==redirectUri || data.challenge!==challenge) throw invalid();
       const membership=this._membership(data,data.role);
       if (!membership || !membership.client.redirect_uris.includes(redirectUri)) throw invalid();
-      const expires=Math.min(now+ACCESS_MS,anchor.expires_ms);
-      delete data.challenge; delete data.redirect_uri;
-      data.issued_at=Math.floor(now/1000); data.grant_id=randomToken(); data.session_id=randomToken();
+      data.session_id=randomToken();
       this.sql.exec("DELETE FROM fuip_grants_v1 WHERE token_hash=? AND kind='code'",hash);
-      this.sql.exec('INSERT INTO fuip_grants_v1 VALUES (?,?,?,?,?,?,?,?)',tokenHash,'access',row.account_id,row.anchor_hash,row.audience,row.client_id,JSON.stringify(data),expires);
-      return {access_token:token,token_type:'Bearer',audience:row.audience,expires_in:Math.floor((expires-now)/1000)};
+      this.sql.exec('INSERT INTO fuip_replay_v1 VALUES (?,?,?,?,?,?)',hash,row.account_id,row.audience,row.client_id,JSON.stringify({challenge,redirect_uri:redirectUri,session_id:data.session_id}),anchor.expires_ms);
+      delete data.challenge; delete data.redirect_uri;
+      return this._mint(row,data,anchor,now,token,tokenHash,refresh,refreshHash);
     });
+    if(!result)throw invalid(); // revoke commits before reporting replay
+    return result;
+  }
+
+  async refresh({refreshToken,clientId}) {
+    if(typeof refreshToken!=='string'||!TOKEN.test(refreshToken))throw invalid();
+    const hash=await sha256Hex(refreshToken), token=randomToken(), tokenHash=await sha256Hex(token), refresh=randomToken(), refreshHash=await sha256Hex(refresh);
+    const result=this.storage.transactionSync(()=>{
+      const now=this.clock(),row=this.sql.exec('SELECT * FROM fuip_refresh_v1 WHERE token_hash=?',hash).toArray()[0];
+      if(!row||row.client_id!==clientId||row.expires_ms<=now)throw invalid();
+      const data=JSON.parse(row.data);
+      if(row.used===1){this._revokeFamily(row.account_id,row.audience,data.session_id);return null;}
+      const anchor=this._anchor(row.anchor_hash,now);
+      if(!anchor||anchor.account_id!==row.account_id||data.subject!==row.account_id||data.client_id!==row.client_id||data.audience!==row.audience||!this._membership(data,data.role))throw invalid();
+      this.sql.exec('UPDATE fuip_refresh_v1 SET used=1 WHERE token_hash=?',hash);
+      this.sql.exec("DELETE FROM fuip_grants_v1 WHERE account_id=? AND audience=? AND kind='access' AND json_extract(data,'$.session_id')=?",row.account_id,row.audience,data.session_id);
+      return this._mint(row,data,anchor,now,token,tokenHash,refresh,refreshHash);
+    });
+    if(!result)throw invalid();
+    return result;
   }
 
   // resourceServerId must be supplied by a separately authenticated service
@@ -137,7 +188,7 @@ export class FuipGrantStore {
     return this.storage.transactionSync(() => {
       const anchor=this._anchor(identitySessionHash,this.clock());
       if (!anchor || !exact(audience) || audience==='aift-mcp') throw denied();
-      this.sql.exec('DELETE FROM fuip_grants_v1 WHERE account_id=? AND audience=?',anchor.account_id,audience);
+      for(const table of ['fuip_grants_v1','fuip_refresh_v1','fuip_replay_v1']) this.sql.exec(`DELETE FROM ${table} WHERE account_id=? AND audience=?`,anchor.account_id,audience);
       return {revoked:true};
     });
   }

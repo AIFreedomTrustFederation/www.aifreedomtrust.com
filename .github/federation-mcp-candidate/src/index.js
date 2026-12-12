@@ -31,6 +31,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
 import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
+import { FuipProvider, providerConfig, fuipHttp } from './fuip-provider.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
@@ -162,6 +163,11 @@ async function route(request, env) {
       identity: { turnstile: turnstilePublic(env).state },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
+  }
+
+  if (path.startsWith('/identity/v1/')) {
+    return fuipHttp(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
+      body=>verifyTurnstile(env,{token:body.turnstileToken,action:'login',ip:clientIp(request)}));
   }
 
   if (path.startsWith('/accounts/v1/')) {
@@ -296,6 +302,8 @@ export class AccountStore extends DurableObject {
       emailSender: buildGatedEmailSender(env),
       emailBaseUrl: env.EMAIL_PUBLIC_BASE_URL || '',
     });
+    const config=providerConfig(env);
+    this.fuip=config?new FuipProvider(ctx.storage,this.logic,config):null;
   }
 
   async fetch(req) {
@@ -305,6 +313,10 @@ export class AccountStore extends DurableObject {
       switch (method) {
         case 'register': return json(await this.logic.register(args, args?.ip));
         case 'login': return json(await this.logic.login(args, args?.ip));
+        case 'fuip': {
+          if(!this.fuip)throw new PolicyError(503,'fuip_unavailable','identity provider unavailable');
+          return json(await this.fuip.dispatch(args.action,args.args,args.ip));
+        }
         case 'resendVerification': return json(await this.logic.resendVerification(args, args?.ip));
         case 'forgotPassword': return json(await this.logic.forgotPassword(args, args?.ip));
         case 'verifyEmail': return json(await this.logic.verifyEmail(args));
