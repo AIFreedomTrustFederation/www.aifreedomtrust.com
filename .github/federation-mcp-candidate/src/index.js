@@ -31,6 +31,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
 import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
+import { FuipProvider, providerConfig, fuipHttp } from './fuip-provider.mjs';
+import { fuipBrowser, IDENTITY_ORIGIN } from './fuip-browser.mjs';
+import { runFederationRp } from './fuip-rp.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
@@ -127,6 +130,25 @@ async function route(request, env) {
     }
     return json(errBody('https_required', 'HTTPS is required'), 400);
   }
+  // Identity hostname never falls through to the legacy Booksmith UI/routes.
+  if (url.origin === IDENTITY_ORIGIN && !path.startsWith('/identity/v1/')) {
+    return fuipBrowser(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
+      token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)}));
+  }
+  if (['/federation/booksmith','/federation/booksmith/callback'].includes(path)) {
+    const provider=providerConfig(env),c=provider?.booksmithClient;
+    const call=(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)});
+    const verify=token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)});
+    return runFederationRp(request,c?{enabled:true,origin:'https://booksmith.aifreedomtrust.com',path:'/federation/booksmith',redirectUri:'https://booksmith.aifreedomtrust.com/federation/booksmith/callback',title:'Booksmith AI — Federation sign-in',clientId:c.id,clientSecret:c.client_secret,resourceServerId:c.resource_server,resourceSecret:c.resource_secret,sessionKey:env.FUIP_BOOKSMITH_SESSION_KEY,audience:'aift-booksmith',tenant:'self',resource:'workspace',scope:'booksmith:read'}:null,
+      req=>new URL(req.url).pathname.startsWith('/identity/v1/')?fuipHttp(req,env,call,body=>verify(body.turnstileToken)):fuipBrowser(req,env,call,verify),
+      async ({access,subject})=>{
+        const auth=await call('booksmith-resource',{access,subject});
+        const result=await callWorkspace(env,auth.accountId,'invoke',{tool:'booksmith.list_books',arguments:{},scopes:auth.scopes});
+        const books=result.structuredContent?.books;
+        if(!Array.isArray(books))throw new Error('Booksmith resource unavailable');
+        return books.length?books.slice(0,500).map(book=>String(book.title||book.slug||'Untitled')):['Your private library is empty.'];
+      });
+  }
   const assetPath = path === '/login' ? '/' : path;
   if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
     const asset = UI_ASSETS[assetPath];
@@ -162,6 +184,11 @@ async function route(request, env) {
       identity: { turnstile: turnstilePublic(env).state },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
+  }
+
+  if (path.startsWith('/identity/v1/')) {
+    return fuipHttp(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
+      body=>verifyTurnstile(env,{token:body.turnstileToken,action:'login',ip:clientIp(request)}));
   }
 
   if (path.startsWith('/accounts/v1/')) {
@@ -296,6 +323,8 @@ export class AccountStore extends DurableObject {
       emailSender: buildGatedEmailSender(env),
       emailBaseUrl: env.EMAIL_PUBLIC_BASE_URL || '',
     });
+    const config=providerConfig(env);
+    this.fuip=config?new FuipProvider(ctx.storage,this.logic,config):null;
   }
 
   async fetch(req) {
@@ -305,6 +334,10 @@ export class AccountStore extends DurableObject {
       switch (method) {
         case 'register': return json(await this.logic.register(args, args?.ip));
         case 'login': return json(await this.logic.login(args, args?.ip));
+        case 'fuip': {
+          if(!this.fuip)throw new PolicyError(503,'fuip_unavailable','identity provider unavailable');
+          return json(await this.fuip.dispatch(args.action,args.args,args.ip));
+        }
         case 'resendVerification': return json(await this.logic.resendVerification(args, args?.ip));
         case 'forgotPassword': return json(await this.logic.forgotPassword(args, args?.ip));
         case 'verifyEmail': return json(await this.logic.verifyEmail(args));

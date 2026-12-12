@@ -17,6 +17,7 @@ function stripTrailingSlashes(value) {
 //   service/audience never works here.
 // * Failed logins lock the account name for a bounded window.
 // * Registration is rate-limited per source IP per hour.
+import { purgeFuipAccount, pruneFuipRetention } from './fuip-retention.mjs';
 import {
   PolicyError, errBody, sha256Hex, passwordHash, randomToken, constantTimeEqual,
   validateUsername, validatePassword, nowIso, AUDIENCE, DEFAULT_SCOPES, TOKEN_TTL_MS,
@@ -198,6 +199,7 @@ export class AccountsLogic {
     this._ensureColumn('accounts_v1', 'email', 'email TEXT');
     this._ensureColumn('accounts_v1', 'email_verified_at', 'email_verified_at TEXT');
     this.sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_v1_email_unique ON accounts_v1(email) WHERE email IS NOT NULL');
+    pruneFuipRetention(this.sql, this.clock());
   }
 
   _ensureColumn(table, column, ddl) {
@@ -334,7 +336,7 @@ export class AccountsLogic {
     return { ...GENERIC_REGISTRATION };
   }
 
-  async login({ username, password }, ip = 'unknown') {
+  async login({ username, password }, ip = 'unknown', identity = false) {
     if (typeof username !== 'string' || typeof password !== 'string' || password.length > 1024) {
       throw new PolicyError(400, 'invalid_credentials', 'username and password are required');
     }
@@ -379,11 +381,11 @@ export class AccountsLogic {
       }
       // New accounts are unusable until the address in their verification link
       // is confirmed. Legacy accounts with no email keep the original path.
-      if (current.email && !current.email_verified_at) return { unverified: true };
+      if ((identity && (!current.email || !current.email_verified_at)) || (current.email && !current.email_verified_at)) return { unverified: true };
       this.sql.exec('DELETE FROM login_failures_v1 WHERE username = ?', username);
-      const expiresMs = now + this.ttlMs;
+      const expiresMs = now + (identity ? Math.min(this.ttlMs, TOKEN_TTL_MS) : this.ttlMs);
       this.sql.exec('INSERT INTO tokens_v1(token_hash, account_id, audience, scopes, created_at, expires_ms, hash_alg) VALUES(?,?,?,?,?,?,?)',
-        tokenHash, current.id, AUDIENCE, JSON.stringify([...DEFAULT_SCOPES]), nowIso(now), expiresMs, TOKEN_HASH_ALG);
+        tokenHash, current.id, identity ? 'aift-identity' : AUDIENCE, JSON.stringify(identity ? [] : [...DEFAULT_SCOPES]), nowIso(now), expiresMs, TOKEN_HASH_ALG);
       return { expiresMs };
     });
     if (outcome.locked) throw lockedError();
@@ -391,7 +393,7 @@ export class AccountsLogic {
     if (outcome.unverified) throw new PolicyError(403, 'email_not_verified',
       'Check your email to finish creating your account. If the link already arrived, open it; you can also request a new one.');
     return {
-      token, tokenKind: 'bearer', audience: AUDIENCE, scopes: [...DEFAULT_SCOPES],
+      token, tokenKind: 'bearer', audience: identity ? 'aift-identity' : AUDIENCE, scopes: identity ? [] : [...DEFAULT_SCOPES],
       accountId: account.id, username: account.username, expiresAt: nowIso(outcome.expiresMs),
     };
   }
@@ -408,12 +410,13 @@ export class AccountsLogic {
     return this._authorizeHash(tokenHash);
   }
 
-  _authorizeHash(tokenHash, now = this.clock()) {
+  _authorizeHash(tokenHash, now = this.clock(), expectedAudience = AUDIENCE) {
     const row = this.sql.exec(
-      'SELECT t.account_id, t.audience, t.scopes, t.expires_ms, t.revoked_at, t.hash_alg, a.username, a.deleted_at, a.salt, a.password_hash, a.iterations FROM tokens_v1 t JOIN accounts_v1 a ON a.id = t.account_id WHERE t.token_hash = ?',
+      'SELECT t.account_id, t.audience, t.scopes, t.expires_ms, t.revoked_at, t.hash_alg, a.username, a.deleted_at, a.salt, a.password_hash, a.iterations, a.email, a.email_verified_at FROM tokens_v1 t JOIN accounts_v1 a ON a.id = t.account_id WHERE t.token_hash = ?',
       tokenHash).toArray()[0];
     if (!row || row.hash_alg !== TOKEN_HASH_ALG) throw new PolicyError(401, 'invalid_token', 'unknown or malformed token');
-    if (row.audience !== AUDIENCE) throw new PolicyError(401, 'invalid_audience', 'token was issued for a different audience');
+    if (row.audience !== expectedAudience) throw new PolicyError(401, 'invalid_audience', 'token was issued for a different audience');
+    if (expectedAudience === 'aift-identity' && (!row.email || !row.email_verified_at)) throw new PolicyError(403, 'email_not_verified', 'verified email is required');
     if (row.expires_ms <= now) throw new PolicyError(401, 'token_expired', 'this token has expired; sign in again');
     if (row.deleted_at) throw new PolicyError(401, 'account_deleted', 'this account no longer exists');
     if (row.revoked_at) throw new PolicyError(401, 'token_revoked', 'this token has been revoked; sign in again');
@@ -449,7 +452,7 @@ export class AccountsLogic {
   // Reserve a bounded attempt before hashing. Containment has a separate per-session
   // budget so a stolen bearer cannot lock out revocation from another session.
   // Password changes and account deletion retain the shared account-wide budget.
-  async _passwordProof(bearer, password, containment = false) {
+  async _passwordProof(bearer, password, containment = false, expectedAudience = AUDIENCE) {
     if (typeof bearer !== 'string' || !/^[A-Za-z0-9_-]{32,86}$/.test(bearer)) {
       throw new PolicyError(401, 'invalid_token', 'a valid bearer token is required');
     }
@@ -458,7 +461,7 @@ export class AccountsLogic {
     }
     const tokenHash = await sha256Hex(bearer);
     const snapshot = this.storage.transactionSync(() => {
-      const auth = this._authorizeHash(tokenHash);
+      const auth = this._authorizeHash(tokenHash, this.clock(), expectedAudience);
       const now = this.clock();
       const row = containment
         ? this.sql.exec('SELECT window_start_ms, n FROM session_containment_attempts_v1 WHERE token_hash = ?', tokenHash).toArray()[0]
@@ -483,12 +486,12 @@ export class AccountsLogic {
     if (!constantTimeEqual(hash, account.password_hash)) {
       throw new PolicyError(401, 'invalid_password', 'password does not match');
     }
-    return { tokenHash, auth, account };
+    return { tokenHash, auth, account, expectedAudience };
   }
 
   // Must run inside the same synchronous transaction as the mutation.
   _recheckPasswordProof(proof) {
-    const auth = this._authorizeHash(proof.tokenHash);
+    const auth = this._authorizeHash(proof.tokenHash, this.clock(), proof.expectedAudience || AUDIENCE);
     const current = this._account(auth.username);
     const old = proof.account;
     if (!current || current.deleted_at || auth.accountId !== proof.auth.accountId ||
@@ -517,9 +520,9 @@ export class AccountsLogic {
     });
   }
 
-  async revokeSessions(bearer, { password, includeCurrent = false }) {
+  async revokeSessions(bearer, { password, includeCurrent = false }, expectedAudience = AUDIENCE) {
     if (typeof includeCurrent !== 'boolean') throw new PolicyError(400, 'invalid_arguments', 'includeCurrent must be boolean');
-    const proof = await this._passwordProof(bearer, password, true);
+    const proof = await this._passwordProof(bearer, password, true, expectedAudience);
     return this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
       const now = nowIso(this.clock());
@@ -865,6 +868,7 @@ export class AccountsLogic {
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
+      purgeFuipAccount(this.sql, auth.accountId);
       return { deleted: true, accountId: auth.accountId, deletedAt };
     });
     // Mail v1: retire the member's Cloudflare destination address (best effort,
