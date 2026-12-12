@@ -11,7 +11,7 @@ function makeStorage() {
   const sql = {
     exec(query, ...args) {
       const stmt = db.prepare(query);
-      if (/^SELECT/i.test(query)) return { toArray: () => stmt.all(...args) };
+      if (/^\s*(SELECT|PRAGMA)/i.test(query)) return { toArray: () => stmt.all(...args) };
       stmt.run(...args);
       return { toArray: () => [] };
     },
