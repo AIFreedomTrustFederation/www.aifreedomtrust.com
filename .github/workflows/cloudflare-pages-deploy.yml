@@ -141,7 +141,7 @@ jobs:
       - name: Verify transported artifact
         run: python3 scripts/verify_release_artifact.py --site _site --expected-commit "$COMMIT_SHA"
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
       - name: Deploy preview
@@ -395,7 +395,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
       - name: Download staged site
