@@ -90,9 +90,10 @@ class AcceptanceDiagnostics(unittest.TestCase):
         server = serve(Blocked)
         try:
             base = f"http://127.0.0.1:{server.server_port}"
-            res = run_script(base, "--email-capture", base, "--expect-commit", "b" * 40)
+            res = run_script(base, "--email-capture", base, "--allow-local", "--expect-commit", "b" * 40)
         finally:
             server.shutdown()
+            server.server_close()
         self.assertEqual(res.returncode, 1)
         self.assertNotIn("Traceback", res.stderr + res.stdout)
         self.assertIn("ACCEPTANCE FAILED", res.stderr)
@@ -107,9 +108,10 @@ class AcceptanceDiagnostics(unittest.TestCase):
         server = serve(RegisterOnly)
         try:
             base = f"http://127.0.0.1:{server.server_port}"
-            res = run_script(base, "--email-capture", base)
+            res = run_script(base, "--email-capture", base, "--allow-local")
         finally:
             server.shutdown()
+            server.server_close()
         self.assertEqual(res.returncode, 1)
         self.assertNotIn("Traceback", res.stderr + res.stdout)
         self.assertIn("[FAIL] stopped: account A login failed", res.stdout)
@@ -126,8 +128,8 @@ class AcceptanceDiagnostics(unittest.TestCase):
             server.shutdown()
             server.server_close()
         self.assertEqual(res.returncode, 1)
-        self.assertIn("FIAM-03 email acceptance requires --email-capture", res.stdout)
-        self.assertIn("[FAIL] stopped: email capture failed", res.stdout)
+        self.assertIn("FIAM-03 email acceptance requires --email-inbox <url> (or local --email-capture)", res.stdout)
+        self.assertIn("[FAIL] stopped: email inbox failed", res.stdout)
         self.assertNotIn("Traceback", res.stderr + res.stdout)
 
 
