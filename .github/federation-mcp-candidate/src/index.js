@@ -32,6 +32,7 @@ import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCo
 import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
 import { FuipProvider, providerConfig, fuipHttp } from './fuip-provider.mjs';
+import { fuipBrowser, IDENTITY_ORIGIN } from './fuip-browser.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
@@ -127,6 +128,11 @@ async function route(request, env) {
       return Response.redirect(`https://${url.hostname}${path}`, 308);
     }
     return json(errBody('https_required', 'HTTPS is required'), 400);
+  }
+  // Identity hostname never falls through to the legacy Booksmith UI/routes.
+  if (url.origin === IDENTITY_ORIGIN && !path.startsWith('/identity/v1/')) {
+    return fuipBrowser(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
+      token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)}));
   }
   const assetPath = path === '/login' ? '/' : path;
   if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
