@@ -1,4 +1,4 @@
-// Confidential-client browser authorization candidate. No OIDC or public-client claim.
+// Confidential-client browser authorization candidate with separately gated restricted OIDC; no public-client claim.
 import { providerConfig } from './fuip-provider.mjs';
 import {oidcConfig,oidcMetadata,signIdentityToken,validNonce} from './fuip-oidc.mjs';
 import { turnstilePublic, TURNSTILE_ORIGIN } from './turnstile.mjs';
@@ -56,12 +56,12 @@ function responseToClient(a,result){
  uri.searchParams.set('state',a.state);uri.searchParams.set('iss',IDENTITY_ORIGIN);
  return redirect(uri.href);
 }
-function loginPage(env,a){
+function loginPage(env,a,retry=false){
  const t=turnstilePublic(env);
  if(t.state==='misconfigured')return errorPage(503);
  const challenge=t.state==='enforced';
  const widget=challenge?'<script src="'+TURNSTILE_ORIGIN+'/turnstile/v0/api.js" async defer></script><div class="cf-turnstile" data-sitekey="'+esc(t.siteKey)+'" data-action="login"></div>':'';
- return html('Sign in to your Federation identity','<p>Use your existing verified Federation account. Your password stays at the identity provider.</p><form method="post" action="'+(a?'/oauth/authorize':'/')+'">'+input('action','login')+hidden(a)+'<label>Username<input name="username" autocomplete="username" required maxlength="32"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>'+widget+'<button>Sign in</button></form>',{challenge});
+ return html('Sign in to your Federation identity','<p>Use your existing verified Federation account. Your password stays at the identity provider.</p>'+ (retry?'<p role="alert">Sign-in was not accepted. Check your credentials or verification and try again.</p>':'') +'<form method="post" action="'+(a?'/oauth/authorize':'/')+'">'+input('action','login')+hidden(a)+'<label>Username<input name="username" autocomplete="username" required maxlength="32"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>'+widget+'<button>Sign in</button></form>',{challenge,status:retry?403:200});
 }
 function consentPage(a,overview){
  const m=overview.memberships.find(m=>m.client_id===a.client.id&&m.audience===a.client.audience&&m.tenant===a.tenant&&m.resource===a.resource&&m.active===true&&a.scopes.every(s=>m.allowed.includes(s)));
@@ -145,8 +145,14 @@ export async function fuipBrowser(request,env,call,verifyLogin){
   }
   if(b.action==='login'){
    if(overview&&a?.prompt!=='login')return errorPage(409);
-   await verifyLogin(b['cf-turnstile-response']);
-   const result=await call('login',{username:b.username,password:b.password});
+   let result;
+   try{
+    await verifyLogin(b['cf-turnstile-response']);
+    result=await call('login',{username:b.username,password:b.password});
+   }catch(e){
+    if(e?.status===401||e?.status===403)return loginPage(env,a,true);
+    throw e;
+   }
    if(result.audience!=='aift-identity'||!TOKEN.test(result.token))return errorPage(503);
    const age=Math.min(86400,Math.floor((Date.parse(result.expiresAt)-Date.now())/1000));
    if(!Number.isFinite(age)||age<=0)return errorPage(503);

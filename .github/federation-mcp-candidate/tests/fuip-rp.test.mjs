@@ -46,6 +46,9 @@ test('two relying parties reuse real identity anchor, exchange signed codes, iso
    const params=Object.fromEntries(new URL(authUrl).searchParams);
    if(!identityCookie){
     const login=await issuer(get(authUrl));assert.match(await login.text(),/Sign in/);
+    const rejected=await issuer(post(IDENTITY_ORIGIN+'/oauth/authorize',{...params,action:'login',username:'rp-alice',password:'wrong-fixture-password'},IDENTITY_ORIGIN));
+    assert.equal(rejected.status,403);assert.equal(rejected.headers.get('set-cookie'),null);
+    const retry=await rejected.text();assert.match(retry,/role="alert"/);assert.ok(retry.includes(params.state));assert.ok(retry.includes(params.code_challenge));assert.ok(!retry.includes('wrong-fixture-password'));
     const signed=await issuer(post(IDENTITY_ORIGIN+'/oauth/authorize',{...params,action:'login',username:'rp-alice',password},IDENTITY_ORIGIN));
     assert.equal(signed.status,303);identityCookie=cookies(signed)[0];
    }
@@ -60,7 +63,7 @@ test('two relying parties reuse real identity anchor, exchange signed codes, iso
    const view=await rp(c,get(c.origin+c.path,session));assert.equal(view.status,200);const html=await view.text();assert.match(html,/Federation identity verified/);assert.equal(html.includes(raw),false);
    return {session,raw};
   }
-  const b=await signIn(books),c=await signIn(cloud);assert.equal(logins,1);
+  const b=await signIn(books),c=await signIn(cloud);assert.equal(logins,2);
   assert.notEqual(b.session,c.session);
   assert.equal((await rp(books,get(books.origin+books.path,c.session))).status,200);
   await assert.rejects(()=>call('booksmith-resource',{access:c.raw,subject:randomToken()}));
