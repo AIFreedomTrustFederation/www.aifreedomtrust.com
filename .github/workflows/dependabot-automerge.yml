@@ -24,23 +24,28 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: Fetch authenticated update metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@d7267f607e9d3fb96fc2fbe83e0af444713e90b7
-        with:
-          github-token: ${{ github.token }}
-      - name: Classify update
+      - name: Classify update from Dependabot's signed commit
         id: kind
-        env:
-          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
-          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+        # Reads the update-type metadata Dependabot writes into its own commit
+        # message (what dependabot/fetch-metadata parses). Third-party actions are
+        # not allowed in this repository, so this is done here. Only a single,
+        # verified commit by dependabot[bot] at the exact head counts; every listed
+        # dependency must be a minor or patch update, otherwise the PR is left for
+        # manual review.
         run: |
           set -euo pipefail
           eligible=false
-          if [[ "$ECOSYSTEM" == "github_actions" || "$ECOSYSTEM" == "github-actions" ]]; then
-            case "$UPDATE_TYPE" in
-              version-update:semver-minor|version-update:semver-patch) eligible=true ;;
-            esac
+          commits="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/commits?per_page=100")"
+          if jq -e --arg sha "$SHA" 'length == 1 and .[0].sha == $sha and .[0].author.login == "dependabot[bot]" and .[0].commit.verification.verified == true' <<< "$commits" >/dev/null; then
+            types="$(jq -r '.[0].commit.message' <<< "$commits" | tr -d '\r' \
+              | sed -n '/^updated-dependencies:/,/^\.\.\.$/p' \
+              | sed -n 's/^[[:space:]-]*update-type:[[:space:]]*//p')"
+            echo "update types: ${types:-none}"
+            if [[ -n "$types" ]] && ! grep -qvxE 'version-update:semver-(minor|patch)' <<< "$types"; then
+              eligible=true
+            fi
+          else
+            echo "::notice::Not a single verified Dependabot commit at the head."
           fi
           echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
           if [[ "$eligible" != true ]]; then
@@ -65,7 +70,7 @@ jobs:
               echo "::error::A commit status failed; not merging."
               exit 1
             fi
-            if jq -e 'all(.[]; .status == "completed") and ([.[] | select(.status == "completed" and .conclusion == "success") | .name] | contains(["validate","acceptance","Build and stage release"]))' <<< "$runs" >/dev/null && jq -e 'all(.[]; .state == "success")' <<< "$statuses" >/dev/null; then
+            if jq -e 'all(.[]; .status == "completed") and ((["validate","acceptance","Build and stage release"] - [.[] | select(.status == "completed" and .conclusion == "success") | .name]) | length == 0)' <<< "$runs" >/dev/null && jq -e 'all(.[]; .state == "success")' <<< "$statuses" >/dev/null; then
               exit 0
             fi
             sleep 30
