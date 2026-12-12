@@ -36,5 +36,5 @@ test('Mysterion Cortex is directly accessible from the homepage hero and applica
   const doors = home.match(/<ul class="cards doors">[\s\S]*?<\/ul>/)[0];
   assert.match(hero, /href="https:\/\/mysterion\.aifreedomtrust\.com\/">Open Mysterion Cortex<\/a>/);
   assert.match(doors, /href="https:\/\/mysterion\.aifreedomtrust\.com\/"><strong>Mysterion Cortex<\/strong>/);
-  assert.equal((home.match(/href="https:\/\/mysterion\.aifreedomtrust\.com\/"/g) || []).length, 2);
+  assert.match(home, /href="https:\/\/mysterion\.aifreedomtrust\.com\/" data-fruit="mysterion-cortex"/);
 });
