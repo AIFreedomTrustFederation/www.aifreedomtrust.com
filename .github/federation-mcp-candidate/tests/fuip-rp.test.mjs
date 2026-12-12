@@ -71,3 +71,18 @@ test('two relying parties reuse real identity anchor, exchange signed codes, iso
   assert.equal((await rp(cloud,get(cloud.origin+cloud.path,c.session))).status,503);
  }finally{db.close();}
 });
+
+test('Booksmith BFF requires the exact registered HTTPS callback',()=>{
+ const exact='https://booksmith.aifreedomtrust.com/federation/booksmith/callback';
+ const client={id:'books-web',audience:'aift-booksmith',resource_server:'books-api',client_secret:randomToken(),resource_secret:randomToken()};
+ const env={FUIP_ENABLED:'true',FUIP_BROWSER_ENABLED:'true',FUIP_OIDC_ENABLED:'true',FUIP_BOOKSMITH_BFF_ENABLED:'true',FUIP_BOOKSMITH_CLIENT_ID:client.id,FUIP_BOOKSMITH_SESSION_KEY:randomToken(),FUIP_MEMBERSHIP_ADMIN_SECRET:randomToken(),FUIP_ENABLED_AUDIENCES_JSON:JSON.stringify([client.audience])};
+ const config=redirect_uris=>providerConfig({...env,FUIP_CLIENTS_JSON:JSON.stringify([{...client,redirect_uris}])});
+ assert.equal(config([exact]).booksmithClient.id,client.id);
+ assert.equal(config([exact+'/other',exact]).booksmithClient.id,client.id);
+ for(const uri of [exact+'/',exact+'/other',exact+'?extra=1','https://booksmith.aifreedomtrust.com/other','https://booksmith.aifreedomtrust.com.evil.example/federation/booksmith/callback']){
+  const candidate=config([uri]);
+  assert.ok(candidate,'valid HTTPS client configuration');
+  assert.ok(!candidate.booksmithClient,'near-miss callback must not enable BFF');
+ }
+ assert.equal(config([exact.replace('https:','http:')]),null);
+});
