@@ -52,7 +52,7 @@ jobs:
       commit: ${{ steps.decide.outputs.commit }}
     steps:
       - name: Check out exact release source
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -142,7 +142,7 @@ jobs:
       PREVIEW_BRANCH: ${{ github.event.pull_request.head_ref || format('promotion/{0}', github.sha) }}
     steps:
       - name: Check out artifact verifier
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -206,7 +206,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out main
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -273,7 +273,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out main
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -342,7 +342,7 @@ jobs:
       CODEQL_REQUIRED: "Analyze (actions),Analyze (javascript-typescript),Analyze (python)"
     steps:
       - name: Check out the commit and its parent
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -407,7 +407,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out main
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -546,7 +546,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out main
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
