@@ -29,7 +29,7 @@ export function providerConfig(env){
   const secrets=[env.FUIP_MEMBERSHIP_ADMIN_SECRET,...clients.flatMap(c=>[c.client_secret,c.resource_secret])];
   if(new Set(secrets).size!==secrets.length)return null;
   const booksmithClient=env.FUIP_BOOKSMITH_BFF_ENABLED==='true'&&env.FUIP_BROWSER_ENABLED==='true'&&env.FUIP_OIDC_ENABLED==='true'&&TOKEN.test(env.FUIP_BOOKSMITH_SESSION_KEY||'')&&!secrets.includes(env.FUIP_BOOKSMITH_SESSION_KEY)
-    ?clients.find(c=>c.id===env.FUIP_BOOKSMITH_CLIENT_ID&&c.audience==='aift-booksmith'&&c.redirect_uris.includes('https://booksmith.aifreedomtrust.com/federation/booksmith/callback')):null;
+    ?clients.find(c=>c.id===env.FUIP_BOOKSMITH_CLIENT_ID&&c.audience==='aift-booksmith'&&c.redirect_uris.some(uri=>uri==='https://booksmith.aifreedomtrust.com/federation/booksmith/callback')):null;
   return {clients,booksmithClient,admin:env.FUIP_MEMBERSHIP_ADMIN_SECRET,registry:{schema:'aift.fuip.authorization.v1',issuer:ISSUER,status:'active',issuer_commissioned:true,applications:enabled.map(a=>({audience:a,enabled:true,roles:ROLES[a]}))}};
  }catch{return null;}
 }
