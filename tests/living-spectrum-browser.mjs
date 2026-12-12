@@ -125,6 +125,35 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
 }
 
 
+// Homepage transparency: actual computed styles at phone and desktop sizes.
+for (const width of [390, 1280]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+  const p = await ctx.newPage();
+  await p.goto(BASE.replace('living-spectrum.html', 'index.html'));
+  const selectors = ['main > section', '.founder-ribbon', '.cards a', '.principles article', '.status-card', '.project-card', '.structure-list > div', '.roadmap li', '.status-badge', '.tree-source-strip span', '.paper-button', '#fruit-atlas .fruit-atlas__shell', '#fruit-atlas .fruit-atlas__toolbar', '#fruit-atlas .fruit-atlas__details', 'footer.site'];
+  for (const selector of selectors) {
+    const styles = await p.locator(selector).evaluateAll(nodes => nodes.map(n => {
+      const s = getComputedStyle(n);
+      return {background:s.backgroundColor,image:s.backgroundImage,opacity:s.opacity,filter:s.backdropFilter};
+    }));
+    assert.ok(styles.length, selector);
+    for (const s of styles) {
+      assert.equal(s.background, 'rgba(0, 0, 0, 0)', selector);
+      assert.equal(s.image, 'none', selector);
+      assert.equal(s.opacity, '1', selector);
+      assert.equal(s.filter, 'none', selector);
+    }
+  }
+  assert.notEqual(await p.locator('.home-actions .begin').evaluate(n=>getComputedStyle(n).backgroundColor), 'rgba(0, 0, 0, 0)', 'primary action stays visible');
+  assert.equal(await p.locator('.home-actions a[href="https://mysterion.aifreedomtrust.com/"]').count(),1);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false);
+  await p.screenshot({path:OUT+'/homepage-transparent-'+width+'.png'});
+  await p.goto(BASE.replace('living-spectrum.html', 'tree/index.html'));
+  assert.notEqual(await p.locator('.hub-hero').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','other pages keep their existing styles');
+  await ctx.close();
+}
+results.push({ homepageTransparency:'pass' });
+
 // Homepage Fruit Atlas: six section fruits plus Mysterion Cortex.
 {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
