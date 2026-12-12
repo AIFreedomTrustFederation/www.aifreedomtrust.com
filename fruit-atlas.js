@@ -8,13 +8,13 @@
   // Fruit colours follow the Tree's own circulation phase: the roots carry red,
   // orange and yellow; Greenshift sits at the base; blue and violet in the crown.
   const map = [
-    { "id":"umbrella", "title": "Vision", "description": "The shared covenant", "phase": 0.805 },
-    { "id":"tree-explorer", "title": "Living Tree", "description": "Emergence and relationship", "phase": 0.86 },
-    { "id":"projects", "title": "Living Works", "description": "Projects and practical systems", "phase": 0.93 },
-    { "id":"structure", "title": "Federation Structure", "description": "Organization and stewardship", "phase": 0.995 },
-    { "id":"roadmap", "title": "Path Ahead", "description": "Convergence and direction", "phase": 0.11 },
-    { "id":"docs-title", "title": "Living Library", "description": "The complete published sources", "phase": 0.235 },
-    { "id":"mysterion-cortex", "title":"Mysterion Cortex", "description":"Explore the Federation’s living knowledge and its connections", "phase":0.67, "href":"https://mysterion.aifreedomtrust.com/" },
+    { "id":"umbrella", "title": "Vision", "description": "The root of our shared becoming", "phase": 0.805 },
+    { "id":"tree-explorer", "title": "Living Tree", "description": "The unfolding of form through relationship", "phase": 0.86 },
+    { "id":"projects", "title": "Living Works", "description": "Where thought takes form in works of service", "phase": 0.93 },
+    { "id":"structure", "title": "Federation Structure", "description": "Distinct branches held in accountable relationship", "phase": 0.995 },
+    { "id":"roadmap", "title": "Path Ahead", "description": "Seeds of possibility returning to the covenant", "phase": 0.11 },
+    { "id":"docs-title", "title": "Living Library", "description": "The living memory of our complete published sources", "phase": 0.235 },
+    { "id":"mysterion-cortex", "title":"Mysterion Cortex", "description":"Follow the threads of living knowledge into their wider relationships", "phase":0.67, "href":"https://mysterion.aifreedomtrust.com/" },
   ];
   const root = document.getElementById('fruit-atlas');
   if (!root) return;
@@ -36,7 +36,7 @@
       if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
     });
     title.textContent = item.title;
-    copy.textContent = item.description + (item.href ? '. Open the application directly.' : '. Read the original published section without truncation, then return to this fruit.');
+    copy.textContent = item.description + (item.href ? '. Open the application directly.' : '. Enter the complete section, then return to the fruit from which your journey began.');
     link.textContent = 'Enter ' + item.title + ' →';
     link.href = item.href || '#' + id;
     if (scroll) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
