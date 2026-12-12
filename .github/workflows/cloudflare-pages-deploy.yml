@@ -51,11 +51,16 @@ jobs:
       deploy: ${{ steps.decide.outputs.deploy }}
       commit: ${{ steps.decide.outputs.commit }}
     steps:
-      - name: Check out main
+      - name: Check out exact release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 1
+      - name: Verify release checkout
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$COMMIT"
       - name: Use Python 3.13
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
@@ -89,18 +94,26 @@ jobs:
       - name: Decide preview or promotion
         id: decide
         shell: bash
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
-          COMMIT="${{ github.event.pull_request.head.sha || github.sha }}"
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            echo "message=Preview deployment for this pull request" >> "$GITHUB_OUTPUT"
-          elif [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            if [ "$PR_HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$GITHUB_ACTOR" != "dependabot[bot]" ] && [ "$PR_AUTHOR" != "dependabot[bot]" ]; then
+              echo "deploy=true" >> "$GITHUB_OUTPUT"
+              echo "message=Preview deployment for trusted same-repository pull request" >> "$GITHUB_OUTPUT"
+            else
+              echo "deploy=false" >> "$GITHUB_OUTPUT"
+              echo "message=Build and validate only; untrusted or Dependabot pull request has no deployment credentials" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "$GITHUB_REF" = "refs/heads/main" ] && { [ "$GITHUB_EVENT_NAME" = "push" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; }; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             echo "message=Promotion pipeline for main" >> "$GITHUB_OUTPUT"
           else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "message=No preview or production deployment" >> "$GITHUB_OUTPUT"
+            echo "::error::Production release is restricted to push or manual dispatch on main."
+            exit 1
           fi
           echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
       - name: Upload public-site artifact
@@ -131,8 +144,16 @@ jobs:
       - name: Check out artifact verifier
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 1
+      - name: Require preview deployment credentials
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare preview credentials unavailable in the approved environment."
+            exit 1
+          fi
       - name: Download staged site
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -180,7 +201,7 @@ jobs:
   preview-verify:
     name: Verify Cloudflare preview
     needs: [gate, deploy]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -247,7 +268,7 @@ jobs:
   receipt:
     name: Build Cloudflare verification receipt
     needs: [gate, deploy, preview-verify]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -309,7 +330,7 @@ jobs:
     # stages, needs no human approval, and fails closed on timeout.
     name: Security gate (CodeQL + dependency review)
     needs: [gate]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.gate.outputs.deploy == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -374,7 +395,7 @@ jobs:
   deploy-production:
     name: Promote to Cloudflare production
     needs: [gate, deploy, preview-verify, receipt, security-gate]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: cloudflare-pages-production
@@ -423,6 +444,13 @@ jobs:
             --expected-commit "$COMMIT_SHA" \
             --expected-run-id "${{ github.run_id }}" \
             --require-deployment-id
+      - name: Require production deployment credentials
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare production credentials unavailable in the approved environment."
+            exit 1
+          fi
       - name: Capture previous production deployment
         run: |
           python3 - <<'PY'
@@ -505,7 +533,7 @@ jobs:
   verify:
     name: Verify Cloudflare production and accept
     needs: [gate, deploy-production]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -581,21 +609,19 @@ jobs:
             --expected-run-id "${{ github.run_id }}"
       - name: Upload production evidence
         if: always()
-        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: production-evidence-${{ github.sha }}
           path: evidence/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 90
       - name: Upload final receipt
-        if: always()
-        continue-on-error: true
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: final-receipt-${{ github.sha }}
           path: final-receipt.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 90
       - name: Roll back production if verification failed
         if: failure()
