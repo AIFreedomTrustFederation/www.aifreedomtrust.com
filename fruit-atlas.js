@@ -1,4 +1,4 @@
-/* Federation Fruit Atlas — six fruits on the Living Spectrum Tree of Emergence.
+/* Federation Fruit Atlas — six story fruits and one application fruit on the Living Spectrum Tree of Emergence.
  * Each fruit is a real link to a preserved homepage section; selection shows the
  * section's world in the details panel, and every section offers a way back.
  * Source text is never rewritten. The Tree is drawn by the shared design system
@@ -14,6 +14,7 @@
     { "id":"structure", "title": "Federation Structure", "description": "Organization and stewardship", "phase": 0.995 },
     { "id":"roadmap", "title": "Path Ahead", "description": "Convergence and direction", "phase": 0.11 },
     { "id":"docs-title", "title": "Living Library", "description": "The complete published sources", "phase": 0.235 },
+    { "id":"mysterion-cortex", "title":"Mysterion Cortex", "description":"Explore the Federation’s living knowledge and its connections", "phase":0.67, "href":"https://mysterion.aifreedomtrust.com/" },
   ];
   const root = document.getElementById('fruit-atlas');
   if (!root) return;
@@ -35,9 +36,9 @@
       if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
     });
     title.textContent = item.title;
-    copy.textContent = item.description + '. Read the original published section without truncation, then return to this fruit.';
+    copy.textContent = item.description + (item.href ? '. Open the application directly.' : '. Read the original published section without truncation, then return to this fruit.');
     link.textContent = 'Enter ' + item.title + ' →';
-    link.href = '#' + id;
+    link.href = item.href || '#' + id;
     if (scroll) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -131,7 +132,7 @@
       window.__fruitAtlas = { renderer };
     }).catch(() => { root.classList.add('no-tree'); initializing = false; });
     };
-    // The six ordinary links remain usable until the canvas is actually needed.
+    // Ordinary links remain usable until the canvas is actually needed.
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
