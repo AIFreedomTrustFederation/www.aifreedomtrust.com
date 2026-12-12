@@ -1,0 +1,142 @@
+{
+  "schema": "aift.universal-infrastructure-registry.v1",
+  "version": 1,
+  "authority": {
+    "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+    "scope": "Federation infrastructure resources and their desired/observed state"
+  },
+  "rules": {
+    "single_authoritative_contract": {
+      "infrastructure_state_authority": "this_registry",
+      "repository_and_application_catalogs": "referenced_without_replication"
+    },
+    "desired_and_observed_state_are_separate": true,
+    "stable_ids_are_required": {
+      "format": "aift:<resource-kind>/<canonical-resource-identity>",
+      "ids_are_immutable": true,
+      "renames_preserve_ids": true
+    },
+    "ownership_is_required": true,
+    "verification_contracts_are_required": true,
+    "secret_values_are_prohibited": true,
+    "production_mutations_require_human_approval": true
+  },
+  "source_registries": [
+    {
+      "id": "aift:registry/federation-repositories",
+      "authority": "AIFreedomTrustFederation/.github",
+      "path": "federation.repositories.json",
+      "uri": "https://github.com/AIFreedomTrustFederation/.github/blob/main/federation.repositories.json",
+      "schema": "aift.repository-catalog.v1",
+      "role": "Canonical repository catalog; referenced, not replicated."
+    },
+    {
+      "id": "aift:registry/aift-os-federation",
+      "authority": "AIFreedomTrustFederation/AIFT-OS",
+      "path": "registry/federation-registry.json",
+      "uri": "https://github.com/AIFreedomTrustFederation/AIFT-OS/blob/main/registry/federation-registry.json",
+      "schema": "aift-federation-registry/2-public",
+      "role": "Canonical AIFT-OS federation inventory; referenced, not replicated."
+    }
+  ],
+  "entries": [
+    {
+      "id": "aift:repo/www.aifreedomtrust.com",
+      "kind": "repository",
+      "owner": {
+        "organization": "AIFreedomTrustFederation",
+        "responsible_party": "Repository maintainers"
+      },
+      "source_refs": [
+        {
+          "registry_id": "aift:registry/federation-repositories",
+          "record": "repositories[name=www.aifreedomtrust.com]"
+        }
+      ],
+      "desired": {
+        "default_branch": "main",
+        "production_changes_require_approval": true
+      },
+      "observed": {
+        "exists": true,
+        "default_branch": "main",
+        "head_commit": "4f65b4b9b158e5f348037db78cf28d2e3dd74c4a",
+        "evidence": [
+          "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/commit/4f65b4b9b158e5f348037db78cf28d2e3dd74c4a"
+        ]
+      },
+      "verification": {
+        "contract": "Repository identity and default branch are read from GitHub repository metadata.",
+        "evidence_source": "GitHub repository and commit metadata"
+      }
+    },
+    {
+      "id": "aift:dns-zone/aifreedomtrust.com",
+      "kind": "dns_zone",
+      "owner": {
+        "organization": "AIFreedomTrustFederation",
+        "control_plane": "Cloudflare",
+        "responsible_party": "Authorized Federation operator"
+      },
+      "desired": {
+        "zone_name": "aifreedomtrust.com",
+        "records": [
+          {
+            "name": "biozoe.aifreedomtrust.com",
+            "type": "CNAME",
+            "target": "aifreedomtrustfederation.github.io",
+            "proxied": false
+          }
+        ]
+      },
+      "observed": {
+        "zone_name": "aifreedomtrust.com",
+        "zone_status": "active",
+        "records": [
+          {
+            "name": "biozoe.aifreedomtrust.com",
+            "type": "CNAME",
+            "target": "aifreedomtrustfederation.github.io",
+            "proxied": false
+          }
+        ],
+        "verification_status": "passed",
+        "evidence": [
+          "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/48910729344"
+        ]
+      },
+      "verification": {
+        "contract": "Read-only Cloudflare verification checks the active zone and the exact Biozoe CNAME target and proxy state.",
+        "workflow_id": "aift:workflow/cloudflare-dns-health",
+        "credential_ref": "GitHub Actions secret CLOUDFLARE_DNS_READ_TOKEN; value is not stored here."
+      }
+    },
+    {
+      "id": "aift:workflow/cloudflare-dns-health",
+      "kind": "github_actions_workflow",
+      "owner": {
+        "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+        "responsible_party": "Repository maintainers"
+      },
+      "desired": {
+        "path": ".github/workflows/cloudflare-dns-health.yml",
+        "enabled": true,
+        "production_dns_mutations": false
+      },
+      "observed": {
+        "exists": true,
+        "self_test": "passed",
+        "live_read_only_verification": "passed",
+        "evidence": [
+          "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/actions/runs/48910729344"
+        ]
+      },
+      "verification": {
+        "self_test_command": "python scripts/cloudflare_dns_health.py --self-test",
+        "live_read_only_command": "python scripts/cloudflare_dns_health.py --ci",
+        "credential_ref": "GitHub Actions secret CLOUDFLARE_DNS_READ_TOKEN; value is not stored here.",
+        "workflow_path": ".github/workflows/cloudflare-dns-health.yml"
+      }
+    }
+  ]
+}
