@@ -28,7 +28,9 @@ export function providerConfig(env){
   if(!TOKEN.test(env.FUIP_MEMBERSHIP_ADMIN_SECRET||''))return null;
   const secrets=[env.FUIP_MEMBERSHIP_ADMIN_SECRET,...clients.flatMap(c=>[c.client_secret,c.resource_secret])];
   if(new Set(secrets).size!==secrets.length)return null;
-  return {clients,admin:env.FUIP_MEMBERSHIP_ADMIN_SECRET,registry:{schema:'aift.fuip.authorization.v1',issuer:ISSUER,status:'active',issuer_commissioned:true,applications:enabled.map(a=>({audience:a,enabled:true,roles:ROLES[a]}))}};
+  const booksmithClient=env.FUIP_BOOKSMITH_BFF_ENABLED==='true'&&env.FUIP_BROWSER_ENABLED==='true'&&env.FUIP_OIDC_ENABLED==='true'&&TOKEN.test(env.FUIP_BOOKSMITH_SESSION_KEY||'')&&!secrets.includes(env.FUIP_BOOKSMITH_SESSION_KEY)
+    ?clients.find(c=>c.id===env.FUIP_BOOKSMITH_CLIENT_ID&&c.audience==='aift-booksmith'&&c.redirect_uris.includes('https://booksmith.aifreedomtrust.com/federation/booksmith/callback')):null;
+  return {clients,booksmithClient,admin:env.FUIP_MEMBERSHIP_ADMIN_SECRET,registry:{schema:'aift.fuip.authorization.v1',issuer:ISSUER,status:'active',issuer_commissioned:true,applications:enabled.map(a=>({audience:a,enabled:true,roles:ROLES[a]}))}};
  }catch{return null;}
 }
 const match=(provided,expected)=>typeof provided==='string'&&TOKEN.test(provided)&&constantTimeEqual(provided,expected);
@@ -91,6 +93,14 @@ export class FuipProvider{
   this.accounts._takeClientSlot('fuip',ip,120,60000);
   if(action==='login')return this.accounts.login({username:args.username,password:args.password},ip,true);
   if(action==='revoke-all'||action==='revoke-others')return this.accounts.revokeSessions(args.bearer,{password:args.password,includeCurrent:action==='revoke-all'},'aift-identity');
+  if(action==='revoke-token')return this.grants.revokeToken(args);
+  if(action==='booksmith-resource'){
+   const c=this.config.booksmithClient;
+   if(!c)throw deny();
+   const g=await this.grants.introspect({token:args.access,resourceServerId:c.resource_server,audience:'aift-booksmith',internalAccount:true});
+   if(g.active!==true||g.subject!==args.subject||g.client_id!==c.id||g.tenant!=='self'||g.resource!=='workspace'||g.scopes.length!==1||g.scopes[0]!=='booksmith:read')throw deny();
+   return {accountId:g.account_id,scopes:['booksmith:read']};
+  }
   if(action==='exchange')return this.grants.exchange(args);
   if(action==='refresh')return this.grants.refresh(args);
   if(action==='introspect')return this.grants.introspect(args);

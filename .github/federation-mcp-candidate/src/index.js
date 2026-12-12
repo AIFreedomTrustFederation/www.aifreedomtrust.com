@@ -33,6 +33,7 @@ import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTION
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
 import { FuipProvider, providerConfig, fuipHttp } from './fuip-provider.mjs';
 import { fuipBrowser, IDENTITY_ORIGIN } from './fuip-browser.mjs';
+import { runFederationRp } from './fuip-rp.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
@@ -133,6 +134,20 @@ async function route(request, env) {
   if (url.origin === IDENTITY_ORIGIN && !path.startsWith('/identity/v1/')) {
     return fuipBrowser(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
       token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)}));
+  }
+  if (['/federation/booksmith','/federation/booksmith/callback'].includes(path)) {
+    const provider=providerConfig(env),c=provider?.booksmithClient;
+    const call=(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)});
+    const verify=token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)});
+    return runFederationRp(request,c?{enabled:true,origin:'https://booksmith.aifreedomtrust.com',path:'/federation/booksmith',redirectUri:'https://booksmith.aifreedomtrust.com/federation/booksmith/callback',title:'Booksmith AI — Federation sign-in',clientId:c.id,clientSecret:c.client_secret,resourceServerId:c.resource_server,resourceSecret:c.resource_secret,sessionKey:env.FUIP_BOOKSMITH_SESSION_KEY,audience:'aift-booksmith',tenant:'self',resource:'workspace',scope:'booksmith:read'}:null,
+      req=>new URL(req.url).pathname.startsWith('/identity/v1/')?fuipHttp(req,env,call,body=>verify(body.turnstileToken)):fuipBrowser(req,env,call,verify),
+      async ({access,subject})=>{
+        const auth=await call('booksmith-resource',{access,subject});
+        const result=await callWorkspace(env,auth.accountId,'invoke',{tool:'booksmith.list_books',arguments:{},scopes:auth.scopes});
+        const books=result.structuredContent?.books;
+        if(!Array.isArray(books))throw new Error('Booksmith resource unavailable');
+        return books.length?books.slice(0,500).map(book=>String(book.title||book.slug||'Untitled')):['Your private library is empty.'];
+      });
   }
   const assetPath = path === '/login' ? '/' : path;
   if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {

@@ -74,14 +74,22 @@ function overviewPage(o){
  return html('Federation Identity Center','<p>'+esc(o.profile.username)+' · '+(o.profile.emailVerified?'Verified email':'Email not verified')+'</p><h2>Authorized applications</h2>'+(memberships||'<p>No application memberships.</p>')+'<h2>Active sessions ('+esc(o.activeCount)+')</h2><ul>'+o.sessions.map(s=>'<li>'+esc(s.audience)+(s.current?' · Current session':'')+' · expires '+esc(s.expiresAt)+'</li>').join('')+'</ul>'+(o.truncated?'<p>Showing the first 100 sessions.</p>':'')+'<form method="post" action="/"><label>Confirm password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label><button name="action" value="revoke-others">Sign out other sessions</button><button name="action" value="revoke-all">Sign out everywhere</button></form><form method="post" action="/">'+input('action','logout')+'<button>Sign out</button></form>');
 }
 function oauthError(error,status=400){return json({error},status,{...baseHeaders,...(status===401?{'www-authenticate':'Basic realm="Federation OAuth"'}:{})});}
+function authenticateClient(request,config){
+ const basic=/^Basic ([A-Za-z0-9+/=]{1,512})$/i.exec(request.headers.get('authorization')||'');
+ if(!basic)return null;
+ try{const decoded=atob(basic[1]),i=decoded.indexOf(':');if(i<1)return null;const user=decodeURIComponent(decoded.slice(0,i)),secret=decodeURIComponent(decoded.slice(i+1));const client=config.clients.find(c=>c.id===user);return client&&TOKEN.test(secret)&&constantTimeEqual(secret,client.client_secret)?client:null;}catch{return null;}
+}
+async function revokeToken(request,config,call){
+ if(request.method!=='POST')return oauthError('invalid_request',405);
+ const client=authenticateClient(request,config);if(!client)return oauthError('invalid_client',401);
+ let b;try{b=await form(request,['token','token_type_hint']);}catch{return oauthError('invalid_request');}
+ if(typeof b.token!=='string'||!b.token)return oauthError('invalid_request');
+ try{await call('revoke-token',{token:b.token,clientId:client.id});return new Response(null,{status:200,headers:baseHeaders});}catch{return oauthError('server_error',503);}
+}
 async function token(request,config,call,oidc){
  if(request.method!=='POST')return oauthError('invalid_request',405);
  let b;try{b=await form(request,['grant_type','code','redirect_uri','code_verifier','refresh_token']);}catch{return oauthError('invalid_request');}
- const basic=/^Basic ([A-Za-z0-9+/=]{1,512})$/i.exec(request.headers.get('authorization')||'');
- if(!basic)return oauthError('invalid_client',401);
- let user,secret;try{const decoded=atob(basic[1]),i=decoded.indexOf(':');if(i<1)throw Error();user=decodeURIComponent(decoded.slice(0,i));secret=decodeURIComponent(decoded.slice(i+1));}catch{return oauthError('invalid_client',401);}
- const client=config.clients.find(c=>c.id===user);
- if(!client||!TOKEN.test(secret)||!constantTimeEqual(secret,client.client_secret))return oauthError('invalid_client',401);
+ const client=authenticateClient(request,config);if(!client)return oauthError('invalid_client',401);
  try{
   if(b.grant_type==='authorization_code'){
    if(!b.code||!b.redirect_uri||!b.code_verifier||b.refresh_token)return oauthError('invalid_request');
@@ -106,6 +114,7 @@ export async function fuipBrowser(request,env,call,verifyLogin){
   return json(url.pathname==='/oauth/jwks'?{keys:[oidc.publicJwk]}:oidcMetadata(),200,baseHeaders);
  }
  if(url.pathname==='/oauth/token')return token(request,config,call,oidc);
+ if(url.pathname==='/oauth/revoke')return revokeToken(request,config,call);
  if(!['/','/oauth/authorize'].includes(url.pathname))return errorPage(404);
  if(!['GET','POST'].includes(request.method))return errorPage(405);
  if(url.search.length>8192)return errorPage(400);

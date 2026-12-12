@@ -190,7 +190,7 @@ export class FuipGrantStore {
 
   // resourceServerId must be supplied by a separately authenticated service
   // channel. This module is not itself client authentication or an HTTP handler.
-  async introspect({token,resourceServerId,audience}) {
+  async introspect({token,resourceServerId,audience,internalAccount=false}) {
     if (typeof token !== 'string' || !TOKEN.test(token)) return {active:false};
     const hash=await sha256Hex(token);
     return this.storage.transactionSync(() => {
@@ -205,7 +205,20 @@ export class FuipGrantStore {
       const subject=this._pairwise(row.account_id,row.audience);
       if(!subject)return {active:false};
       // Explicit response allowlist; internal account identifiers remain provider-only.
-      return {active:true,issuer:this.registry.issuer,subject,client_id:data.client_id,audience:data.audience,tenant:data.tenant,resource:data.resource,scopes:data.scopes,role:data.role,session_id:data.session_id,grant_id:data.grant_id,issued_at:data.issued_at,expires_at:Math.floor(row.expires_ms/1000)};
+      return {active:true,issuer:this.registry.issuer,subject,...(internalAccount===true?{account_id:row.account_id}:{}),client_id:data.client_id,audience:data.audience,tenant:data.tenant,resource:data.resource,scopes:data.scopes,role:data.role,session_id:data.session_id,grant_id:data.grant_id,issued_at:data.issued_at,expires_at:Math.floor(row.expires_ms/1000)};
+    });
+  }
+
+  async revokeToken({token,clientId}){
+    if(typeof token!=='string'||!TOKEN.test(token)||!exact(clientId))return {revoked:true};
+    const hash=await sha256Hex(token);
+    return this.storage.transactionSync(()=>{
+      const row=this.sql.exec("SELECT * FROM fuip_grants_v1 WHERE token_hash=? AND kind='access'",hash).toArray()[0]||this.sql.exec('SELECT * FROM fuip_refresh_v1 WHERE token_hash=?',hash).toArray()[0];
+      if(row&&row.client_id===clientId){
+        const data=JSON.parse(row.data);
+        if(TOKEN.test(data.session_id||''))this._revokeFamily(row.account_id,row.audience,data.session_id);
+      }
+      return {revoked:true};
     });
   }
 
