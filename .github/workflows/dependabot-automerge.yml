@@ -17,6 +17,7 @@ jobs:
       pull-requests: write
       checks: read
       statuses: read
+      actions: write # Dispatch the existing protected release after a confirmed bot merge.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -99,4 +100,25 @@ jobs:
           exit 1
       - name: Merge exact accepted head
         if: steps.kind.outputs.eligible == 'true'
-        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"
+        id: merge
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"
+          merged="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")"
+          commit="$(jq -er --arg sha "$SHA" 'select(.merged == true and .head.sha == $sha and .base.ref == "main") | .merge_commit_sha | select(type == "string" and test("^[0-9a-f]{40}$"))' <<< "$merged")"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Dispatch protected main release for confirmed bot merge
+        if: steps.kind.outputs.eligible == 'true' && steps.merge.outputs.commit != ''
+        env:
+          MERGED_SHA: ${{ steps.merge.outputs.commit }}
+        run: |
+          set -euo pipefail
+          # GITHUB_TOKEN merges do not trigger push workflows. Dispatch the existing
+          # main-only pipeline, which re-runs every release and promotion gate.
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${MERGED_SHA}...main" --jq .status)"
+          case "$status" in identical|ahead) ;; *) echo "::error::Merged commit not in main; refusing dispatch."; exit 1 ;; esac
+          if ! gh workflow run cloudflare-pages-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+            echo "::error::Merge succeeded but protected release dispatch failed; inspect and dispatch the existing main release manually."
+            exit 1
+          fi
+          echo "Protected release dispatch requested for main containing $MERGED_SHA; production acceptance is separate."
