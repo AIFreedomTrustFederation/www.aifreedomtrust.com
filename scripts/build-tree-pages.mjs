@@ -179,7 +179,13 @@ function hubPage() {
         <li data-certainty="${esc(n.epistemicClass)}" data-text="${esc((n.label + ' ' + n.description).toLowerCase())}">
           <a href="${slug(n.id)}.html"><strong>${esc(n.label)}</strong><span class="desc">${esc(n.description)}</span>${certaintyChip(n.epistemicClass)}</a>
         </li>`).join('')}
-      </ul>
+      </ul>${p === 'fruit' ? `
+      <section id="living-fruits" aria-labelledby="living-fruits-title">
+        <h3 id="living-fruits-title">Living fruit · Mysterion Cortex</h3>
+        <p class="hub-note">Explore the Federation’s living knowledge and its connections. This application is a practical expression of distributed knowledge, distinct from the 55 stages of the Tree.</p>
+        <p><a class="begin" href="https://mysterion.aifreedomtrust.com/">Open Mysterion Cortex →</a></p>
+        <p class="hub-more"><a href="distributed-knowledge.html">Explore the related stage: Distributed Knowledge →</a></p>
+      </section>` : ''}
     </section>`;
   }).join('');
   return `${HEAD('The Tree of Emergence — AI Freedom Trust Federation', `Explore ${nodes.length} stages of the Tree of Emergence, from the first seed to the future, and see how sure we are about each one.`, 'tree/', '../')}
@@ -195,6 +201,7 @@ ${SITE_HEADER('../')}
         <a class="begin" href="${slug(ordered[0].id)}.html">Start at the seed →</a>
         <p class="hub-more"><a href="../connections/index.html">Or see how the stages connect — ${manifest.edges.length} connections, each explained →</a></p>
         <p class="hub-more"><a href="../living-atlas/index.html">Or see what exists today in the Living Atlas — ${atlas.entities.length} real projects, papers and services →</a></p>
+        <p class="hub-more"><a href="#living-fruits">Explore a living fruit — Mysterion Cortex →</a></p>
       </div>
       <figure class="stage-tree hub-tree">
         <canvas class="tree-canvas" role="img" aria-label="The Tree of Emergence: red roots, a green base, a blue and violet crown."></canvas>

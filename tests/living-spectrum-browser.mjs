@@ -125,7 +125,7 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
 }
 
 
-// Homepage Fruit Atlas: the Living Spectrum Tree with six section fruits.
+// Homepage Fruit Atlas: six section fruits plus Mysterion Cortex.
 {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
@@ -136,12 +136,17 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   await p.locator('#fruit-atlas-tree').scrollIntoViewIfNeeded();
   await p.waitForTimeout(1500);
   const fruits = await p.locator('.fruit-atlas__fruits a[data-fruit]').evaluateAll(n => n.map(a => ({ id: a.dataset.fruit, hidden: a.hidden, color: a.style.getPropertyValue('--fruit') })));
-  assert.deepEqual(fruits.map(f => f.id), ['umbrella', 'tree-explorer', 'projects', 'structure', 'roadmap', 'docs-title']);
-  assert.ok(fruits.every(f => !f.hidden), 'all six fruits on screen');
-  assert.equal(new Set(fruits.map(f => f.color)).size, 6, 'six distinct spectral fruit colours');
+  assert.deepEqual(fruits.map(f => f.id), ['umbrella', 'tree-explorer', 'projects', 'structure', 'roadmap', 'docs-title', 'mysterion-cortex']);
+  assert.ok(fruits.every(f => !f.hidden), 'all seven fruits on screen');
+  assert.equal(new Set(fruits.slice(0,6).map(f => f.color)).size, 6, 'original six spectral colours preserved');
+  assert.ok(fruits[6].color, 'Mysterion fruit is projected');
   // Hold the slow rotation still so the tap targets a stationary fruit.
   await p.evaluate(() => window.__fruitAtlas.renderer.stop());
   await p.waitForTimeout(100);
+  const mysterion = p.locator('.fruit-atlas__fruits a[data-fruit="mysterion-cortex"]');
+  await mysterion.click();
+  assert.equal(await p.textContent('#fruit-detail-title'), 'Mysterion Cortex');
+  assert.equal(await p.getAttribute('#fruit-detail-link', 'href'), 'https://mysterion.aifreedomtrust.com/');
   const fr = p.locator('.fruit-atlas__fruits a[data-fruit="roadmap"]');
   await fr.click();
   assert.equal(await p.textContent('#fruit-detail-title'), 'Path Ahead');

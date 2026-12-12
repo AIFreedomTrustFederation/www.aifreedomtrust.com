@@ -23,6 +23,7 @@ check('complete Vision page link retained',/<a\b[^>]*\bhref="vision\/index\.html
 check("Founder's Covenant link retained",homepage.includes('href="library/founders-covenant.html"')&&fs.existsSync(path.join(root,'library/founders-covenant.html')));
 const fruitNav=homepage.match(/<nav\b[^>]*class="fruit-atlas__fruits"[^>]*>[\s\S]*?<\/nav>/)?.[0]||'';
 for(const id of sections)check('fruit navigation target '+id,fruitNav.includes('href="#'+id+'" data-fruit="'+id+'"'));
+check('Mysterion living fruit links directly to application',fruitNav.includes('href="https://mysterion.aifreedomtrust.com/" data-fruit="mysterion-cortex"')&&fruit.includes('"id":"mysterion-cortex"'));
 check('original project constellation heading retained',homepage.includes('Different branches. Shared roots. One unfolding purpose.'));
 check('original structure heading retained',homepage.includes('The Federation is organized so that vision can move without losing accountability.'));
 check('original roadmap heading retained',homepage.includes('The next chapter is convergence.'));
