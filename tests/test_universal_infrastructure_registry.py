@@ -72,7 +72,7 @@ class UniversalInfrastructureRegistryTests(unittest.TestCase):
             "proxied": False,
         })
         self.assertEqual(dns["observed"]["records"], [record])
-        self.assertFalse(workflow["desired"]["production_dns_mutations"])
+        self.assertIs(workflow["desired"]["production_dns_mutations"], False)
         self.assertIn("--self-test", workflow["verification"]["self_test_command"])
         self.assertIn("--ci", workflow["verification"]["live_read_only_command"])
         self.assertIn("CLOUDFLARE_DNS_READ_TOKEN", workflow["verification"]["credential_ref"])
@@ -97,9 +97,9 @@ class UniversalInfrastructureRegistryTests(unittest.TestCase):
 
     def test_partial_coverage_and_dated_observations(self):
         self.assertEqual(REGISTRY["authority"]["coverage"], "partial")
-        self.assertTrue(REGISTRY["rules"]["unlisted_resources_are_out_of_scope"])
-        self.assertTrue(REGISTRY["rules"]["observed_state_is_historical_snapshot"])
-        self.assertTrue(REGISTRY["rules"]["registry_is_read_only"])
+        self.assertIs(REGISTRY["rules"]["unlisted_resources_are_out_of_scope"], True)
+        self.assertIs(REGISTRY["rules"]["observed_state_is_historical_snapshot"], True)
+        self.assertIs(REGISTRY["rules"]["registry_is_read_only"], True)
         for entry in REGISTRY["entries"]:
             observed = entry["observed"]
             stamp = datetime.fromisoformat(observed["observed_at"].replace("Z", "+00:00"))
