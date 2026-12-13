@@ -1,7 +1,7 @@
 // Disposable local workerd acceptance. No production account, token or host.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,13 @@ if (!prefix) throw new Error('supply the isolated Wrangler installation director
 const require = createRequire(join(prefix, 'package.json'));
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+// Explicit module graph: Miniflare v5 removed automatic module discovery.
+const sourceFiles = (await readdir(join(root, 'src'), { withFileTypes: true }))
+  .filter(entry => entry.isFile() && /\.(?:mjs|js)$/.test(entry.name))
+  .map(entry => join(root, 'src', entry.name)).sort();
+const modules = [join(root, 'e2e/erasure-fixture-worker.mjs'), ...sourceFiles]
+  .map(path => ({ type: 'ESModule', path }));
+assert.ok(sourceFiles.includes(join(root, 'src/index.js')), 'fixture includes actual Worker entry');
 const state = await mkdtemp(join(tmpdir(), 'aift-erasure-'));
 const captureToken = crypto.randomUUID() + crypto.randomUUID();
 const capturePort = 18788;
@@ -24,9 +31,7 @@ const start = async fail => {
   // entry point used by Wrangler itself), not a guessed v5 worker schema.
   const options = convertV4MiniflareOptions({
     name: 'aift-erasure-local-fixture',
-    modules: true, modulesRoot: root,
-    scriptPath: join(root, 'e2e/erasure-fixture-worker.mjs'),
-    modulesRules: [{ type: 'ESModule', include: ['**/*.js'], fallthrough: true }],
+    modules, modulesRoot: root,
     compatibilityDate: '2026-12-08', host: '127.0.0.1', port: 0, cf: false,
     durableObjectsPersist: state,
     durableObjects: {
