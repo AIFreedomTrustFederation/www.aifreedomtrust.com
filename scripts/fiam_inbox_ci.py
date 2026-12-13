@@ -4,6 +4,8 @@
 Credentials belong only in the existing protected environment. This bridge
 never prints mailbox addresses, passwords, raw logs, or browser screenshots.
 Its preflight is read-only and does not establish delivery acceptance.
+IMAP port is configurable via FIAM_INBOX_IMAP_PORT (default 993). TLS verification
+is never disabled.
 """
 import argparse
 import imaplib
@@ -28,23 +30,28 @@ ORIGINS = {
 def config():
     if os.environ.get("FIAM_INBOX_COMMISSIONED") != "verified":
         raise ValueError("commissioning flag absent")
-    host, user, password, pool = (
+    host, user, password, pool, port_s = (
         os.environ.get(name, "") for name in (
             "FIAM_INBOX_IMAP_HOST", "FIAM_INBOX_IMAP_USER",
-            "FIAM_INBOX_IMAP_PASSWORD", "FIAM_ACCEPTANCE_ADDRESSES")
+            "FIAM_INBOX_IMAP_PASSWORD", "FIAM_ACCEPTANCE_ADDRESSES",
+            "FIAM_INBOX_IMAP_PORT")
     )
+    port = int(port_s) if port_s else 993
+    if not 1 <= port <= 65535:
+        raise ValueError("invalid IMAP port")
     addresses = [normalize_address(value) for value in pool.split(",") if value.strip()]
     if not host or not user or not password:
         raise ValueError("mailbox configuration absent")
     if (len(addresses) < 6 or len(addresses) != len(set(addresses))
             or any(not valid_address(a) or a.endswith("@example.test") for a in addresses)):
         raise ValueError("invalid dedicated address pool")
-    return host, user, password
+    return host, user, password, port
 
 
-def preflight(host, user, password):
+def preflight(host, user, password, port):
     # Read-only selection of the dedicated, operator-authorized mailbox.
-    with imaplib.IMAP4_SSL(host, 993, ssl_context=ssl.create_default_context(), timeout=15) as client:
+    # TLS verification remains enabled.
+    with imaplib.IMAP4_SSL(host, port, ssl_context=ssl.create_default_context(), timeout=15) as client:
         client.login(user, password)
         require_uidplus(client)
         status, _ = client.select("INBOX", readonly=True)
@@ -101,9 +108,9 @@ def main():
     parser.add_argument("--out-dir")
     args = parser.parse_args()
     try:
-        host, user, password = config()
+        host, user, password, port = config()
         if args.action == "preflight":
-            preflight(host, user, password)
+            preflight(host, user, password, port)
             print("Commissioned IMAP TLS login, UIDPLUS and read-only mailbox identity checks passed; not delivery acceptance.")
             return 0
         if (args.base not in ORIGINS or not re.fullmatch(r"[0-9a-f]{40}", args.expect_commit or "")
@@ -117,6 +124,7 @@ def main():
             sys.executable, str(ROOT / "production_inbox_acceptance.py"),
             "--mode", "real", "--base", args.base, "--expect-commit", args.expect_commit,
             "--address-env", "FIAM_ACCEPTANCE_ADDRESSES", "--imap-host", host,
+            "--imap-port", str(port),
             "--imap-user", user, "--imap-password-env", "FIAM_INBOX_IMAP_PASSWORD",
             "--port", "8788", "--browser-workdir", args.workdir,
             "--api-timeout", "420", "--browser-timeout", "420",
