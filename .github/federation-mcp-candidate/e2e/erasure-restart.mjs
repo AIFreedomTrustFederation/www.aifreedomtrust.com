@@ -116,8 +116,15 @@ try {
     if (observed.tombstoned) break;
   } while (Date.now() < deadline);
   assert.deepEqual(observed, { tombstoned: true, books: 0 }, 'alarm must erase workspace after restart without account requests');
-  const confirmed = await receipt(a);
-  assert.equal(confirmed.state, 'purged');
+  // The workspace transaction can commit just before the account receipt.
+  // Poll the receipt only after the independent workspace observation above.
+  let confirmed;
+  for (let i = 0; i < 20; i++) {
+    confirmed = await receipt(a);
+    if (confirmed?.state === 'purged') break;
+    await sleep(250);
+  }
+  assert.equal(confirmed?.state, 'purged');
   assert.ok(confirmed.confirmed_at);
   assert.equal((await request('/accounts/v1/me', undefined, a.token)).status, 401);
   assert.equal((await request('/accounts/v1/me', undefined, b.token)).status, 200);
