@@ -258,3 +258,54 @@ footer.site .footer-legal-links{display:flex;flex-wrap:wrap;gap:0 20px;align-ite
 footer.site .footer-legal-links a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 footer.site .footer-legal-links a:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:3px}
 @media(max-width:480px){footer.site .footer-legal-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}footer.site .footer-legal-links a{overflow-wrap:anywhere}}
+
+/* Homepage: one continuous Living Spectrum, not stacked opaque text boxes.
+   Only content surfaces are clear; keep text fully opaque, borders, spacing,
+   focus rings, primary actions, form inputs, sticky navigation and overlays. */
+.home{
+  --glass:transparent;
+  --panel:transparent;
+  --muted:#cbd5e9;
+}
+.home main > section,
+.home main > article,
+.home main > aside,
+.home main > div,
+.home main > nav,
+.home main > header,
+.home main > figure,
+.home footer.site,
+.home .founder-ribbon,
+.home .cards a,
+.home .principles article,
+.home .status-card,
+.home .project-card,
+.home .structure-list > div,
+.home .roadmap li,
+.home .status-badge,
+.home .status-card.evidence .status-badge,
+.home .tree-source-strip span,
+.home .home-papers .paper-button,
+.home #fruit-atlas,
+.home #fruit-atlas .fruit-atlas__shell,
+.home #fruit-atlas .fruit-atlas__toolbar,
+.home #fruit-atlas .fruit-atlas__details,
+.home .aift-tree-explorer__shell,
+.home .aift-tree-explorer__toolbar,
+.home .aift-tree-explorer__detail,
+.home .aift-tree-explorer__meta-grid,
+.home .aift-tree-explorer__meta-grid dt,
+.home .aift-tree-explorer__meta-grid dd,
+.home .aift-tree-explorer__loading,
+.home .aift-tree-explorer__error{
+  background:transparent;
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.home #fruit-atlas::before{display:none}
+/* Keep the visual scene and its renderer separate from the transparent text. */
+.home .aift-tree-explorer__meta-grid dt,
+.home .aift-tree-explorer__meta-grid dd{border-bottom:1px solid var(--line)}
+/* The keyboard skip link needs its own contrast surface when focused. */
+.home .skip:focus{background:#0b111c}

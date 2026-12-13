@@ -109,3 +109,7 @@ secrets only.
 Dispatch `Cloudflare Pages release` on `main` to run the full gate, preview,
 receipt, production promotion and post-publication verification. The workflow
 also runs automatically on `push: main` and on pull requests (preview only).
+
+## Release admission and retained evidence
+
+The `Build and stage release` job runs for all pull requests. Fork and Dependabot pull requests are build-only: they do not enter a Cloudflare environment or request deployment credentials. A same-repository human-authored PR may deploy a preview. PR artifacts are checked out and stamped at the exact PR head; the production jobs require a push or manual dispatch on `main`. Missing approved deployment credentials cause an explicit failure before Wrangler. Production evidence and the final receipt must upload successfully before acceptance; a failure follows the existing rollback path. Never grant production credentials to Dependabot or switch to `pull_request_target` to run untrusted PR code.

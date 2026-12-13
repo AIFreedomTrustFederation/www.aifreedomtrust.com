@@ -15,7 +15,7 @@ jobs:
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CF_PREVIEW_PROJECT: ${{ vars.LIVING_UNIVERSE_PREVIEW_PROJECT }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Require complete integrated source
         shell: bash
         run: |
@@ -42,7 +42,7 @@ jobs:
           cp living-universe-full.html /tmp/lu-preview/index.html
           printf '%s\n' 'User-initiated preview. Not production.' > /tmp/lu-preview/README.txt
       - name: Upload browser-openable preview artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: living-universe-complete-preview
           path: /tmp/lu-preview/

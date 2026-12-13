@@ -125,7 +125,36 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
 }
 
 
-// Homepage Fruit Atlas: the Living Spectrum Tree with six section fruits.
+// Homepage transparency: actual computed styles at phone and desktop sizes.
+for (const width of [390, 1280]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+  const p = await ctx.newPage();
+  await p.goto(BASE.replace('living-spectrum.html', 'index.html'));
+  const selectors = ['main > section', '.founder-ribbon', '.cards a', '.principles article', '.status-card', '.project-card', '.structure-list > div', '.roadmap li', '.status-badge', '.tree-source-strip span', '.paper-button', '#fruit-atlas .fruit-atlas__shell', '#fruit-atlas .fruit-atlas__toolbar', '#fruit-atlas .fruit-atlas__details', 'footer.site'];
+  for (const selector of selectors) {
+    const styles = await p.locator(selector).evaluateAll(nodes => nodes.map(n => {
+      const s = getComputedStyle(n);
+      return {background:s.backgroundColor,image:s.backgroundImage,opacity:s.opacity,filter:s.backdropFilter};
+    }));
+    assert.ok(styles.length, selector);
+    for (const s of styles) {
+      assert.equal(s.background, 'rgba(0, 0, 0, 0)', selector);
+      assert.equal(s.image, 'none', selector);
+      assert.equal(s.opacity, '1', selector);
+      assert.equal(s.filter, 'none', selector);
+    }
+  }
+  assert.notEqual(await p.locator('.home-actions .begin').evaluate(n=>getComputedStyle(n).backgroundColor), 'rgba(0, 0, 0, 0)', 'primary action stays visible');
+  assert.equal(await p.locator('.home-actions a[href="https://mysterion.aifreedomtrust.com/"]').count(),1);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false);
+  await p.screenshot({path:OUT+'/homepage-transparent-'+width+'.png'});
+  await p.goto(BASE.replace('living-spectrum.html', 'tree/index.html'));
+  assert.notEqual(await p.locator('.hub-hero').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','other pages keep their existing styles');
+  await ctx.close();
+}
+results.push({ homepageTransparency:'pass' });
+
+// Homepage Fruit Atlas: six section fruits plus Mysterion Cortex.
 {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
@@ -136,12 +165,17 @@ for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1280, 800]]) {
   await p.locator('#fruit-atlas-tree').scrollIntoViewIfNeeded();
   await p.waitForTimeout(1500);
   const fruits = await p.locator('.fruit-atlas__fruits a[data-fruit]').evaluateAll(n => n.map(a => ({ id: a.dataset.fruit, hidden: a.hidden, color: a.style.getPropertyValue('--fruit') })));
-  assert.deepEqual(fruits.map(f => f.id), ['umbrella', 'tree-explorer', 'projects', 'structure', 'roadmap', 'docs-title']);
-  assert.ok(fruits.every(f => !f.hidden), 'all six fruits on screen');
-  assert.equal(new Set(fruits.map(f => f.color)).size, 6, 'six distinct spectral fruit colours');
+  assert.deepEqual(fruits.map(f => f.id), ['umbrella', 'tree-explorer', 'projects', 'structure', 'roadmap', 'docs-title', 'mysterion-cortex']);
+  assert.ok(fruits.every(f => !f.hidden), 'all seven fruits on screen');
+  assert.equal(new Set(fruits.slice(0,6).map(f => f.color)).size, 6, 'original six spectral colours preserved');
+  assert.ok(fruits[6].color, 'Mysterion fruit is projected');
   // Hold the slow rotation still so the tap targets a stationary fruit.
   await p.evaluate(() => window.__fruitAtlas.renderer.stop());
   await p.waitForTimeout(100);
+  const mysterion = p.locator('.fruit-atlas__fruits a[data-fruit="mysterion-cortex"]');
+  await mysterion.click();
+  assert.equal(await p.textContent('#fruit-detail-title'), 'Mysterion Cortex');
+  assert.equal(await p.getAttribute('#fruit-detail-link', 'href'), 'https://mysterion.aifreedomtrust.com/');
   const fr = p.locator('.fruit-atlas__fruits a[data-fruit="roadmap"]');
   await fr.click();
   assert.equal(await p.textContent('#fruit-detail-title'), 'Path Ahead');
