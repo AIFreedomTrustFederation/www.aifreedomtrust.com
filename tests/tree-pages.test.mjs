@@ -42,3 +42,10 @@ test('newcomer pages avoid internal jargon in their own framing', () => {
     assert.doesNotMatch(framing.replace(/<link[^>]+>|<meta[^>]+>/g, ''), new RegExp(word, 'i'), word);
   }
 });
+
+test('Mysterion is a living fruit application, not a new canonical stage', () => {
+  const hub = files['index.html'];
+  assert.match(hub, /href="#living-fruits">Explore a living fruit/);
+  assert.match(hub, /id="living-fruits"[\s\S]*?href="https:\/\/mysterion\.aifreedomtrust\.com\/">Open Mysterion Cortex/);
+  assert.equal((hub.match(/<li data-certainty=/g) || []).length, manifest.nodes.length);
+});

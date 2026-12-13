@@ -1,27 +1,33 @@
 name: Public release acceptance
+# Protect main and the exact-SHA gateway deployment both require this job.
+# A PR check is not a substitute for acceptance of the actual integrated SHA.
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: public-release-acceptance-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep superseded PR checks cancellable, but isolate integrated commits by SHA.
+  # A shared main group can cancel an older pending run even with cancellation disabled.
+  group: public-release-acceptance-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: Verify exact candidate and approved preservation
@@ -74,7 +80,7 @@ jobs:
         env:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node tests/production-acceptance.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: public-release-acceptance
