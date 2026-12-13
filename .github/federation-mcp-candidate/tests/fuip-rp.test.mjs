@@ -64,6 +64,9 @@ test('two relying parties reuse real identity anchor, exchange signed codes, iso
    return {session,raw};
   }
   const b=await signIn(books),c=await signIn(cloud);assert.equal(logins,2);
+  const rootRejected=await issuer(post(IDENTITY_ORIGIN+'/',{action:'login',username:'rp-alice',password:'wrong-root-fixture-password'},IDENTITY_ORIGIN));
+  assert.equal(rootRejected.status,403);assert.equal(rootRejected.headers.get('set-cookie'),null);
+  const rootRetry=await rootRejected.text();assert.match(rootRetry,/<title>Sign-in not accepted/);assert.match(rootRetry,/role="alert"/);assert.match(rootRetry,/aria-describedby="signin-error"/);assert.ok(!rootRetry.includes('wrong-root-fixture-password'));
   assert.notEqual(b.session,c.session);
   assert.equal((await rp(books,get(books.origin+books.path,c.session))).status,200);
   await assert.rejects(()=>call('booksmith-resource',{access:c.raw,subject:randomToken()}));
