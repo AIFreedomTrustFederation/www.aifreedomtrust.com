@@ -48,7 +48,7 @@ test('two relying parties reuse real identity anchor, exchange signed codes, iso
     const login=await issuer(get(authUrl));assert.match(await login.text(),/Sign in/);
     const rejected=await issuer(post(IDENTITY_ORIGIN+'/oauth/authorize',{...params,action:'login',username:'rp-alice',password:'wrong-fixture-password'},IDENTITY_ORIGIN));
     assert.equal(rejected.status,403);assert.equal(rejected.headers.get('set-cookie'),null);
-    const retry=await rejected.text();assert.match(retry,/role="alert"/);assert.ok(retry.includes(params.state));assert.ok(retry.includes(params.code_challenge));assert.ok(!retry.includes('wrong-fixture-password'));
+    const retry=await rejected.text();assert.match(retry,/role="alert"/);assert.match(retry,/<title>Sign-in not accepted/);assert.match(retry,/id="signin-error"/);assert.match(retry,/aria-describedby="signin-error"/);assert.ok(retry.includes(params.state));assert.ok(retry.includes(params.code_challenge));assert.ok(!retry.includes('wrong-fixture-password'));
     const signed=await issuer(post(IDENTITY_ORIGIN+'/oauth/authorize',{...params,action:'login',username:'rp-alice',password},IDENTITY_ORIGIN));
     assert.equal(signed.status,303);identityCookie=cookies(signed)[0];
    }
