@@ -11,7 +11,7 @@ import { openLocalCapture } from './local-email-capture.mjs';
 const prefix = process.argv[2];
 if (!prefix) throw new Error('supply the isolated Wrangler installation directory');
 const require = createRequire(join(prefix, 'package.json'));
-const { Miniflare } = createRequire(require.resolve('wrangler'))('miniflare');
+const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const state = await mkdtemp(join(tmpdir(), 'aift-erasure-'));
 const captureToken = crypto.randomUUID() + crypto.randomUUID();
@@ -20,30 +20,29 @@ const origin = 'http://127.0.0.1:8787';
 let mf;
 let capture;
 const start = async fail => {
-  // Wrangler's bundled Miniflare uses the shared persistence path and
-  // explicit worker configurations. Retain the same path and worker name
-  // across dispose/start so the test cannot accidentally use empty storage.
+  // Use Wrangler's bundled v4-to-v5 compatibility converter (the same
+  // entry point used by Wrangler itself), not a guessed v5 worker schema.
+  const options = convertV4MiniflareOptions({
+    name: 'aift-erasure-local-fixture',
+    modules: true, modulesRoot: root,
+    scriptPath: join(root, 'e2e/erasure-fixture-worker.mjs'),
+    modulesRules: [{ type: 'ESModule', include: ['**/*.js'], fallthrough: true }],
+    compatibilityDate: '2026-12-08', host: '127.0.0.1', port: 0, cf: false,
+    durableObjectsPersist: state,
+    durableObjects: {
+      ACCOUNTS: { className: 'AccountStore', useSQLite: true },
+      WORKSPACE: { className: 'WorkspaceStore', useSQLite: true },
+    },
+    bindings: {
+      TURNSTILE_MODE: 'disabled',
+      EMAIL_WEBHOOK_URL: 'http://127.0.0.1:' + capturePort + '/capture',
+      EMAIL_WEBHOOK_ALLOW_HTTP: '1', EMAIL_WEBHOOK_TOKEN: captureToken,
+      EMAIL_PUBLIC_BASE_URL: origin,
+      ERASURE_FIXTURE_FAIL_PURGE: fail ? '1' : '0',
+    },
+  });
   const runtime = new Miniflare({
-    host: '127.0.0.1', port: 0, cf: false,
-    resourcePersistencePath: state,
-    workers: [{
-      name: 'aift-erasure-local-fixture',
-      modules: true, modulesRoot: root,
-      scriptPath: join(root, 'e2e/erasure-fixture-worker.mjs'),
-      modulesRules: [{ type: 'ESModule', include: ['**/*.js'], fallthrough: true }],
-      compatibilityDate: '2026-12-08',
-      durableObjects: {
-        ACCOUNTS: { className: 'AccountStore', useSQLite: true },
-        WORKSPACE: { className: 'WorkspaceStore', useSQLite: true },
-      },
-      bindings: {
-        TURNSTILE_MODE: 'disabled',
-        EMAIL_WEBHOOK_URL: 'http://127.0.0.1:' + capturePort + '/capture',
-        EMAIL_WEBHOOK_ALLOW_HTTP: '1', EMAIL_WEBHOOK_TOKEN: captureToken,
-        EMAIL_PUBLIC_BASE_URL: origin,
-        ERASURE_FIXTURE_FAIL_PURGE: fail ? '1' : '0',
-      },
-    }],
+    ...options, resourcePersistencePath: state, enableDevRegistry: false,
   });
   mf = runtime;
   await runtime.ready;
