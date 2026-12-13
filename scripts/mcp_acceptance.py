@@ -19,12 +19,14 @@ or https://aift-mcp-gateway.aifreedomtrust.workers.dev
 Exit code 0 = every check passed. Any failure prints the failing check and exits 1.
 Usage:
   python3 scripts/mcp_acceptance.py --base http://127.0.0.1:8787 --email-capture http://127.0.0.1:8788
-  python3 scripts/mcp_acceptance.py --base https://aift-mcp-gateway.aifreedomtrust.workers.dev --email-capture http://127.0.0.1:8788 --expect-commit <40-hex sha>
+  python3 scripts/mcp_acceptance.py --base https://aift-mcp-gateway.aifreedomtrust.workers.dev --email-inbox http://127.0.0.1:8788 --email-a acceptance-a@example.test --email-b acceptance-b@example.test --email-c acceptance-c@example.test --email-unverified acceptance-u@example.test --expect-commit <40-hex sha> --require-hosted-ai
 
-The FIAM-03 account flow requires --email-capture: the test deployment's
-EMAIL_WEBHOOK_URL must point at a capture service implementing GET /messages
-returning a JSON list of {to, subject, text}. This is a test-deployment seam,
-not a production delivery path; no live email is sent by the script itself.
+The FIAM-03 account flow requires a real inbox adapter implementing
+GET /health (mode "imap") and GET /messages returning a JSON list of
+{to, subject, text, uid}. The production runner starts an IMAP adapter against a
+dedicated verified mailbox. --email-capture is a local test seam only; it is
+refused against a non-local gateway unless --allow-test-capture is explicitly
+set. Production must never use --email-capture.
 """
 import argparse
 import base64
@@ -144,12 +146,13 @@ class Capture:
     test-deployment seam, never a production delivery path.
     """
 
-    def __init__(self, base):
+    def __init__(self, base, token=None):
         self.base = base.rstrip("/")
+        self.token = token
         self.client = Client(self.base)
 
     def messages(self):
-        status, body = self.client.request("GET", "/messages")
+        status, body = self.client.request("GET", "/messages", token=self.token)
         if status != 200 or not isinstance(body, list):
             return []
         return body
@@ -169,6 +172,26 @@ class Capture:
         return sum(1 for m in self.messages() if str(m.get("to", "")).lower() == to.lower())
 
 
+class RealInboxCapture(Capture):
+    """A production IMAP adapter with a /health mode and mailbox digest.
+
+    The adapter must report mode "imap" for production. "ingest" is the local
+    test seam and is accepted only with --allow-local on a loopback gateway.
+    """
+
+    def __init__(self, base, allow_local=False, token=None):
+        super().__init__(base, token=token)
+        status, health = self.client.request("GET", "/health", token=token)
+        if status != 200 or not isinstance(health, dict):
+            raise Abort("inbox adapter health", status, health)
+        self.mode = str(health.get("mode", ""))
+        self.mailbox = str(health.get("mailbox", ""))
+        if self.mode == "ingest" and not allow_local:
+            raise Abort("inbox adapter mode", 0, {"mode": self.mode, "error": "ingest is a test seam; production requires imap"})
+        if self.mode not in ("imap", "ingest"):
+            raise Abort("inbox adapter mode", status, health)
+
+
 def link_token(message, prefix):
     if not message:
         return None
@@ -184,13 +207,39 @@ def main():
     ap.add_argument("--require-hosted-ai", action="store_true",
                     help="require hosted Aetherion drafting (Workers AI) to be available and to work end to end")
     ap.add_argument("--email-capture", default=None,
-                    help="test email-capture base URL with GET /messages; required for the FIAM-03 email checks (test deployment only)")
-    ap.add_argument("--keep-accounts", action="store_true", help="do not delete the test accounts at the end")
+                    help="test email-capture base URL with GET /messages; test deployments only, never production")
+    ap.add_argument("--email-inbox", default=None,
+                    help="production real-inbox adapter base URL with GET /health (mode imap) and GET /messages")
+    ap.add_argument("--email-inbox-token", default=None,
+                    help="bearer token for --email-inbox; keep it out of logs and evidence")
+    ap.add_argument("--email-a", default=None, help="dedicated verified acceptance address for account A")
+    ap.add_argument("--email-b", default=None, help="dedicated verified acceptance address for account B")
+    ap.add_argument("--email-c", default=None, help="dedicated verified acceptance address for account C")
+    ap.add_argument("--email-unverified", default=None, help="dedicated verified acceptance address for the unverified account")
+    ap.add_argument("--allow-local", action="store_true",
+                    help="local diagnostics: allow the ingest test seam and example.test addresses on a loopback gateway")
+    ap.add_argument("--allow-test-capture", action="store_true",
+                    help="local diagnostics: allow --email-capture against a non-loopback gateway")
+    ap.add_argument("--keep-accounts", action="store_true", help="do not delete the test accounts at the end (local diagnostics only)")
     args = ap.parse_args()
 
     c = Client(args.base, ip=f"198.51.100.{secrets.randbelow(256) + 1}")
     checks = Check()
     state = {}
+    local_base = bool(re.match(r"^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?(?:/|$)", args.base, re.I))
+    if args.keep_accounts and not args.allow_local:
+        checks.record("keep-accounts is refused for production", False, "use a fresh address pool or clean up the run")
+        return summarize(checks, args)
+    if args.allow_local and not local_base:
+        checks.record("allow-local requires a loopback gateway", False, f"base={args.base}")
+        return summarize(checks, args)
+    if args.email_capture and not args.allow_test_capture and not local_base:
+        checks.record("test capture is not allowed against a non-local gateway", False,
+                      "production must use --email-inbox with a real IMAP adapter; --email-capture is a test seam")
+        return summarize(checks, args)
+    if args.email_inbox and args.allow_local and not local_base:
+        checks.record("allow-local inbox requires a loopback gateway", False, f"base={args.base}")
+        return summarize(checks, args)
     try:
         run(c, checks, args, state)
     except Abort as a:
@@ -250,15 +299,56 @@ def run(c, checks, args, state):
     checks.record("malformed bearer token is rejected (401)", status == 401, f"status={status} body={excerpt(body)}")
 
     # --- 3. Two independent email-verified accounts (FIAM-03) ------------------
-    if not args.email_capture:
-        checks.record("FIAM-03 email acceptance requires --email-capture <url>", False,
-                      "registration requires a verified email; point a test deployment's EMAIL_WEBHOOK_URL at a capture service and pass its GET /messages URL")
-        raise Abort("email capture", 0, None)
-    capture = Capture(args.email_capture)
+    if args.email_inbox:
+        try:
+            capture = RealInboxCapture(args.email_inbox, allow_local=args.allow_local, token=args.email_inbox_token)
+        except Abort as exc:
+            checks.record(f"real inbox adapter is ready ({exc.step})", False, f"status={exc.status} body={excerpt(exc.body)}")
+            raise
+        checks.record("inbox adapter reports real IMAP delivery", capture.mode == "imap" or (capture.mode == "ingest" and args.allow_local),
+                      f"mode={capture.mode} mailbox={capture.mailbox[:12] if capture.mailbox else 'unknown'}")
+    elif args.email_capture:
+        capture = Capture(args.email_capture)
+    else:
+        checks.record("FIAM-03 email acceptance requires --email-inbox <url> (or local --email-capture)", False,
+                      "production requires a real IMAP adapter; --email-capture is a local test seam only")
+        raise Abort("email inbox", 0, None)
     pw_a = secrets.token_urlsafe(12)
     pw_b = secrets.token_urlsafe(12)
     user_a, user_b = f"{run_tag}-a", f"{run_tag}-b"
-    email_a, email_b = f"{user_a}@example.test", f"{user_b}@example.test"
+    if args.email_a:
+        email_a = args.email_a
+    elif args.allow_local:
+        email_a = f"{user_a}@example.test"
+    else:
+        checks.record("dedicated verified address for account A is required", False, "production requires --email-a")
+        raise Abort("account A address", 0, None)
+    if args.email_b:
+        email_b = args.email_b
+    elif args.allow_local:
+        email_b = f"{user_b}@example.test"
+    else:
+        checks.record("dedicated verified address for account B is required", False, "production requires --email-b")
+        raise Abort("account B address", 0, None)
+    if args.email_c:
+        email_c = args.email_c
+    elif args.allow_local:
+        email_c = f"{run_tag}-c@example.test"
+    else:
+        checks.record("dedicated verified address for account C is required", False, "production requires --email-c")
+        raise Abort("account C address", 0, None)
+    if args.email_unverified:
+        unverified_email = args.email_unverified
+    elif args.allow_local:
+        unverified_email = f"{run_tag}-unverified@example.test"
+    else:
+        checks.record("dedicated verified address for the unverified account is required", False, "production requires --email-unverified")
+        raise Abort("unverified address", 0, None)
+    if not args.allow_local:
+        for label, address in (("A", email_a), ("B", email_b), ("C", email_c), ("unverified", unverified_email)):
+            if address.endswith("@example.test"):
+                checks.record(f"production address {label} is dedicated (not example.test)", False, address)
+                raise Abort("dedicated address", 0, None)
 
     def register_verify(who, user, password, email):
         status, body = c.request("POST", "/accounts/v1/register", {"username": user, "password": password, "email": email})
@@ -295,7 +385,6 @@ def run(c, checks, args, state):
 
     unverified_user = f"{run_tag}-unverified"
     unverified_pw = secrets.token_urlsafe(12)
-    unverified_email = f"{unverified_user}@example.test"
     status, body = c.request("POST", "/accounts/v1/register", {"username": unverified_user, "password": unverified_pw, "email": unverified_email})
     checks.record("unverified account registers", status == 202, f"status={status}")
     status, body = c.request("POST", "/accounts/v1/login", {"username": unverified_user, "password": unverified_pw})
@@ -303,7 +392,7 @@ def run(c, checks, args, state):
 
     c_user = f"{run_tag}-c"
     c_pw = secrets.token_urlsafe(12)
-    c_email = f"{c_user}@example.test"
+    c_email = email_c
     status, body = c.request("POST", "/accounts/v1/register", {"username": c_user, "password": c_pw, "email": c_email})
     checks.record("account C registers", status == 202, f"status={status}")
     c_message = capture.wait_for(c_email, timeout=20)
@@ -316,7 +405,8 @@ def run(c, checks, args, state):
         checks.record("verification link is single-use", status == 410 and (body or {}).get("code") == "token_invalid", f"status={status} body={excerpt(body)}")
         status, session_c = c.request("POST", "/accounts/v1/login", {"username": c_user, "password": c_pw})
         if status == 200:
-            c.request("POST", "/accounts/v1/delete", {"password": c_pw}, token=session_c["token"])
+            status, body = c.request("POST", "/accounts/v1/delete", {"password": c_pw}, token=session_c["token"])
+            checks.record("C account deleted (cleanup)", status == 200 and (body or {}).get("deleted") is True, f"status={status} body={excerpt(body)}")
 
     unknown_email = f"nobody-{run_tag}@example.test"
     # The per-address one-minute resend interval must have passed since the
@@ -362,7 +452,8 @@ def run(c, checks, args, state):
         if status == 200:
             status, session_u = c.request("POST", "/accounts/v1/login", {"username": unverified_user, "password": unverified_pw})
             if status == 200:
-                c.request("POST", "/accounts/v1/delete", {"password": unverified_pw}, token=session_u["token"])
+                status, body = c.request("POST", "/accounts/v1/delete", {"password": unverified_pw}, token=session_u["token"])
+                checks.record("unverified account deleted (cleanup)", status == 200 and (body or {}).get("deleted") is True, f"status={status} body={excerpt(body)}")
 
     # --- 4. MCP protocol -----------------------------------------------------
     status, body = c.rpc(token_a, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "aift-acceptance"}})
