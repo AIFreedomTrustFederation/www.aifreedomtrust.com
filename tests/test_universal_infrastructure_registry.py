@@ -29,6 +29,9 @@ class UniversalInfrastructureRegistryTests(unittest.TestCase):
             {"aift.repository-catalog.v1", "aift-federation-registry/2-public"},
         )
         self.assertTrue(all(source["uri"] for source in REGISTRY["source_registries"]))
+        source_ids = [source["id"] for source in REGISTRY["source_registries"]]
+        self.assertEqual(len(source_ids), len(set(source_ids)))
+        self.assertTrue(rules["stable_ids_are_required"]["renames_preserve_ids"])
 
     def test_reconciled_resources_have_stable_ids_and_both_states(self):
         entries = REGISTRY["entries"]
