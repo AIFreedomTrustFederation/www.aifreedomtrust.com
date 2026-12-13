@@ -18,12 +18,12 @@ class UniversalInfrastructureRegistryTests(unittest.TestCase):
         rules = REGISTRY["rules"]
         self.assertEqual(rules["single_authoritative_contract"]["infrastructure_state_authority"],
                          "listed_contracts_only")
-        self.assertTrue(rules["desired_and_observed_state_are_separate"])
-        self.assertTrue(rules["stable_ids_are_required"]["ids_are_immutable"])
-        self.assertTrue(rules["ownership_is_required"])
-        self.assertTrue(rules["verification_contracts_are_required"])
-        self.assertTrue(rules["secret_values_are_prohibited"])
-        self.assertTrue(rules["production_mutations_require_human_approval"])
+        self.assertIs(rules["desired_and_observed_state_are_separate"], True)
+        self.assertIs(rules["stable_ids_are_required"]["ids_are_immutable"], True)
+        self.assertIs(rules["ownership_is_required"], True)
+        self.assertIs(rules["verification_contracts_are_required"], True)
+        self.assertIs(rules["secret_values_are_prohibited"], True)
+        self.assertIs(rules["production_mutations_require_human_approval"], True)
         self.assertEqual(
             {source["schema"] for source in REGISTRY["source_registries"]},
             {"aift.repository-catalog.v1", "aift-federation-registry/2-public"},
@@ -31,7 +31,7 @@ class UniversalInfrastructureRegistryTests(unittest.TestCase):
         self.assertTrue(all(source["uri"] for source in REGISTRY["source_registries"]))
         source_ids = [source["id"] for source in REGISTRY["source_registries"]]
         self.assertEqual(len(source_ids), len(set(source_ids)))
-        self.assertTrue(rules["stable_ids_are_required"]["renames_preserve_ids"])
+        self.assertIs(rules["stable_ids_are_required"]["renames_preserve_ids"], True)
 
     def test_reconciled_resources_have_stable_ids_and_both_states(self):
         entries = REGISTRY["entries"]
