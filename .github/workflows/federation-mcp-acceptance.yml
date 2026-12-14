@@ -48,6 +48,7 @@ jobs:
           FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
           FIAM_INBOX_IMAP_USER: ${{ secrets.FIAM_INBOX_IMAP_USER }}
           FIAM_INBOX_IMAP_PASSWORD: ${{ secrets.FIAM_INBOX_IMAP_PASSWORD }}
+          FIAM_INBOX_IMAP_PORT: ${{ secrets.FIAM_INBOX_IMAP_PORT }}
           FIAM_ACCEPTANCE_ADDRESSES: ${{ secrets.FIAM_ACCEPTANCE_ADDRESSES }}
           BASE: ${{ inputs.base_url }}
           EXPECTED: ${{ inputs.expected_sha }}

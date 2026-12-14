@@ -183,7 +183,15 @@ test('HTTP adapter with existing account authority: real login, consent, isolati
   await assert.rejects(()=>account.authorize(alice.token));
   assert.equal((await account.authorize(bob.token)).accountId,bob.accountId);
   const relogin=await account.login({username:'fuip-alice',password});
-  await account.delete(relogin.token,{password});
+  await assert.rejects(() => account.delete(relogin.token,{password},async()=>{throw new Error('alarm unavailable');}), /alarm unavailable/);
+  assert.equal((await account.authorize(relogin.token)).accountId,alice.accountId);
+  assert.equal(account.hasPendingPurges(),false);
+  assert.ok(storage.sql.exec('SELECT count(*) AS n FROM fuip_subjects_v1 WHERE account_id=?',alice.accountId).toArray()[0].n>0);
+  const deletion=await account.delete(relogin.token,{password});
+  assert.equal(deletion.workspacePurge,'pending');
+  assert.deepEqual(account.duePurges(),[alice.accountId]);
+  assert.equal((await account.authorize(bob.token)).accountId,bob.accountId);
+  await assert.rejects(()=>account.authorize(relogin.token));
   for(const table of ['fuip_grants_v1','fuip_refresh_v1','fuip_replay_v1','fuip_memberships_v1','fuip_subjects_v1']){
    assert.equal(storage.sql.exec(`SELECT count(*) AS n FROM ${table} WHERE account_id=?`,alice.accountId).toArray()[0].n,0);
   }
