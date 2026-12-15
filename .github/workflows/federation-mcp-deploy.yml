@@ -65,14 +65,14 @@ jobs:
           set -euo pipefail
           # Files that make up the deployed gateway and its release verification.
           paths=(.github/federation-mcp-candidate scripts/mcp_acceptance.py scripts/real_inbox_adapter.py \
-            scripts/production_inbox_acceptance.py scripts/fiam_inbox_ci.py .github/workflows/federation-mcp-deploy.yml)
+            scripts/production_inbox_acceptance.py scripts/fiam_inbox_ci.py scripts/mcp_main_freshness.sh .github/workflows/federation-mcp-deploy.yml)
           head=$(gh api "repos/$REPO/commits/main" --jq .sha)
           if [ "$head" != "$GITHUB_SHA" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Superseded: main is now at $head, whose own run releases the gateway." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          live=$(curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" | jq -r '.sourceCommit // empty' || true)
+          live=$(curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" | jq -r 'select(.status == "ok" and .service == "aift-mcp-gateway") | .sourceCommit // empty' || true)
           if [[ "$live" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$live^{commit}" 2>/dev/null &&
             git diff --quiet "$live" "$GITHUB_SHA" -- "${paths[@]}"; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -96,6 +96,7 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
             test "$APPROVED_SHA" = "$GITHUB_SHA"
+            test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           elif [ "$CHANGED" != "true" ]; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"
@@ -156,6 +157,9 @@ jobs:
         if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
         with:
           node-version: '22'
+      - name: Exercise deployment freshness guard offline
+        if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
+        run: bash tests/test-mcp-main-freshness.sh
       - name: Regression verification
         if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
         working-directory: .github/federation-mcp-candidate
@@ -182,13 +186,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Recheck current main in protected deployment job
+        id: freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mcp_main_freshness.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.freshness.outputs.current == 'true'
         with:
           node-version: '22'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: steps.freshness.outputs.current == 'true'
         with:
           python-version: '3.13'
       - name: Verify production commissioning approval
+        if: steps.freshness.outputs.current == 'true'
         env:
           EVENT: ${{ github.event_name }}
           APPROVED_SHA: ${{ inputs.sha }}
@@ -203,6 +215,7 @@ jobs:
             test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
           fi
       - name: Prepare browser runtime before live acceptance
+        if: steps.freshness.outputs.current == 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
@@ -210,14 +223,17 @@ jobs:
           npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
           npx playwright install --with-deps chromium-headless-shell > /dev/null
       - name: Require commissioned dedicated IMAP inbox before any deployment
+        if: steps.freshness.outputs.current == 'true'
         env:
           FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
           FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
           FIAM_INBOX_IMAP_USER: ${{ secrets.FIAM_INBOX_IMAP_USER }}
           FIAM_INBOX_IMAP_PASSWORD: ${{ secrets.FIAM_INBOX_IMAP_PASSWORD }}
+          FIAM_INBOX_IMAP_PORT: ${{ secrets.FIAM_INBOX_IMAP_PORT }}
           FIAM_ACCEPTANCE_ADDRESSES: ${{ secrets.FIAM_ACCEPTANCE_ADDRESSES }}
         run: python3 scripts/fiam_inbox_ci.py preflight
       - name: Record and verify recovery baseline (commissioned Worker)
+        if: steps.freshness.outputs.current == 'true'
         id: prev
         working-directory: .github/federation-mcp-candidate
         env:
@@ -235,7 +251,14 @@ jobs:
           PREV=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).version' "$RUNNER_TEMP/recovery-receipt.json")
           echo "version=$PREV" >> "$GITHUB_OUTPUT"
           echo "Recovery baseline: $(cat "$RUNNER_TEMP/recovery-receipt.json")" >> "$GITHUB_STEP_SUMMARY"
+      - name: Recheck main immediately before Worker mutation
+        id: publish_freshness
+        if: steps.freshness.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mcp_main_freshness.sh
       - name: Deploy approved Worker revision
+        if: steps.publish_freshness.outputs.current == 'true'
         id: publish
         working-directory: .github/federation-mcp-candidate
         env:
@@ -245,6 +268,7 @@ jobs:
           set -euo pipefail
           npx --yes "$WRANGLER" deploy --var "SOURCE_COMMIT:$GITHUB_SHA" --keep-vars --message "GitHub $GITHUB_SHA"
       - name: Verify public health and exact claimed provenance
+        if: steps.publish_freshness.outputs.current == 'true'
         id: health
         run: |
           set -euo pipefail
@@ -268,12 +292,14 @@ jobs:
           echo "::error::Deployment health/provenance unconfirmed."
           exit 1
       - name: Live real-inbox API and browser acceptance
+        if: steps.publish_freshness.outputs.current == 'true'
         id: acceptance
         env:
           FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
           FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
           FIAM_INBOX_IMAP_USER: ${{ secrets.FIAM_INBOX_IMAP_USER }}
           FIAM_INBOX_IMAP_PASSWORD: ${{ secrets.FIAM_INBOX_IMAP_PASSWORD }}
+          FIAM_INBOX_IMAP_PORT: ${{ secrets.FIAM_INBOX_IMAP_PORT }}
           FIAM_ACCEPTANCE_ADDRESSES: ${{ secrets.FIAM_ACCEPTANCE_ADDRESSES }}
         run: |
           set -euo pipefail
