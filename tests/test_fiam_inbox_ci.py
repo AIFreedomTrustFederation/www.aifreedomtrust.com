@@ -43,17 +43,42 @@ class InboxCIBridgeTests(unittest.TestCase):
         client.capability.return_value = ("OK", [b"IMAP4rev1 UIDPLUS"])
         client.select.return_value = ("OK", [b"0"])
         client.response.return_value = ("UIDVALIDITY", [b"123"])
-        with patch.object(bridge.imaplib, "IMAP4_SSL", return_value=client):
-            bridge.preflight("fixture.invalid", "fixture", "fixture")
+        with patch.object(bridge.imaplib, "IMAP4_SSL", return_value=client) as connect:
+            bridge.preflight("fixture.invalid", "fixture", "fixture", 1993)
+            self.assertEqual(connect.call_args.args, ("fixture.invalid", 1993))
+            self.assertTrue(connect.call_args.kwargs["ssl_context"].check_hostname)
+            self.assertEqual(connect.call_args.kwargs["ssl_context"].verify_mode, bridge.ssl.CERT_REQUIRED)
             client.select.assert_called_once_with("INBOX", readonly=True)
             client.capability.return_value = ("OK", [b"IMAP4rev1"])
             with self.assertRaisesRegex(RuntimeError, "UIDPLUS"):
-                bridge.preflight("fixture.invalid", "fixture", "fixture")
+                bridge.preflight("fixture.invalid", "fixture", "fixture", 1993)
             client.capability.return_value = ("OK", [b"IMAP4rev1 UIDPLUS"])
             client.response.return_value = ("UIDVALIDITY", [None])
             with self.assertRaisesRegex(RuntimeError, "UIDVALIDITY"):
-                bridge.preflight("fixture.invalid", "fixture", "fixture")
+                bridge.preflight("fixture.invalid", "fixture", "fixture", 1993)
         client.uid.assert_not_called()
+
+    def test_port_configuration_defaults_and_rejects_invalid_values(self):
+        env = {
+            "FIAM_INBOX_COMMISSIONED": "verified",
+            "FIAM_INBOX_IMAP_HOST": "fixture.invalid",
+            "FIAM_INBOX_IMAP_USER": "fixture",
+            "FIAM_INBOX_IMAP_PASSWORD": "fixture",
+            "FIAM_ACCEPTANCE_ADDRESSES": ",".join(
+                f"fiam-acceptance-{i:02d}@mail.aifreedomtrust.com" for i in range(1, 7)
+            ),
+        }
+        for value, expected in [(None, 993), ("", 993), ("1993", 1993), ("1", 1), ("65535", 65535)]:
+            with self.subTest(port=value), patch.dict(bridge.os.environ, env, clear=True):
+                if value is not None:
+                    bridge.os.environ["FIAM_INBOX_IMAP_PORT"] = value
+                self.assertEqual(bridge.config(), ("fixture.invalid", "fixture", "fixture", expected))
+        for value in ("0", "-1", "65536", "not-a-port", "1.5"):
+            with self.subTest(port=value), patch.dict(bridge.os.environ, {
+                **env, "FIAM_INBOX_IMAP_PORT": value,
+            }, clear=True):
+                with self.assertRaises(ValueError):
+                    bridge.config()
 
     def test_receipt_allowlist(self):
         result = bridge.verified_receipt(self.raw, self.sha)
