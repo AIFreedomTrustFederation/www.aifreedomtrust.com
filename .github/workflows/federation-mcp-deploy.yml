@@ -96,7 +96,7 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
             test "$APPROVED_SHA" = "$GITHUB_SHA"
-            test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
+            # Environment-scoped commissioning approval is checked in the protected deploy job.
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           elif [ "$CHANGED" != "true" ]; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"
