@@ -11,6 +11,8 @@ Operations (each writes JSON evidence; --mode plan shows the change, apply makes
   apply-zone-settings  Set zone settings that differ from cloudflare/zone-settings.json.
   apply-redirects      Replace Single Redirect rules with cloudflare/redirects.json.
   apply-cache-rules    Replace Cache Rules with cloudflare/cache-rules.json.
+  apply-email-routing  Add missing forward rules from cloudflare/email-routing.json
+                       (additive only; destination address never logged).
   purge-urls           Purge the given URLs (--urls, comma separated).
   purge-everything     Purge the whole zone cache (emergency).
   pages-rollback       Roll production back to a Pages deployment (--deployment ID).
@@ -27,6 +29,8 @@ Usage: python scripts/cloudflare_admin.py OPERATION [--mode plan|apply] [--urls 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -155,10 +159,140 @@ def apply_rules(zone: str, op: str, apply: bool) -> dict:
     return result
 
 
+def _mask(email: str) -> str:
+    local, _, domain = (email or "").partition("@")
+    return (local[:1] + "***@" + domain) if domain else "***"
+
+
+def plan_email_routing(want: dict, rules: list[dict], destinations: list[dict], catch_all: dict | None) -> dict:
+    """Pure planner. Returns the rules to create and a public-safe report.
+    Never proposes changing or deleting an existing rule."""
+    if want.get("forward_to") != "sole-verified-destination":
+        raise ValueError("unsupported forward_to policy")
+    # Cloudflare returns a timezone-aware verification timestamp or null.
+    from datetime import datetime
+    verified = []
+    for d in destinations:
+        if (not isinstance(d, dict) or "verified" not in d
+                or not isinstance(d.get("email"), str) or not d["email"].strip()):
+            return {"report": {"blocked": "invalid destination inventory", "addresses": {}, "to_create": []}, "create": []}
+        stamp = d["verified"]
+        if stamp is None:
+            continue
+        try:
+            if not isinstance(stamp, str) or "T" not in stamp:
+                raise ValueError("invalid timestamp")
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.utcoffset() is None:
+                raise ValueError("missing timezone")
+        except ValueError:
+            return {"report": {"blocked": "invalid destination inventory", "addresses": {}, "to_create": []}, "create": []}
+        verified.append(d["email"])
+    report = {"verified_destinations": len(verified), "addresses": {}, "to_create": [],
+              "catch_all_enabled": bool((catch_all or {}).get("enabled"))}
+    if len(verified) != 1:
+        report["blocked"] = "need exactly one verified destination address"
+        return {"report": report, "create": []}
+    dest = verified[0]
+    create = []
+    for addr in want["addresses"]:
+        addr = addr.lower()
+        if not addr.endswith("@aifreedomtrust.com"):
+            raise ValueError("address outside the zone: " + addr)
+        match = [r for r in rules if any(m.get("type") == "literal" and m.get("field") == "to"
+                                         and (m.get("value") or "").lower() == addr for m in r.get("matchers", []))]
+        if not match:
+            state = "missing"
+            create.append({"name": f"AIFT public contact: {addr.split('@')[0]}", "enabled": True, "priority": 0,
+                           "matchers": [{"type": "literal", "field": "to", "value": addr}],
+                           "actions": [{"type": "forward", "value": [dest]}]})
+        else:
+            r = match[0]
+            expected_matchers = [{"type": "literal", "field": "to", "value": addr}]
+            expected_actions = [{"type": "forward", "value": [dest]}]
+            state = ("ok" if len(match) == 1 and r.get("enabled") is True
+                     and r.get("matchers") == expected_matchers
+                     and r.get("actions") == expected_actions else "conflict-left-unchanged")
+        report["addresses"][addr] = state
+    report["to_create"] = [c["matchers"][0]["value"] for c in create]
+    report["destination"] = "sole verified destination"
+    return {"report": report, "create": create}
+
+
+def apply_email_routing(zone: str, account: str | None, apply: bool, *,
+                        authorized_destination: str = "", plan_key: str = "",
+                        reviewed_digest: str = "", source_sha: str = "") -> dict:
+    if not account:
+        return {"ok": False, "error": "CLOUDFLARE_ACCOUNT_ID is not set"}
+    rules = call("GET", f"/zones/{zone}/email/routing/rules?per_page=50")
+    dests = call("GET", f"/accounts/{account}/email/routing/addresses?per_page=50")
+    catch_all = call("GET", f"/zones/{zone}/email/routing/rules/catch_all")
+    status = call("GET", f"/zones/{zone}/email/routing")
+    reads = {"rules": rules, "destinations": dests, "catch_all": catch_all, "status": status}
+    failed = [name for name, response in reads.items() if response.get("success") is not True]
+    if failed:
+        return {"ok": False, "error": "cannot read Email Routing", "failed_reads": failed}
+    if not isinstance(status.get("result"), dict) or status["result"].get("enabled") is not True:
+        return {"ok": False, "error": "Email Routing is not confirmed enabled"}
+    if not isinstance(catch_all.get("result"), dict) or not isinstance(catch_all["result"].get("enabled"), bool):
+        return {"ok": False, "error": "cannot confirm catch-all status"}
+    if not isinstance(rules.get("result"), list) or not isinstance(dests.get("result"), list):
+        return {"ok": False, "error": "invalid Email Routing inventory"}
+    # Never plan writes from a potentially truncated inventory.
+    for response in (rules, dests):
+        info = response.get("result_info")
+        if info is not None:
+            if (not isinstance(info, dict)
+                    or type(info.get("total_count")) is not int
+                    or info["total_count"] != len(response["result"])
+                    or info.get("page", 1) != 1
+                    or info.get("total_pages", 1) != 1):
+                return {"ok": False, "error": "incomplete Email Routing inventory"}
+        elif len(response["result"]) >= 50:
+            return {"ok": False, "error": "unconfirmed Email Routing inventory completeness"}
+    want = desired("email-routing.json")
+    plan = plan_email_routing(want, rules["result"], dests["result"], catch_all["result"])
+    result = {**plan["report"], "routing_enabled": bool((status.get("result") or {}).get("enabled")), "planned": not apply}
+    result["ok"] = "blocked" not in result and "conflict-left-unchanged" not in result["addresses"].values()
+    if result["ok"]:
+        # A verified mailbox is not necessarily authorized for confidential mail.
+        # Never expose the mailbox, raw inventory, or key in a receipt.
+        verified = [d["email"] for d in dests["result"] if d["verified"] is not None]
+        if not authorized_destination or verified != [authorized_destination]:
+            return {"ok": False, "error": "institutional destination not authorized"}
+        if len(plan_key.encode("utf-8")) < 32 or len(source_sha) != 40 or any(
+                c not in "0123456789abcdef" for c in source_sha):
+            return {"ok": False, "error": "routing plan binding configuration missing or invalid"}
+        # Bind the complete observed state, desired rules and exact source.
+        # A keyed digest prevents offline guessing of confidential addresses.
+        snapshot = {"version": 1, "zone": zone, "account": account, "source": source_sha,
+                    "destination": authorized_destination, "want": want,
+                    "rules": rules["result"], "destinations": dests["result"],
+                    "catch_all": catch_all["result"], "status": status["result"],
+                    "create": plan["create"]}
+        payload = json.dumps(snapshot, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=True, allow_nan=False).encode("utf-8")
+        digest = hmac.new(plan_key.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+        if apply and (len(reviewed_digest) != 64 or any(
+                c not in "0123456789abcdef" for c in reviewed_digest)
+                or not hmac.compare_digest(digest, reviewed_digest)):
+            return {"ok": False, "error": "reviewed routing plan does not match current state"}
+        result["plan_digest"] = digest
+    if apply and result["ok"]:
+        created = []
+        for body in plan["create"]:
+            w = call("POST", f"/zones/{zone}/email/routing/rules", body)
+            created.append({"address": body["matchers"][0]["value"], "ok": w.get("success") is True})
+        result["created"] = created
+        result["ok"] = all(c["ok"] for c in created)
+    result["note"] = "Routing rules are not delivery evidence; record a real inbound test before advertising an address."
+    return result
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("operation", choices=["audit", "token-status", "apply-zone-settings", "apply-redirects", "apply-cache-rules",
-                                         "purge-urls", "purge-everything", "pages-rollback", "pages-retry-latest"])
+                                         "apply-email-routing", "purge-urls", "purge-everything", "pages-rollback", "pages-retry-latest"])
     p.add_argument("--mode", choices=["plan", "apply"], default="plan")
     p.add_argument("--urls", default="")
     p.add_argument("--deployment", default="")
@@ -180,6 +314,14 @@ def main(argv=None) -> int:
         ok = not ev["result"]["warnings"]
     elif a.operation == "apply-zone-settings":
         ev["result"] = apply_zone_settings(zone, apply)
+        ok = ev["result"]["ok"]
+    elif a.operation == "apply-email-routing":
+        ev["result"] = apply_email_routing(
+            zone, account, apply,
+            authorized_destination=os.environ.get("AIFT_ROUTING_AUTHORIZED_DESTINATION", ""),
+            plan_key=os.environ.get("AIFT_ROUTING_PLAN_KEY", ""),
+            reviewed_digest=os.environ.get("AIFT_ROUTING_REVIEWED_DIGEST", ""),
+            source_sha=os.environ.get("GITHUB_SHA", ""))
         ok = ev["result"]["ok"]
     elif a.operation in PHASES:
         ev["result"] = apply_rules(zone, a.operation, apply)
