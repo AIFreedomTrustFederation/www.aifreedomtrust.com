@@ -4,8 +4,12 @@ name: Federation MCP Deploy
 # Two entry points, one pipeline:
 #   * workflow_dispatch (commissioning / manual): sha must equal the main HEAD
 #     being run AND vars.MCP_APPROVED_SHA, with the typed DEPLOY confirmation.
-#   * push to main touching the gateway (routine releases): runs only after the
-#     owner has commissioned the worker and set vars.MCP_AUTO_DEPLOY=enabled.
+#   * push to main (routine releases): runs only after the owner has
+#     commissioned the worker and set vars.MCP_AUTO_DEPLOY=enabled. Every main
+#     push queues a run; a run deploys only when its commit is still the main
+#     HEAD and the gateway files differ from what the live Worker reports. A
+#     burst of merges therefore deploys the newest commit once, instead of
+#     waiting on checks that GitHub cancelled for superseded commits.
 #     Before any deploy, the verify job requires the "Protect main" checks
 #     (validate, acceptance, Build and stage release) to have succeeded on the
 #     exact commit, because a direct push can land before they run.
@@ -18,13 +22,6 @@ name: Federation MCP Deploy
 on:
   push:
     branches: [main]
-    paths:
-      - '.github/federation-mcp-candidate/**'
-      - 'scripts/mcp_acceptance.py'
-      - 'scripts/real_inbox_adapter.py'
-      - 'scripts/production_inbox_acceptance.py'
-      - 'scripts/fiam_inbox_ci.py'
-      - '.github/workflows/federation-mcp-deploy.yml'
   workflow_dispatch:
     inputs:
       sha:
@@ -52,14 +49,42 @@ jobs:
       contents: read
       checks: read
     outputs:
-      deploy: ${{ steps.gate.outputs.deploy }}
+      deploy: ${{ steps.gate.outputs.deploy == 'true' && steps.checks.outputs.superseded != 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Scope routine release to the newest main commit with gateway changes
+        id: scope
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Files that make up the deployed gateway and its release verification.
+          paths=(.github/federation-mcp-candidate scripts/mcp_acceptance.py scripts/real_inbox_adapter.py \
+            scripts/production_inbox_acceptance.py scripts/fiam_inbox_ci.py scripts/mcp_main_freshness.sh .github/workflows/federation-mcp-deploy.yml)
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Superseded: main is now at $head, whose own run releases the gateway." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          live=$(curl --fail --silent --show-error --max-time 15 "$GATEWAY_URL/health" | jq -r 'select(.status == "ok" and .service == "aift-mcp-gateway") | .sourceCommit // empty' || true)
+          if [[ "$live" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$live^{commit}" 2>/dev/null &&
+            git diff --quiet "$live" "$GITHUB_SHA" -- "${paths[@]}"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The live Worker ($live) already serves this commit's gateway files; nothing to release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Gateway files differ from the live Worker (${live:-unknown}); releasing $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
       - name: Check exact revision and release gate
         id: gate
         env:
+          CHANGED: ${{ steps.scope.outputs.changed || 'true' }}
           EVENT: ${{ github.event_name }}
           APPROVED_SHA: ${{ inputs.sha }}
           COMMISSIONED_SHA: ${{ vars.MCP_APPROVED_SHA }}
@@ -71,7 +96,10 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
             test "$APPROVED_SHA" = "$GITHUB_SHA"
+            # Environment-scoped commissioning approval is checked in the protected deploy job.
             echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif [ "$CHANGED" != "true" ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
           elif [ "$AUTO_DEPLOY" = "enabled" ] && [ "$LIFECYCLE" = "declarative-sqlite" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
@@ -79,8 +107,10 @@ jobs:
             echo "Routine auto-deploy is not enabled (vars.MCP_AUTO_DEPLOY != enabled); regression checks only." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Require the protected-branch checks on this exact commit
+        id: checks
         if: steps.gate.outputs.deploy == 'true'
         env:
+          EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
@@ -88,6 +118,16 @@ jobs:
           # Same names and app as ruleset "Protect main" (GitHub Actions, app id 15368).
           required=("validate" "acceptance" "Build and stage release")
           for attempt in $(seq 1 80); do
+            # A newer main push cancels pending checks for this commit and queues
+            # its own release run, so stop waiting and leave the release to it.
+            if [ "$EVENT" = "push" ]; then
+              head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+              if [ "$head" != "$GITHUB_SHA" ]; then
+                echo "superseded=true" >> "$GITHUB_OUTPUT"
+                echo "Superseded while waiting for checks: main is now at $head, whose own run releases the gateway." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
             pending=0; failed=""; waiting=""
             runs=$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" --paginate \
               --jq '[.check_runs[] | select(.app.id == 15368) | {name, status, conclusion, completed_at}]' | jq -s 'add')
@@ -114,9 +154,14 @@ jobs:
           echo "::error::Required checks did not all complete on $GITHUB_SHA within 40 minutes; pending:$waiting; not deploying."
           exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
         with:
           node-version: '22'
+      - name: Exercise deployment freshness guard offline
+        if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
+        run: bash tests/test-mcp-main-freshness.sh
       - name: Regression verification
+        if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
         working-directory: .github/federation-mcp-candidate
         run: |
           set -euo pipefail
@@ -124,6 +169,7 @@ jobs:
           npm test
           test -z "$(git status --porcelain)"
       - name: Validate Wrangler build without deployment
+        if: steps.scope.outputs.changed != 'false' && steps.checks.outputs.superseded != 'true'
         working-directory: .github/federation-mcp-candidate
         run: |
           set -euo pipefail
@@ -140,13 +186,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Recheck current main in protected deployment job
+        id: freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mcp_main_freshness.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.freshness.outputs.current == 'true'
         with:
           node-version: '22'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: steps.freshness.outputs.current == 'true'
         with:
           python-version: '3.13'
       - name: Verify production commissioning approval
+        if: steps.freshness.outputs.current == 'true'
         env:
           EVENT: ${{ github.event_name }}
           APPROVED_SHA: ${{ inputs.sha }}
@@ -161,6 +215,7 @@ jobs:
             test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
           fi
       - name: Prepare browser runtime before live acceptance
+        if: steps.freshness.outputs.current == 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
@@ -168,6 +223,7 @@ jobs:
           npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
           npx playwright install --with-deps chromium-headless-shell > /dev/null
       - name: Require commissioned dedicated IMAP inbox before any deployment
+        if: steps.freshness.outputs.current == 'true'
         env:
           FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
           FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
@@ -177,6 +233,7 @@ jobs:
           FIAM_ACCEPTANCE_ADDRESSES: ${{ secrets.FIAM_ACCEPTANCE_ADDRESSES }}
         run: python3 scripts/fiam_inbox_ci.py preflight
       - name: Record and verify recovery baseline (commissioned Worker)
+        if: steps.freshness.outputs.current == 'true'
         id: prev
         working-directory: .github/federation-mcp-candidate
         env:
@@ -194,7 +251,14 @@ jobs:
           PREV=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).version' "$RUNNER_TEMP/recovery-receipt.json")
           echo "version=$PREV" >> "$GITHUB_OUTPUT"
           echo "Recovery baseline: $(cat "$RUNNER_TEMP/recovery-receipt.json")" >> "$GITHUB_STEP_SUMMARY"
+      - name: Recheck main immediately before Worker mutation
+        id: publish_freshness
+        if: steps.freshness.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mcp_main_freshness.sh
       - name: Deploy approved Worker revision
+        if: steps.publish_freshness.outputs.current == 'true'
         id: publish
         working-directory: .github/federation-mcp-candidate
         env:
@@ -204,6 +268,7 @@ jobs:
           set -euo pipefail
           npx --yes "$WRANGLER" deploy --var "SOURCE_COMMIT:$GITHUB_SHA" --keep-vars --message "GitHub $GITHUB_SHA"
       - name: Verify public health and exact claimed provenance
+        if: steps.publish_freshness.outputs.current == 'true'
         id: health
         run: |
           set -euo pipefail
@@ -227,6 +292,7 @@ jobs:
           echo "::error::Deployment health/provenance unconfirmed."
           exit 1
       - name: Live real-inbox API and browser acceptance
+        if: steps.publish_freshness.outputs.current == 'true'
         id: acceptance
         env:
           FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
