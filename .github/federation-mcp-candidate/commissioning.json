@@ -1,0 +1,6 @@
+{
+  "schema": "aift.mcp-commissioning.v1",
+  "worker": "aift-mcp-gateway",
+  "autoDeploy": "enabled",
+  "fiamInbox": "pending"
+}

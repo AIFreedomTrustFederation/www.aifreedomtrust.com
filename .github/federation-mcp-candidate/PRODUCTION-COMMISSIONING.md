@@ -14,11 +14,19 @@ Aetherion conversation endpoint (`/aetherion/v1/message`), the MCP endpoint
 The approved SHA is **the verified `main` HEAD at the moment of dispatch** — not
 a branch commit and not a SHA written into this file (a file cannot name the
 commit that contains it, and any later push to `main` moves HEAD). The
-workflow enforces it three ways: `inputs.sha == GITHUB_SHA` (the `main` HEAD the
-run checked out) `== vars.MCP_APPROVED_SHA`. The value approved for the first
-commissioning is recorded on coordination issue #82 (Grok Engineering ledger
-comment for the Booksmith integration) together with the checks that passed on
-that exact commit.
+workflow enforces it with `inputs.sha == GITHUB_SHA` (the `main` HEAD the run
+checked out), the "Protect main" checks on that exact commit, a fresh read of
+`main` in the protected job and again immediately before `wrangler deploy`, and
+reviewed history: the newest first-parent `main` commit that changed the gateway,
+`commissioning.json` or the release scripts must have arrived through a merged
+pull request into `main` (`scripts/mcp_reviewed_gateway.sh`). A direct push to any
+of those files blocks every release until the change comes back through a pull
+request. No repository variable takes part in the approval (the former
+`MCP_APPROVED_SHA`, `MCP_AUTO_DEPLOY`, `MCP_CONFIRMED_LIFECYCLE` and
+`FIAM_INBOX_COMMISSIONED` variables are no longer read). The value approved for
+the first commissioning is recorded on coordination issue #82 (Grok Engineering
+ledger comment for the Booksmith integration) together with the checks that
+passed on that exact commit.
 
 Earlier instructions in `docs/integration-ledger.md` Entry 5 named the branch
 evidence commit `53553c37a56d48820dee8df58ab48fdf65ea4e24`. That commit was never
@@ -57,12 +65,20 @@ gh api repos/AIFreedomTrustFederation/www.aifreedomtrust.com/commits/$SHA/check-
 3. **Environment secret** `MCP_CLOUDFLARE_DEPLOY_TOKEN` = the token from step 1.
 4. **FIAM-03 email sender (owner; not configured by this branch)** — see
    “FIAM-03 email prerequisite” below. Do not set a test double in production.
-5. **Variables** (environment or repository level):
-   - `MCP_CONFIRMED_LIFECYCLE=declarative-sqlite` (the worker declares only the
-     two SQLite Durable Object classes `AccountStore` and `WorkspaceStore`; no
-     legacy migration, no other bindings, no secrets at runtime);
-   - `MCP_APPROVED_SHA=<main HEAD from the command above>`;
-   - after the first green commissioning: `MCP_AUTO_DEPLOY=enabled`.
+5. **Committed commissioning state** (`commissioning.json`, changed only by pull request):
+   - `autoDeploy`: `enabled` releases every qualifying `main` push; `disabled` leaves
+     only manual dispatch;
+   - `fiamInbox`: `verified` once the dedicated acceptance mailbox exists and its
+     five environment secrets are stored; `pending` until then, which stops every
+     deployment at the inbox preflight;
+   - the storage lifecycle is not a setting: `scripts/mcp_commissioning.py` derives
+     `declarative-sqlite` from `wrangler.toml` (only the SQLite Durable Object
+     classes `AccountStore` and `WorkspaceStore`, no legacy migrations) and refuses
+     anything else.
+6. **Environment secrets for the live mailbox test** (still secrets; someone must hold them):
+   `FIAM_INBOX_IMAP_HOST`, `FIAM_INBOX_IMAP_USER`, `FIAM_INBOX_IMAP_PASSWORD`,
+   `FIAM_INBOX_IMAP_PORT` (optional, default 993) and `FIAM_ACCEPTANCE_ADDRESSES`
+   (at least six dedicated addresses).
 
 Before the first deploy confirm there is no existing worker named
 `aift-mcp-gateway` that would be replaced (there was none on 2026-12-08).
@@ -121,7 +137,7 @@ Gateway configuration at go-live (none of it is set yet):
 
 ## Routine releases (no manual intervention)
 
-With `MCP_AUTO_DEPLOY=enabled`, every push to `main` that touches
+With `autoDeploy` set to `enabled` in `commissioning.json`, every push to `main` that touches
 `.github/federation-mcp-candidate/**`, `scripts/mcp_acceptance.py` or the deploy
 workflow runs the same pipeline automatically. `main` itself only accepts
 commits whose `validate`, `acceptance` and `Build and stage release` checks
