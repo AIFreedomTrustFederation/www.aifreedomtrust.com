@@ -409,3 +409,15 @@
  }
  html:not(.embedded-world) .world {padding-top: 1.15rem}
 }
+
+/* Narrow portrait phones already expose the Federation brand in the shared
+   site bar and a Home link in experience navigation. Avoid a second brand
+   row consuming the opening viewport; retain every distinct destination,
+   44px navigation targets, normal document flow and native page zoom. */
+@media (max-width: 360px) {
+ html:not(.embedded-world) .hud .brand {display: none}
+ html:not(.embedded-world) .world > .intro h1 {
+  max-width: 100%;
+  font-size: clamp(1.75rem, 8.5vw, 2rem);
+ }
+}
