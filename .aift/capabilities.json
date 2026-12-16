@@ -1,6 +1,6 @@
 {
   "repo": "www.aifreedomtrust.com",
-  "path": "/data/data/com.termux/files/home/AIFT/www.aifreedomtrust.com",
+  "path": "${AIFT_WORKSPACE}/www.aifreedomtrust.com",
   "capabilities": [
     {
       "name": "status",

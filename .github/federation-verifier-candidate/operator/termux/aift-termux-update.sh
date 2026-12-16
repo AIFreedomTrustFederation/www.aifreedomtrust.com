@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # Update the existing Termux and PRoot Ubuntu environments; never reinstall them.
 set -uo pipefail
 

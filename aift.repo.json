@@ -3,21 +3,106 @@
   "name": "www.aifreedomtrust.com",
   "layer": "portal",
   "role": "public portal and mission-facing federation surface",
-  "workspacePath": "/data/data/com.termux/files/home/AIFT/www.aifreedomtrust.com",
+  "workspacePath": "${AIFT_WORKSPACE}/www.aifreedomtrust.com",
   "federation": {
     "workspace": "AIFT",
-    "controlPlane": "/data/data/com.termux/files/home/AIFT/aift-os.sh",
-    "manifest": "/data/data/com.termux/files/home/AIFT/manifests/workspace.json"
+    "controlPlane": "${AIFT_WORKSPACE}/aift-os.sh",
+    "manifest": "${AIFT_WORKSPACE}/manifests/workspace.json",
+    "workspaceDefault": "$HOME/AIFT"
   },
   "commands": {
     "status": "git status --short",
     "pull": "git pull --ff-only",
-    "verify": "git status --short"
+    "verify": "python3 -m unittest discover -s tests && python3 scripts/validate_static_site.py && python3 scripts/generate_sitemap.py --check && python3 scripts/check_published_site.py"
   },
   "standards": {
     "localFirst": true,
     "inspectable": true,
     "sovereignByDefault": true,
     "aiBehindProviderInterfaces": true
+  },
+  "module": {
+    "id": "federation:module:aift.portal",
+    "kind": "public-portal",
+    "revision": {
+      "binding": "exact-git-head",
+      "recordedBy": "AIFT-OS registry observed_head; acceptance receipts name the exact head they tested"
+    },
+    "provides": [
+      "federation:capability:aift.portal.site",
+      "federation:capability:aift.portal.engineering-ledger"
+    ],
+    "requires": [
+      "federation:capability:aift.doctrine.read"
+    ],
+    "dependencies": {
+      "native": [
+        "federation:module:aift.doctrine"
+      ],
+      "external": [
+        {
+          "name": "GitHub Actions",
+          "kind": "ci",
+          "purpose": "hosted verification; the same gates run locally",
+          "required": false
+        },
+        {
+          "name": "Cloudflare",
+          "kind": "hosting",
+          "purpose": "site publication",
+          "required": true
+        }
+      ]
+    },
+    "lifecycle": {
+      "verify": "python3 -m unittest discover -s tests && python3 scripts/validate_static_site.py && python3 scripts/generate_sitemap.py --check && python3 scripts/check_published_site.py"
+    },
+    "resources": {
+      "runtimes": [
+        {
+          "name": "python3",
+          "version": ">=3.11"
+        },
+        {
+          "name": "node",
+          "version": ">=22"
+        }
+      ],
+      "network": "none",
+      "secrets": [
+        "AIFT_ROUTING_AUTHORIZED_DESTINATION",
+        "AIFT_ROUTING_PLAN_KEY",
+        "CLOUDFLARE_ACCOUNT_ID",
+        "CLOUDFLARE_ADMIN_TOKEN",
+        "CLOUDFLARE_API_TOKEN",
+        "CLOUDFLARE_DNS_READ_TOKEN"
+      ],
+      "permissions": []
+    },
+    "offline": {
+      "operable": "full",
+      "detail": "Static validation is local; publication needs Cloudflare."
+    },
+    "recovery": {
+      "source": "Re-clone the default branch from GitHub or any federation git mirror; all source is in git.",
+      "verifyAfterRestore": "lifecycle.verify"
+    },
+    "acceptance": {
+      "gates": [
+        {
+          "id": "verify",
+          "command": "lifecycle.verify",
+          "kind": "executable"
+        }
+      ],
+      "ledger": "AIFT-OS:registry/acceptance-baseline.json",
+      "classification": [
+        "verified",
+        "partial",
+        "failed",
+        "unverified"
+      ]
+    },
+    "visibility": "public"
   }
 }
