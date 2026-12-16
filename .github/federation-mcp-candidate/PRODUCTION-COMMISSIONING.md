@@ -17,11 +17,15 @@ commit that contains it, and any later push to `main` moves HEAD). The
 workflow enforces it with `inputs.sha == GITHUB_SHA` (the `main` HEAD the run
 checked out), the "Protect main" checks on that exact commit, a fresh read of
 `main` in the protected job and again immediately before `wrangler deploy`, and
-reviewed history: the newest first-parent `main` commit that changed the gateway,
+pull-request provenance: the newest first-parent `main` commit that changed the gateway,
 `commissioning.json` or the release scripts must have arrived through a merged
 pull request into `main` (`scripts/mcp_reviewed_gateway.sh`). A direct push to any
 of those files blocks every release until the change comes back through a pull
-request. No repository variable takes part in the approval (the former
+request. This proves the change went through a pull request and `main`'s required
+checks; it is **not** proof of independent approval, because ruleset "Protect main"
+requires status checks only (no review rule) and repository admins may bypass it.
+Independent human approval comes from required reviewers on the
+`federation-mcp-production` environment (step 2 below). No repository variable takes part in the approval (the former
 `MCP_APPROVED_SHA`, `MCP_AUTO_DEPLOY`, `MCP_CONFIRMED_LIFECYCLE` and
 `FIAM_INBOX_COMMISSIONED` variables are no longer read). The value approved for
 the first commissioning is recorded on coordination issue #82 (Grok Engineering

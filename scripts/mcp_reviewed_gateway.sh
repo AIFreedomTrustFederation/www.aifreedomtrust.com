@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Read-only release authorization from reviewed history, in place of a hand-set
-# approved-SHA variable. The newest first-parent main commit that changed the
-# gateway, its commissioning file or its release scripts must have arrived
-# through a merged pull request into main. A direct push to any of those files
-# blocks every release until the change comes back through a pull request.
+# Read-only provenance guard, in place of a hand-set approved-SHA variable. The
+# newest first-parent main commit that changed the gateway, its commissioning
+# file or its release scripts must have arrived through a merged pull request
+# into main. A direct push to any of those files blocks every release until the
+# change comes back through a pull request.
+# Limit: this proves the change went through a pull request and main's required
+# checks. It does not prove independent approval: the "Protect main" ruleset has
+# no review requirement and repository admins may bypass it. The independent
+# human gate is the federation-mcp-production environment's required reviewers.
 set -euo pipefail
 : "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}"
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
@@ -23,4 +27,4 @@ if ! [[ "$pr" =~ ^[0-9]+$ ]]; then
 fi
 echo "reviewed_commit=$changed" >> "$GITHUB_OUTPUT"
 echo "reviewed_pr=$pr" >> "$GITHUB_OUTPUT"
-printf 'Release authorized by reviewed history: last gateway change %s merged through pull request #%s.\n' "$changed" "$pr" >> "$GITHUB_STEP_SUMMARY"
+printf 'Provenance: last gateway change %s reached main through merged pull request #%s (not proof of independent approval).\n' "$changed" "$pr" >> "$GITHUB_STEP_SUMMARY"

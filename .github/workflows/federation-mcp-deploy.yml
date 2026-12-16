@@ -13,12 +13,14 @@ name: Federation MCP Deploy
 #     Before any deploy, the verify job requires the "Protect main" checks
 #     (validate, acceptance, Build and stage release) to have succeeded on the
 #     exact commit, because a direct push can land before they run.
-# Commissioning comes from reviewed files, not repository variables:
+# Commissioning comes from committed files, not repository variables:
 #   * .github/federation-mcp-candidate/commissioning.json holds the owner's
 #     decisions (autoDeploy, fiamInbox) and changes only through a pull request;
 #   * the storage lifecycle is derived from wrangler.toml (scripts/mcp_commissioning.py);
 #   * the protected deploy job requires the newest gateway change on main to have
 #     arrived through a merged pull request (scripts/mcp_reviewed_gateway.sh).
+#     That proves pull request + required checks, not independent approval; the
+#     independent human gate is the environment's required reviewers.
 # The mailbox credentials and the Cloudflare token stay environment secrets.
 # Every run: regression tests + Wrangler dry-run -> protected environment
 # federation-mcp-production -> deploy with SOURCE_COMMIT=<sha> -> exact-SHA
@@ -89,7 +91,7 @@ jobs:
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "Gateway files differ from the live Worker (${live:-unknown}); releasing $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
-      - name: Read commissioning state from reviewed files
+      - name: Read commissioning state from committed files
         id: commission
         run: python3 scripts/mcp_commissioning.py >> "$GITHUB_OUTPUT"
       - name: Check exact revision and release gate
@@ -216,7 +218,7 @@ jobs:
         if: steps.freshness.outputs.current == 'true'
         with:
           python-version: '3.13'
-      - name: Verify production commissioning from reviewed history
+      - name: Verify production commissioning and pull-request provenance
         if: steps.freshness.outputs.current == 'true'
         env:
           EVENT: ${{ github.event_name }}
@@ -230,7 +232,7 @@ jobs:
           fi
           state=$(python3 scripts/mcp_commissioning.py)
           grep -qx 'lifecycle=declarative-sqlite' <<<"$state"
-          # The live test reads only a mailbox the reviewed file declares commissioned.
+          # The live test reads only a mailbox the committed file declares commissioned.
           inbox=$(sed -n 's/^fiam_inbox=//p' <<<"$state")
           echo "FIAM_INBOX_COMMISSIONED=$inbox" >> "$GITHUB_ENV"
           bash scripts/mcp_reviewed_gateway.sh
