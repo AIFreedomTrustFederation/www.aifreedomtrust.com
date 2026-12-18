@@ -32,7 +32,7 @@ import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCo
 import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
-import { describeEmailCapability } from './email.mjs';
+import { evaluateGatewayHealth } from './health-probe.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
 import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
@@ -114,7 +114,7 @@ async function callWorkspace(env, accountId, method, args) {
   }
 }
 
-async function route(request, env) {
+export async function route(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method;
@@ -154,27 +154,8 @@ async function route(request, env) {
 
   if (path === '/health' && method === 'GET') {
     const emailSender = buildGatedEmailSender(env);
-    return json({
-      status: 'ok', service: SERVICE, protocol: PROTOCOL,
-      sourceCommit: isGitCommit(env.SOURCE_COMMIT) ? env.SOURCE_COMMIT : 'UNSET',
-      provenance: provenance(env),
-      mcp: { transport: 'streamable-http', apps: [...MCP_APPS], tools: TOOL_NAMES.length },
-      email: { verification: 'single-use-link', recovery: 'verified-email-link', delivery: emailSender.configured ? 'configured' : 'not_configured', destinationGate: env.EMAIL_DESTINATION_GATE === 'cloudflare' ? 'cloudflare-verified' : 'none' },
-      identity: { turnstile: turnstilePublic(env).state },
-      app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
-      capabilities: {
-        coreMcp: {
-          status: 'active',
-          independentOfEmail: true,
-          transport: 'streamable-http',
-          apps: [...MCP_APPS],
-          tools: TOOL_NAMES.length,
-          exports: ['markdown', 'epub', 'docx', 'pdf'],
-          aetherionHosted: hostedStatus(env).available,
-        },
-        optionalEmail: describeEmailCapability(emailSender, env),
-      },
-    });
+    const evaluated = await evaluateGatewayHealth({ env, emailSender, callAccounts, callWorkspace, mcpApps: [...MCP_APPS], toolCount: TOOL_NAMES.length, aetherionEngine: AETHERION_ENGINE, aetherionHosted: hostedStatus(env) });
+    return json(evaluated.body, evaluated.httpStatus);
   }
 
   if (path.startsWith('/accounts/v1/')) {
@@ -194,6 +175,10 @@ async function route(request, env) {
     if (Object.prototype.hasOwnProperty.call(TURNSTILE_ACTIONS, action)) {
       await verifyTurnstile(env, { token: body?.turnstileToken, action: TURNSTILE_ACTIONS[action], ip: clientIp(request) });
       if (body && typeof body === 'object') delete body.turnstileToken;
+    }
+    if (action === 'register-native') {
+      if (env.NATIVE_IDENTITY_ONBOARDING === 'disabled') return json(errBody('native_onboarding_disabled', 'native identity onboarding is disabled'), 403);
+      return json(await callAccounts(env, 'registerNative', { username: body?.username, password: body?.password, ip: clientIp(request) }), 201);
     }
     if (action === 'register') {
       const r = await callAccounts(env, 'register', { ...body, ip: clientIp(request) });
@@ -316,6 +301,8 @@ export class AccountStore extends DurableObject {
       const body = await readBoundedJSON(req, 64 * 1024);
       const { method, args } = body;
       switch (method) {
+        case 'health': return json(this.logic.health());
+        case 'registerNative': return json(await this.logic.registerNative(args, args?.ip));
         case 'register': return json(await this.logic.register(args, args?.ip));
         case 'login': return json(await this.logic.login(args, args?.ip));
         case 'resendVerification': return json(await this.logic.resendVerification(args, args?.ip));
@@ -354,6 +341,7 @@ export class WorkspaceStore extends DurableObject {
       const body = await readBoundedJSON(req, MAX_BODY);
       const { method, args } = body;
       switch (method) {
+        case 'health': return json(this.logic.health());
         case 'invoke': {
           const tool = TOOL_LOOKUP[args.tool];
           if (!tool) return json(errBody('unknown_tool', `unknown tool ${args.tool}`), 404);
