@@ -284,5 +284,60 @@ class ReceiptTests(unittest.TestCase):
         ), 1)
 
 
+    def _preview_args(self, out: Path, *extra: str) -> list[str]:
+        return [
+            "generate", "--mode", "preview", "--evidence", str(self.evidence_path),
+            "--site", str(self.site), "--deployment-id", "dep-sig",
+            "--deployment-url", "https://preview.example", *extra, "--out", str(out),
+        ]
+
+    def _verify_args(self, receipt: Path, *extra: str) -> list[str]:
+        return [
+            "verify", "--mode", "preview", "--receipt", str(receipt),
+            "--evidence", str(self.evidence_path), "--site", str(self.site),
+            "--expected-commit", COMMIT, "--require-deployment-id", *extra,
+        ]
+
+    def test_unsigned_receipt_is_labelled_unsigned_and_accepted(self) -> None:
+        out = self.root / "unsigned.json"
+        self.assertEqual(self.run_cli(*self._preview_args(out)), 0)
+        receipt = json.loads(out.read_text())
+        self.assertEqual(receipt["signature"], {"mode": "unsigned", "key_id": None, "value": None})
+        self.assertNotIn("oidc", json.dumps(receipt).lower())
+        self.assertEqual(self.run_cli(*self._verify_args(out, "--enforce-lease")), 0)
+
+    def test_unsigned_receipt_cannot_satisfy_required_signature_verification(self) -> None:
+        import subprocess
+        priv = self.root / "req.key"
+        pub = self.root / "req.pub"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        out = self.root / "unsigned-required.json"
+        self.assertEqual(self.run_cli(*self._preview_args(out)), 0)
+        self.assertEqual(self.run_cli(*self._verify_args(out, "--verify-pubkey", str(pub))), 1)
+
+    def test_unknown_or_misleading_signature_modes_are_rejected(self) -> None:
+        out = self.root / "modes.json"
+        self.assertEqual(self.run_cli(*self._preview_args(out)), 0)
+        base = json.loads(out.read_text())
+        cases = {
+            "oidc-claim": {"mode": "github-oidc-sha256-attestation", "key_id": None, "value": None},
+            "unknown": {"mode": "made-up-mode", "key_id": None, "value": None},
+            "unsigned-with-value": {"mode": "unsigned", "key_id": None, "value": "AAAA"},
+            "ed25519-unverified": {"mode": "ed25519", "key_id": "0" * 64, "value": "AAAA"},
+            "not-an-object": "unsigned",
+        }
+        for name, signature in cases.items():
+            with self.subTest(name=name):
+                receipt = dict(base)
+                receipt["signature"] = signature
+                receipt["receipt_id"] = receipt_module.receipt_id(receipt)
+                path = self.root / f"{name}.json"
+                path.write_text(json.dumps(receipt), encoding="utf-8")
+                self.assertEqual(self.run_cli(*self._verify_args(path)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

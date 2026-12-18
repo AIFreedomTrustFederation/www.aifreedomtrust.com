@@ -60,5 +60,11 @@ class LivingGenomeInfrastructureTests(unittest.TestCase):
         self.assertTrue((ROOT / adapter["tls_and_security"]["headers_manifest"]).is_file())
 
 
+    def test_signature_modes_are_truthful(self) -> None:
+        modes = self.manifest["authorization_and_receipts"]["supported_signature_modes"]
+        self.assertEqual(modes, ["ed25519", "unsigned"])
+        self.assertNotIn("oidc", MANIFEST_PATH.read_text(encoding="utf-8").lower())
+
+
 if __name__ == "__main__":
     unittest.main()

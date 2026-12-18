@@ -54,6 +54,8 @@ SCHEMA = "aift.cloudflare-verification-receipt/v1"
 RELEASE_SCHEMA = "aift.release/1"
 EVIDENCE_SCHEMA = "aift.deploy-evidence/1"
 MANDATORY_LEASE_SECONDS = 600
+UNSIGNED_MODE = "unsigned"
+ED25519_MODE = "ed25519"
 MONOLITHIC_AUTHORITY = "monolithic0de-compatible"
 
 
@@ -401,8 +403,10 @@ def build_receipt(
         payload = canonical({k: v for k, v in sealed.items() if k not in ("receipt_id", "signature")})
         sealed["signature"] = sign_ed25519(payload, sign_key_file)
     else:
+        # No signing key is configured: the receipt is unsigned and is protected
+        # only by its receipt_id hash. It must not claim any attestation.
         sealed["signature"] = {
-            "mode": "github-oidc-sha256-attestation",
+            "mode": UNSIGNED_MODE,
             "key_id": None,
             "value": None,
         }
@@ -575,10 +579,27 @@ def verify_receipt(
                     check(now_dt <= expires_dt, "deployment lease has expired")
             except ReceiptError as exc:
                 errors.append(str(exc))
-    if verify_pubkey is not None:
-        payload = canonical({k: v for k, v in receipt.items() if k not in ("receipt_id", "signature")})
-        check(verify_ed25519(payload, receipt.get("signature") or {}, verify_pubkey),
-              "Ed25519 receipt signature verification failed")
+    # Signature modes: "unsigned" (no key configured) or "ed25519".
+    # Unknown modes are rejected, and an Ed25519 signature counts only when a
+    # public key is supplied to verify it.
+    signature = receipt.get("signature")
+    if signature is not None:
+        sig_mode = signature.get("mode") if isinstance(signature, dict) else None
+        if sig_mode == UNSIGNED_MODE:
+            check(signature.get("key_id") is None and signature.get("value") is None,
+                  "unsigned receipt must not carry a key_id or signature value")
+            check(verify_pubkey is None, "unsigned receipt cannot satisfy required signature verification")
+        elif sig_mode == ED25519_MODE:
+            if verify_pubkey is None:
+                errors.append("Ed25519 receipt signature is unverified (no --verify-pubkey supplied)")
+            else:
+                payload = canonical({k: v for k, v in receipt.items() if k not in ("receipt_id", "signature")})
+                check(verify_ed25519(payload, signature, verify_pubkey),
+                      "Ed25519 receipt signature verification failed")
+        else:
+            errors.append(f"unknown receipt signature mode: {sig_mode!r}")
+    elif verify_pubkey is not None:
+        errors.append("receipt has no signature to verify")
     return errors
 
 

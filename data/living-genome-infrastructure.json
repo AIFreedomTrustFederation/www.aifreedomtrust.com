@@ -83,7 +83,7 @@
     "receipt_script": "scripts/cloudflare_verification_receipt.py",
     "supported_signature_modes": [
       "ed25519",
-      "github-oidc-sha256-attestation"
+      "unsigned"
     ],
     "independent_acceptance_ledger": "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82"
   },
