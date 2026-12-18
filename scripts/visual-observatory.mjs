@@ -1,32 +1,22 @@
 #!/usr/bin/env node
 /**
- * AIFT Native Visual Observatory — Standalone Chromium Verification & Signed Receipt Engine
+ * AIFT Native Visual Observatory — Standalone Chromium Verification & Cryptographically Signed Receipt Engine
  *
- * Operates completely independently of GitHub Actions and Cloudflare (local Node +
- * Playwright Chromium or `playwright-cli` headless Chromium binary).
+ * Operates independently of GitHub Actions and Cloudflare (local Node + `playwright-cli`
+ * headless Chromium binary).
  *
- * Verifies:
- *   1. Desktop (1440x900), Tablet (768x1024), and Mobile (390x844) framing across canonical routes
- *   2. Darkshift AND Lightshift modes + localStorage persistence across reload
- *   3. Keyboard navigation (Skip link, focusable controls, Provenance Drawer open + Escape close)
- *   4. Touch target sizing (>= 40px) and mobile sticky header height cap (<= 15% viewport)
- *   5. WebGL capability detection & graceful static Tree fallback verification
- *   6. Broken link / failed subresource (HTTP >= 400) / console & page error detection
- *   7. Performance & DOM/memory budgets
- *   8. Deterministic before-and-after comparison + content-addressed SHA-256 acceptance receipt
- *
- * Usage:
- *   node scripts/visual-observatory.mjs \
- *     --url http://127.0.0.1:4182 \
- *     --out validation/living-home-uxi/after \
- *     --before validation/living-home-uxi/before/before-manifest.json \
- *     --receipt validation/living-home-uxi/acceptance-receipt.json
+ * Cryptographic honesty (Section 15):
+ *   - `contentDigest` (SHA-256) is a content-addressed integrity hash ONLY — NEVER a digital signature.
+ *   - `digitalSignature` (Ed25519) cryptographically signs the canonical JSON receipt payload and is
+ *     verified locally against its public key. Key custody is explicitly disclosed (`configured-custodian-key`
+ *     vs `ephemeral-session-key`).
  */
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const CANONICAL_CAPTURES = [
   { id: 'after-home-desktop-dark', route: 'index.html', viewport: { width: 1440, height: 900 }, shift: 'dark', fullPage: false },
@@ -38,6 +28,24 @@ const CANONICAL_CAPTURES = [
   { id: 'after-tree-desktop', route: 'tree/index.html', viewport: { width: 1440, height: 900 }, shift: 'dark', fullPage: false },
   { id: 'after-booksmith-desktop', route: 'booksmith/index.html', viewport: { width: 1440, height: 900 }, shift: 'dark', fullPage: false },
 ];
+
+export const TRANSPARENCY_SELECTORS = Object.freeze([
+  'main > section',
+  '.founder-ribbon',
+  '.cards a',
+  '.principles article',
+  '.status-card',
+  '.project-card',
+  '.structure-list > div',
+  '.roadmap li',
+  '.status-badge',
+  '.tree-source-strip span',
+  '.paper-button',
+  '#fruit-atlas .fruit-atlas__shell',
+  '#fruit-atlas .fruit-atlas__toolbar',
+  '#fruit-atlas .fruit-atlas__details',
+  'footer.site',
+]);
 
 function parseArgs(argv) {
   const opts = {
@@ -55,18 +63,98 @@ function parseArgs(argv) {
   return opts;
 }
 
-function sha256Buffer(buf) {
+export function sha256Buffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
-function sha256String(str) {
+export function sha256String(str) {
   return crypto.createHash('sha256').update(str, 'utf8').digest('hex');
 }
 
-function canonicalJson(v) {
+export function canonicalJson(v) {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
   return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`).join(',')}}`;
+}
+
+export function signObservatoryReceipt(receiptBody, privateKeyPemOverride = '') {
+  const canonicalPayload = canonicalJson(receiptBody);
+  const contentSha256 = sha256String(canonicalPayload);
+
+  let privateKey;
+  let publicKeyPem;
+  let keyCustody;
+
+  const envPem = privateKeyPemOverride || process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM || '';
+  if (envPem.includes('BEGIN PRIVATE KEY')) {
+    privateKey = crypto.createPrivateKey(envPem);
+    publicKeyPem = crypto.createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }).toString();
+    keyCustody = 'configured-custodian-key';
+  } else {
+    const pair = crypto.generateKeyPairSync('ed25519');
+    privateKey = pair.privateKey;
+    publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    keyCustody = 'ephemeral-session-key (binds receipt integrity to embedded public key; independent acceptance signing requires a separately provisioned custodian key)';
+  }
+
+  const sigBuf = crypto.sign(null, Buffer.from(canonicalPayload, 'utf8'), privateKey);
+  const signatureBase64 = sigBuf.toString('base64');
+  const publicKeyFingerprintSha256 = sha256String(publicKeyPem.trim());
+
+  const receipt = {
+    ...receiptBody,
+    contentDigest: {
+      algorithm: 'SHA-256',
+      hex: contentSha256,
+      isDigitalSignature: false,
+      note: 'Content-addressed digest of canonical payload only; not a cryptographic signature.',
+    },
+    digitalSignature: {
+      algorithm: 'Ed25519',
+      signatureBase64,
+      publicKeyPem: publicKeyPem.trim(),
+      publicKeyFingerprintSha256,
+      keyCustody,
+    },
+  };
+
+  const verification = verifyObservatoryReceipt(receipt);
+  if (!verification.ok) {
+    throw new Error(`Self-verification of Ed25519 receipt failed: ${verification.reason}`);
+  }
+  return receipt;
+}
+
+export function verifyObservatoryReceipt(receipt) {
+  if (!receipt || typeof receipt !== 'object') {
+    return { ok: false, digestValid: false, signatureValid: false, reason: 'Receipt must be an object' };
+  }
+  const { contentDigest, digitalSignature, ...receiptBody } = receipt;
+  if (!contentDigest?.hex || !digitalSignature?.signatureBase64 || !digitalSignature?.publicKeyPem) {
+    return { ok: false, digestValid: false, signatureValid: false, reason: 'Missing contentDigest or digitalSignature fields' };
+  }
+  const canonicalPayload = canonicalJson(receiptBody);
+  const expectedDigest = sha256String(canonicalPayload);
+  const digestValid = contentDigest.hex === expectedDigest;
+  let signatureValid = false;
+  try {
+    const publicKey = crypto.createPublicKey(digitalSignature.publicKeyPem);
+    signatureValid = crypto.verify(
+      null,
+      Buffer.from(canonicalPayload, 'utf8'),
+      publicKey,
+      Buffer.from(digitalSignature.signatureBase64, 'base64')
+    );
+  } catch {
+    signatureValid = false;
+  }
+  const ok = digestValid && signatureValid;
+  return {
+    ok,
+    digestValid,
+    signatureValid,
+    reason: ok ? 'verified' : (!digestValid ? 'SHA-256 content digest mismatch' : 'Ed25519 signature verification failed'),
+  };
 }
 
 function runCli(session, args) {
@@ -93,6 +181,8 @@ async function main() {
   const session = `aift-obs-${Date.now()}`;
   const captures = [];
   let interactiveAudit = null;
+  let transparencyAudit = null;
+  let constrainedAudit = null;
   let opened = false;
 
   try {
@@ -117,14 +207,12 @@ async function main() {
         page.on('console', onConsole);
         page.on('pageerror', onPageError);
         page.on('response', onResp);
-
         const t0 = Date.now();
         await page.setViewportSize({ width: ${cap.viewport.width}, height: ${cap.viewport.height} });
         const resp = await page.goto(${JSON.stringify(targetUrl)}, { waitUntil: 'networkidle', timeout: 45000 });
         await page.evaluate(() => document.fonts?.ready?.catch(() => {}));
         await page.waitForTimeout(550);
         const loadMs = Date.now() - t0;
-
         const metrics = await page.evaluate(() => {
           const docEl = document.documentElement;
           const header = document.querySelector('header.site');
@@ -140,6 +228,7 @@ async function main() {
           return {
             title: document.title,
             shiftAttr: docEl.getAttribute('data-shift') || 'dark',
+            modeAttr: docEl.getAttribute('data-uxi-mode') || 'explore',
             webglAttr: docEl.getAttribute('data-webgl') || 'unknown',
             scrollHeight: docEl.scrollHeight,
             scrollWidth: docEl.scrollWidth,
@@ -154,7 +243,6 @@ async function main() {
             jsHeapMb: memMb,
           };
         });
-
         await page.screenshot({
           path: ${JSON.stringify(outFile)},
           type: 'png',
@@ -162,7 +250,6 @@ async function main() {
           animations: 'disabled',
           timeout: 60000,
         });
-
         page.off('console', onConsole);
         page.off('pageerror', onPageError);
         page.off('response', onResp);
@@ -175,6 +262,7 @@ async function main() {
           failedResources,
         };
       }`;
+
       const res = parseCliResult(runCli(session, ['run-code', code]), cap.id);
       const buf = fs.readFileSync(outFile);
       const sha256 = sha256Buffer(buf);
@@ -197,7 +285,91 @@ async function main() {
       );
     }
 
-    // Interactive accessibility, Darkshift/Lightshift persistence, Provenance Drawer & identity continuity audit
+    // Homepage genuine transparency audit (mirrors tests/living-spectrum-browser.mjs at 390px and 1280px)
+    const transparencyCode = `async (page) => {
+      const selectors = ${JSON.stringify(TRANSPARENCY_SELECTORS)};
+      const violations = [];
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto(${JSON.stringify(entryUrl)}, { waitUntil: 'networkidle', timeout: 45000 });
+        await page.evaluate(() => localStorage.clear());
+        await page.reload({ waitUntil: 'networkidle', timeout: 45000 });
+        const check = await page.evaluate((sels) => {
+          const issues = [];
+          for (const sel of sels) {
+            const nodes = [...document.querySelectorAll(sel)];
+            if (!nodes.length) {
+              issues.push({ selector: sel, reason: 'no matching elements' });
+              continue;
+            }
+            for (const n of nodes) {
+              const s = getComputedStyle(n);
+              if (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || s.opacity !== '1' || s.backdropFilter !== 'none') {
+                issues.push({
+                  selector: sel,
+                  backgroundColor: s.backgroundColor,
+                  backgroundImage: s.backgroundImage,
+                  opacity: s.opacity,
+                  backdropFilter: s.backdropFilter,
+                });
+                break;
+              }
+            }
+          }
+          const beginEl = document.querySelector('.home-actions .begin');
+          const beginBg = beginEl ? getComputedStyle(beginEl).backgroundColor : 'rgba(0, 0, 0, 0)';
+          const mysterionDefaultCount = document.querySelectorAll('.home-actions a[href="https://mysterion.aifreedomtrust.com/"]').length;
+          const overflow = document.documentElement.scrollWidth > window.innerWidth;
+          return { issues, beginBg, mysterionDefaultCount, overflow };
+        }, selectors);
+        if (check.issues.length) violations.push({ width, issues: check.issues });
+        if (check.beginBg === 'rgba(0, 0, 0, 0)') violations.push({ width, reason: 'primary .begin action transparent' });
+        if (check.mysterionDefaultCount !== 1) violations.push({ width, reason: 'mysterion default href count=' + check.mysterionDefaultCount });
+        if (check.overflow) violations.push({ width, reason: 'horizontal overflow' });
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      return { passed: violations.length === 0, selectorCount: selectors.length, violations };
+    }`;
+    transparencyAudit = parseCliResult(runCli(session, ['run-code', transparencyCode]), 'transparency-audit');
+    console.log('[observatory] Transparency audit:', JSON.stringify(transparencyAudit));
+
+    // Constrained-device / zero-remote-dependency check (360px, reduced motion, external requests aborted)
+    const constrainedCode = `async (page) => {
+      const originPrefix = ${JSON.stringify(opts.url)};
+      const errors = [];
+      const onConsole = (m) => { if (m.type() === 'error') errors.push(m.text()); };
+      const onPageError = (e) => errors.push(e?.message || String(e));
+      page.on('console', onConsole);
+      page.on('pageerror', onPageError);
+      const routeHandler = (route) => route.request().url().startsWith(originPrefix) ? route.continue() : route.abort();
+      await page.route('**/*', routeHandler);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const resp = await page.goto(${JSON.stringify(entryUrl)}, { waitUntil: 'load', timeout: 30000 });
+      await page.waitForTimeout(300);
+      const metrics = await page.evaluate(() => ({
+        overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)),
+        h1: document.querySelector('h1')?.textContent?.trim() || '',
+        stillTreeLoaded: Boolean(document.querySelector('.home-hero__still img')?.complete && document.querySelector('.home-hero__still img')?.naturalWidth > 0),
+      }));
+      await page.unroute('**/*', routeHandler);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      page.off('console', onConsole);
+      page.off('pageerror', onPageError);
+      return {
+        viewport: { width: 360, height: 800 },
+        reducedMotion: true,
+        externalRequestsBlocked: true,
+        status: resp ? resp.status() : 0,
+        ...metrics,
+        errors,
+      };
+    }`;
+    constrainedAudit = parseCliResult(runCli(session, ['run-code', constrainedCode]), 'constrained-audit');
+    console.log('[observatory] Constrained 360px offline audit:', JSON.stringify(constrainedAudit));
+
+    // Interactive accessibility, Darkshift/Lightshift persistence, Three Modes, Six Dimensions & Provenance Drawer
     const auditCode = `async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(${JSON.stringify(entryUrl)}, { waitUntil: 'networkidle', timeout: 45000 });
@@ -205,29 +377,35 @@ async function main() {
       await page.reload({ waitUntil: 'networkidle', timeout: 45000 });
 
       const initialShift = await page.evaluate(() => document.documentElement.getAttribute('data-shift'));
+      const initialMysterionHref = await page.getAttribute('.home-actions a[data-uxi-portal="mysterion"]', 'href');
       await page.click('[data-uxi-shift-toggle]');
       const afterToggleShift = await page.evaluate(() => document.documentElement.getAttribute('data-shift'));
       await page.reload({ waitUntil: 'networkidle', timeout: 45000 });
       const persistedShift = await page.evaluate(() => document.documentElement.getAttribute('data-shift'));
 
-      // Check cross-portal shift continuity & Federation Identity return-to-origin URL
-      const mysterionHref = await page.getAttribute('a[data-uxi-carry-shift]', 'href');
+      // Check cross-portal shift & mode continuity + Federation Identity return-to-origin URL
+      const mysterionHref = await page.getAttribute('.home-actions a[data-uxi-portal="mysterion"]', 'href');
       const identityHref = await page.getAttribute('a[data-uxi-identity-link]', 'href');
 
-      // Test Spectral resonance trigger
+      // Test Three Universal Modes
+      await page.click('[data-uxi-mode-trigger="contemplate"]');
+      const activeMode = await page.evaluate(() => document.documentElement.getAttribute('data-uxi-mode'));
+      const mysterionHrefWithMode = await page.getAttribute('.home-actions a[data-uxi-portal="mysterion"]', 'href');
+
+      // Test Six Dimensions spectral resonance trigger
       await page.click('[data-spectral-trigger="violet"]');
       const spectralFocus = await page.evaluate(() => document.documentElement.getAttribute('data-spectral-focus'));
 
       // Test Living Reader controls & Source Provenance Drawer keyboard Escape
       await page.click('[data-uxi-reading-scale]');
       const readingScale = await page.evaluate(() => document.documentElement.getAttribute('data-reading-scale'));
+
       await page.click('[data-provenance-open="second-genesis"]');
       const drawerOpenTitle = await page.textContent('[data-drawer-title]');
       const drawerVisibleAfterOpen = await page.evaluate(() => !document.getElementById('uxi-provenance-drawer').hidden);
       await page.keyboard.press('Escape');
       const drawerHiddenAfterEscape = await page.evaluate(() => document.getElementById('uxi-provenance-drawer').hidden);
 
-      // WebGL + Hero Tree fallback inspection
       const capabilities = await page.evaluate(() => window.__aiftUxi?.capabilities || null);
       const stillTreeLoaded = await page.evaluate(() => {
         const img = document.querySelector('.home-hero__still img');
@@ -236,10 +414,14 @@ async function main() {
 
       return {
         initialShift,
+        initialMysterionHref,
         afterToggleShift,
         persistedShift,
         shiftPersistedAcrossReload: afterToggleShift === 'light' && persistedShift === 'light',
+        defaultMysterionPreserved: initialMysterionHref === 'https://mysterion.aifreedomtrust.com/',
         mysterionCarriesShift: Boolean(mysterionHref && mysterionHref.includes('shift=light')),
+        mysterionCarriesMode: Boolean(mysterionHrefWithMode && mysterionHrefWithMode.includes('mode=contemplate')),
+        activeMode,
         identityHasReturnParam: Boolean(identityHref && identityHref.includes('return=')),
         spectralFocus,
         readingScale,
@@ -301,8 +483,14 @@ async function main() {
     }
     if (c.metrics.minTouchHeight < 40) failures.push(`${c.id}: nav touch height ${c.metrics.minTouchHeight}px < 40px`);
   }
+  if (!transparencyAudit?.passed) failures.push(`Homepage transparency audit failed: ${JSON.stringify(transparencyAudit?.violations)}`);
+  if (!constrainedAudit || constrainedAudit.status !== 200 || constrainedAudit.overflowPx > 2 || !constrainedAudit.stillTreeLoaded || constrainedAudit.errors.length > 0) {
+    failures.push(`Constrained 360px offline audit failed: ${JSON.stringify(constrainedAudit)}`);
+  }
   if (!interactiveAudit?.shiftPersistedAcrossReload) failures.push('Darkshift/Lightshift persistence failed');
+  if (!interactiveAudit?.defaultMysterionPreserved) failures.push('Default canonical Mysterion href was unexpectedly mutated');
   if (!interactiveAudit?.mysterionCarriesShift) failures.push('Cross-portal shift continuity link failed');
+  if (!interactiveAudit?.mysterionCarriesMode) failures.push('Cross-portal mode continuity link failed');
   if (!interactiveAudit?.identityHasReturnParam) failures.push('Federation Identity return-to-origin link failed');
   if (!interactiveAudit?.drawerVisibleAfterOpen || !interactiveAudit?.drawerHiddenAfterEscape) {
     failures.push('Provenance drawer open/Escape keyboard flow failed');
@@ -310,32 +498,38 @@ async function main() {
   if (!interactiveAudit?.stillTreeLoaded) failures.push('Hero still Tree fallback image failed to load');
 
   const receiptBody = {
-    schemaVersion: 'aift.native-visual-observatory.receipt.v1',
+    schemaVersion: 'aift.native-visual-observatory.receipt.v2',
     generatedAtIso: new Date().toISOString(),
     targetUrl: opts.url,
     executionRuntime: 'standalone-local-chromium (no GitHub Actions or Cloudflare dependency)',
     passed: failures.length === 0,
     failureCount: failures.length,
     failures,
+    transparencyAudit,
+    constrainedAudit,
     interactiveAudit,
     beforeAfterComparison,
     captures,
   };
-  const contentSha256 = sha256String(canonicalJson(receiptBody));
-  const signedReceipt = { ...receiptBody, receiptSha256: contentSha256 };
 
+  const signedReceipt = signObservatoryReceipt(receiptBody);
   fs.writeFileSync(opts.receiptPath, `${JSON.stringify(signedReceipt, null, 2)}\n`, 'utf8');
-  console.log(`\n[observatory] Receipt written: ${opts.receiptPath}`);
-  console.log(`[observatory] Receipt SHA-256: ${contentSha256}`);
-  console.log(`[observatory] Result: ${signedReceipt.passed ? 'PASS' : 'FAIL'} (${captures.length} captures, ${failures.length} failures)`);
 
+  console.log(`\n[observatory] Receipt written: ${opts.receiptPath}`);
+  console.log(`[observatory] Content Digest (SHA-256, not a signature): ${signedReceipt.contentDigest.hex}`);
+  console.log(`[observatory] Digital Signature (Ed25519): ${signedReceipt.digitalSignature.signatureBase64.slice(0, 32)}...`);
+  console.log(`[observatory] Public Key Fingerprint: ${signedReceipt.digitalSignature.publicKeyFingerprintSha256.slice(0, 24)}...`);
+  console.log(`[observatory] Result: ${signedReceipt.passed ? 'PASS' : 'FAIL'} (${captures.length} captures, ${failures.length} failures)`);
   if (!signedReceipt.passed) {
     console.error('[observatory] Failures:', failures);
     process.exit(1);
   }
 }
 
-main().catch((err) => {
-  console.error(`[observatory] ERROR: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-});
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error(`[observatory] ERROR: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  });
+}

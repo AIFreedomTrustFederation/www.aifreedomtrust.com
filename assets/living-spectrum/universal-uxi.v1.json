@@ -1,26 +1,89 @@
 {
   "contract": "aift.universal.uxi.v1",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "status": "implemented-candidate",
   "extends": [
     "assets/living-spectrum/tokens.json",
-    "assets/living-spectrum/federation.json"
+    "assets/living-spectrum/federation.json",
+    "assets/living-spectrum/living-genome-scene-graph.v1.json"
   ],
   "canonicalOwner": "AIFreedomTrustFederation/www.aifreedomtrust.com/assets/living-spectrum/",
   "philosophy": {
     "openingStatement": "The Internet of Living Relationships",
     "subtitle": "Where intelligence extends our reach, life remains sovereign, and humanity remains the author.",
     "invariant": "The whole exists in every part as structure, not as surveillance.",
+    "surfaceInvariant": "Editorial text surfaces on the homepage remain genuinely transparent (background: transparent; backdrop-filter: none) so the continuous Living Spectrum flows unobstructed behind fully opaque, high-contrast typography.",
     "spectralMeanings": {
-      "blackshift": "Ground of potential, depth, rest, and sovereign identity threshold",
-      "redshift": "Memory of the past, roots, foundation, and verifiable provenance",
-      "orangeshift": "Generative formation, Booksmith AI, and creative craft",
-      "yellowshift": "Intention in motion, stewardship, and clear communication",
-      "greenshift": "Living present, regenerative circulation, Biozoe, and equilibrium",
-      "blueshift": "Emergence of the future, discovery, and Mysterion Cortex knowledge",
-      "violet": "Transitional harmonic expression bridging discovery and luminous unity",
-      "whiteshift": "Luminous integration, coherence of the whole, and DreamWeaver"
+      "blackshift": "Genesis — contemplative origin, quiet depth, first principles, and sovereign identity threshold",
+      "redshift": "Memory — Federation history, roots, Founder’s Covenant, and verifiable provenance",
+      "greenshift": "Presence — the operating Federation today, available applications, communities, and living works",
+      "blueshift": "Emergence — future possibilities, active development, Mysterion Cortex, and open contribution",
+      "violet": "Transformation — wisdom, creative synthesis, Booksmith AI, and living literature",
+      "whiteshift": "Integration — clarity, transparency, accessibility, and the unified living whole"
     }
+  },
+  "sixDimensions": [
+    {
+      "id": "blackshift",
+      "name": "Blackshift — Genesis",
+      "organ": "seed",
+      "summary": "Contemplative origin, quiet depth, first principles, and sovereign identity threshold."
+    },
+    {
+      "id": "redshift",
+      "name": "Redshift — Memory",
+      "organ": "roots",
+      "summary": "Federation history, Founder’s Covenant, Sovereign Archive, and verifiable lineage."
+    },
+    {
+      "id": "greenshift",
+      "name": "Greenshift — Presence",
+      "organ": "trunk",
+      "summary": "The operating Federation today: live applications, communities, and regenerative stewardship."
+    },
+    {
+      "id": "blueshift",
+      "name": "Blueshift — Emergence",
+      "organ": "branches",
+      "summary": "Active development, interactive knowledge graphs, proposed architectures, and open contribution."
+    },
+    {
+      "id": "violet",
+      "name": "Violet — Transformation",
+      "organ": "blossoms",
+      "summary": "Wisdom, creative synthesis, living literature, and evolving practices of stewardship."
+    },
+    {
+      "id": "whiteshift",
+      "name": "Whiteshift — Integration",
+      "organ": "fruits",
+      "summary": "Clarity, accessibility, transparent governance, and one unified living whole."
+    }
+  ],
+  "universalModes": {
+    "storageKey": "aift.uxi.mode",
+    "queryParam": "mode",
+    "default": "explore",
+    "modes": [
+      {
+        "id": "contemplate",
+        "label": "Contemplate",
+        "subtitle": "Read · Reflect",
+        "description": "Calm pacing, generous reading rhythm, and primary literature without visual noise."
+      },
+      {
+        "id": "explore",
+        "label": "Explore",
+        "subtitle": "Walk · Discover",
+        "description": "Navigate the Living Tree, Fruit Atlas, and verified Federation relationships."
+      },
+      {
+        "id": "create",
+        "label": "Create",
+        "subtitle": "Write · Participate",
+        "description": "Step directly into Booksmith AI, Mysterion Cortex, DreamWeaver, and open works."
+      }
+    ]
   },
   "shifts": {
     "storageKey": "aift.uxi.shift",
@@ -29,17 +92,17 @@
     "modes": {
       "dark": {
         "name": "Darkshift",
-        "description": "Deep obsidian sanctuary with luminous spectral atmosphere and transparent dark editorial glass.",
+        "description": "Deep obsidian sanctuary with continuous spectral atmosphere and genuinely transparent editorial text surfaces.",
         "tokens": {
           "canvas": "#03050a",
-          "surface": "rgba(6, 10, 18, 0.44)",
-          "surfaceElevated": "rgba(8, 13, 24, 0.66)",
-          "surfaceDrawer": "rgba(7, 11, 20, 0.94)",
-          "hairline": "rgba(224, 234, 255, 0.14)",
-          "hairlineStrong": "rgba(224, 234, 255, 0.28)",
+          "surface": "transparent",
+          "surfaceHeader": "rgba(4, 7, 14, 0.78)",
+          "surfaceDrawer": "rgba(6, 10, 19, 0.96)",
+          "hairline": "rgba(224, 234, 255, 0.16)",
+          "hairlineStrong": "rgba(224, 234, 255, 0.30)",
           "ink": "#f3f6ff",
-          "inkSecondary": "#d3dcf2",
-          "inkMuted": "#a4b1ce",
+          "inkSecondary": "#d6dff5",
+          "inkMuted": "#b6c2dc",
           "accent": "#62ed96",
           "accentOn": "#031109",
           "focus": "#62ed96",
@@ -48,20 +111,20 @@
       },
       "light": {
         "name": "Lightshift",
-        "description": "Luminous alabaster sanctuary infused with soft spectral atmosphere and frosted white editorial glass.",
+        "description": "Luminous alabaster sanctuary with continuous pastel spectral atmosphere and genuinely transparent editorial text surfaces.",
         "tokens": {
-          "canvas": "#f7f6f2",
-          "surface": "rgba(255, 255, 255, 0.56)",
-          "surfaceElevated": "rgba(255, 255, 255, 0.80)",
-          "surfaceDrawer": "rgba(252, 251, 248, 0.96)",
-          "hairline": "rgba(20, 28, 46, 0.13)",
-          "hairlineStrong": "rgba(20, 28, 46, 0.26)",
+          "canvas": "#f7f5f0",
+          "surface": "transparent",
+          "surfaceHeader": "rgba(248, 247, 243, 0.86)",
+          "surfaceDrawer": "rgba(252, 251, 248, 0.97)",
+          "hairline": "rgba(18, 25, 42, 0.15)",
+          "hairlineStrong": "rgba(18, 25, 42, 0.30)",
           "ink": "#121723",
-          "inkSecondary": "#263147",
-          "inkMuted": "#4a5772",
-          "accent": "#0d6b3b",
+          "inkSecondary": "#243046",
+          "inkMuted": "#424f69",
+          "accent": "#0b6b3a",
           "accentOn": "#ffffff",
-          "focus": "#0d6b3b",
+          "focus": "#0b6b3a",
           "contrastMinRatio": 4.5
         }
       }
@@ -72,16 +135,59 @@
     "body": "system-ui, -apple-system, \"Segoe UI\", \"Noto Sans\", sans-serif",
     "mono": "ui-monospace, \"SF Mono\", \"Cascadia Mono\", \"Roboto Mono\", monospace",
     "readingMeasureCh": 66,
-    "heroScale": "clamp(2.35rem, 5.4vw, 4.1rem)",
+    "heroScale": "clamp(2.25rem, 5.1vw, 3.85rem)",
     "sectionScale": "clamp(1.5rem, 2.7vw, 2.15rem)"
   },
   "navigation": {
     "destinations": [
-      { "id": "vision", "label": "Vision", "href": "vision/index.html", "phase": "redshift" },
-      { "id": "tree", "label": "The Tree", "href": "tree/index.html", "phase": "greenshift" },
-      { "id": "library", "label": "Library", "href": "library/index.html", "phase": "blueshift" },
-      { "id": "booksmith", "label": "Booksmith AI", "href": "booksmith/index.html", "phase": "orangeshift" },
-      { "id": "explore", "label": "Explore", "href": "explore/index.html", "phase": "violet" }
+      {
+        "id": "vision",
+        "label": "Our vision",
+        "href": "vision/index.html",
+        "phase": "redshift"
+      },
+      {
+        "id": "tree",
+        "label": "The Tree",
+        "href": "tree/index.html",
+        "phase": "greenshift"
+      },
+      {
+        "id": "works",
+        "label": "Our works",
+        "href": "works/index.html",
+        "phase": "blueshift"
+      },
+      {
+        "id": "library",
+        "label": "Library",
+        "href": "library/index.html",
+        "phase": "redshift"
+      },
+      {
+        "id": "infinitarian-press",
+        "label": "Infinitarian Press",
+        "href": "infinitarian-press/index.html",
+        "phase": "violet"
+      },
+      {
+        "id": "booksmith",
+        "label": "Booksmith AI",
+        "href": "booksmith/index.html",
+        "phase": "violet"
+      },
+      {
+        "id": "biozoe",
+        "label": "Biozoe",
+        "href": "biozoe/index.html",
+        "phase": "greenshift"
+      },
+      {
+        "id": "explore",
+        "label": "Explore",
+        "href": "explore/index.html",
+        "phase": "whiteshift"
+      }
     ],
     "identity": {
       "entryHref": "login.html",
@@ -92,12 +198,42 @@
     "mobileStickyMaxViewportFraction": 0.15
   },
   "acts": [
-    { "number": 1, "id": "living-threshold", "title": "The Living Threshold", "phase": "greenshift" },
-    { "number": 2, "id": "three-doors", "title": "Three Doors into the Living Whole", "phase": "whiteshift" },
-    { "number": 3, "id": "umbrella", "title": "The Heart of the Federation", "phase": "redshift" },
-    { "number": 4, "id": "living-fruits", "title": "The Living Fruits", "phase": "blueshift" },
-    { "number": 5, "id": "living-word", "title": "The Living Word", "phase": "orangeshift" },
-    { "number": 6, "id": "living-roots", "title": "The Living Roots", "phase": "blackshift" }
+    {
+      "number": 1,
+      "id": "living-threshold",
+      "title": "The Living Threshold",
+      "phase": "greenshift"
+    },
+    {
+      "number": 2,
+      "id": "three-doors",
+      "title": "Three Doors & Six Dimensions of the Living Whole",
+      "phase": "whiteshift"
+    },
+    {
+      "number": 3,
+      "id": "umbrella",
+      "title": "Why AI Freedom Trust Exists",
+      "phase": "redshift"
+    },
+    {
+      "number": 4,
+      "id": "living-fruits",
+      "title": "The Living Fruits & Interactive Tree",
+      "phase": "blueshift"
+    },
+    {
+      "number": 5,
+      "id": "living-word",
+      "title": "The Living Word",
+      "phase": "violet"
+    },
+    {
+      "number": 6,
+      "id": "living-roots",
+      "title": "The Living Roots",
+      "phase": "blackshift"
+    }
   ],
   "portals": [
     {
@@ -126,9 +262,16 @@
       "url": "booksmith/index.html",
       "hostedUrl": "https://booksmith.aifreedomtrust.com/",
       "status": "preview",
-      "stages": ["Import", "Develop", "Illustrate", "Design", "Review", "Publish"],
+      "stages": [
+        "Import",
+        "Develop",
+        "Illustrate",
+        "Design",
+        "Review",
+        "Publish"
+      ],
       "boundaryNote": "Hosted drafting is open as a public preview; AI image generation is not yet available on the hosted portal.",
-      "phase": "orangeshift"
+      "phase": "violet"
     },
     {
       "id": "biozoe",
@@ -136,7 +279,7 @@
       "role": "Regenerative Living Economy & Circleunchain Stewardship",
       "url": "biozoe/index.html",
       "status": "preview",
-      "boundaryNote": "Research and emerging applications; device installation planned.",
+      "boundaryNote": "Research and emerging applications; holds no money, wallets or balances; device installation planned.",
       "phase": "greenshift"
     },
     {
@@ -146,7 +289,7 @@
       "url": "tree/aetherion.html",
       "status": "planned",
       "boundaryNote": "Doctrine, Flight Paper, and active research architecture; not yet a working companion.",
-      "phase": "violet"
+      "phase": "blackshift"
     }
   ],
   "accessibility": {
@@ -157,7 +300,7 @@
   },
   "performanceBudgets": {
     "maxHorizontalOverflowPx": 2,
-    "maxDomNodesHomepage": 900,
+    "maxDomNodesHomepage": 1100,
     "maxLoadTimeMsLocal": 4000,
     "maxJsHeapMb": 120
   }

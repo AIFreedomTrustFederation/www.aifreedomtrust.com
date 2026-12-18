@@ -1,72 +1,107 @@
-// AIFT Universal UXI Controller (aift.universal.uxi.v1)
-//
-// Local-first, privacy-preserving continuity across compatible Federation portals:
-//   - Persistent Darkshift / Lightshift preference (`localStorage['aift.uxi.shift']` + `?shift=`)
-//   - Spectral phase ambient focus (`data-spectral-focus`)
-//   - Return-to-origin Federation Identity Center link (`login.html?return=...`)
-//   - Living Literature reader typography, contemplative pacing, and Source Provenance Drawer
-//   - WebGL / Canvas capability detection with graceful fallback telemetry (`window.__aiftUxi`)
-// Zero external network requests, zero tracking, zero parallel authentication.
+/* AIFT Universal UXI Controller (aift.universal.uxi.v1)
+   Local-first, zero external network fetches, zero raw HTML injection, CodeQL-clean static URL routing.
+   Governs Darkshift / Lightshift continuity, Three Universal Modes (Contemplate / Explore / Create),
+   Six Dimensions spectral resonance, accessible Source Provenance Drawer, reading comfort controls,
+   and graceful WebGL / reduced-motion capability detection. */
 
 export const UXI_CONTRACT = 'aift.universal.uxi.v1';
 export const SHIFT_STORAGE_KEY = 'aift.uxi.shift';
+export const MODE_STORAGE_KEY = 'aift.uxi.mode';
 export const READING_SCALE_KEY = 'aift.uxi.readingScale';
 export const CONTEMPLATIVE_KEY = 'aift.uxi.contemplative';
 
-export const PROVENANCE_RECORDS = Object.freeze({
-  'second-genesis': {
-    title: 'Aetherion — Second Genesis Edition',
-    kicker: 'Living Literature · Booksmith AI Flagship Blueprint',
-    summary:
-      'The foundational narrative edition of Aetherion: The Internet of Living Relationships, structured for the Booksmith six-stage publication workflow (Import → Develop → Illustrate → Design → Review → Publish). Hosted drafting is open as a public preview; AI image generation is not yet available on the hosted portal.',
-    repository: 'AIFreedomTrustFederation/booksmith-ai & AIFreedomTrustFederation/AI-Freedom-Trust',
-    status: 'Public Preview Workflow · Blueprint Active',
-    primaryLabel: 'Open Booksmith AI',
-    primaryHref: 'booksmith/index.html',
-    secondaryLabel: 'Browse Library',
+const VALID_SHIFTS = new Set(['dark', 'light']);
+const VALID_MODES = new Set(['contemplate', 'explore', 'create']);
+const VALID_DIMENSIONS = new Set(['blackshift', 'redshift', 'greenshift', 'blueshift', 'violet', 'whiteshift']);
+const SAFE_RETURN_PATH_RE = /^\/[A-Za-z0-9/._-]{0,160}$/;
+
+/* Compile-time static portal URLs so no DOM text ever flows into an href sink */
+const STATIC_PORTAL_TARGETS = Object.freeze({
+  mysterion: Object.freeze({
+    origin: 'https://mysterion.aifreedomtrust.com',
+    pathname: '/',
+    intent: null,
+    hash: '',
+  }),
+  'mysterion-install': Object.freeze({
+    origin: 'https://mysterion.aifreedomtrust.com',
+    pathname: '/',
+    intent: 'install',
+    hash: '',
+  }),
+  dreamweaver: Object.freeze({
+    origin: 'https://mysterion.aifreedomtrust.com',
+    pathname: '/',
+    intent: null,
+    hash: '#dreamweaver',
+  }),
+});
+
+const MODE_DESCRIPTIONS = Object.freeze({
+  contemplate: 'Contemplate mode active — calm pacing, wider reading rhythm, and primary literature first.',
+  explore: 'Explore mode active — walk the Living Tree, Fruit Atlas, Six Dimensions, and verified Federation maps.',
+  create: 'Create mode active — direct pathways into Booksmith AI, Mysterion Cortex, DreamWeaver, and open works.',
+});
+
+const DIMENSION_DESCRIPTIONS = Object.freeze({
+  blackshift: 'Blackshift — Genesis: contemplative origin, quiet depth, first principles, and sovereign identity threshold.',
+  redshift: 'Redshift — Memory: Federation history, Founder\u2019s Covenant, Sovereign Archive, and verifiable lineage.',
+  greenshift: 'Greenshift — Presence: the operating Federation today — live applications, communities, and regenerative stewardship.',
+  blueshift: 'Blueshift — Emergence: future possibilities, active development, Mysterion Cortex, and open contribution.',
+  violet: 'Violet — Transformation: wisdom, creative synthesis, Booksmith AI, and living literature.',
+  whiteshift: 'Whiteshift — Integration: clarity, accessibility, transparent governance, and one unified living whole.',
+});
+
+const PROVENANCE_RECORDS = Object.freeze({
+  'founders-covenant': {
+    kicker: 'Foundational Covenant · Redshift',
+    title: 'The Founder\u2019s Covenant',
+    summary: 'Preserved founder declaration establishing human authorship, non-exploitation, transparent stewardship, and sovereignty in service of life.',
+    repository: 'AIFreedomTrustFederation/www.aifreedomtrust.com (data/library/sources/docs/founders-covenant/AIFT-FC-001.md)',
+    status: 'Published & preservation-verified',
+    primaryLabel: 'Read the Covenant',
+    primaryHref: 'library/founders-covenant.html',
+    secondaryLabel: 'Open full Library',
     secondaryHref: 'library/index.html',
+  },
+  'second-genesis': {
+    kicker: 'Living Literature · Infinitarian Press',
+    title: 'Aetherion \u2014 The Internet of Living Relationships, Second Genesis',
+    summary: 'Primary architectural and philosophical manuscript exploring how networks, intelligence, and human relationships can be cultivated around freedom and restoration.',
+    repository: 'AIFreedomTrustFederation/Aetherion & AIFreedomTrustFederation/www.aifreedomtrust.com',
+    status: 'Published edition & active Booksmith acceptance project',
+    primaryLabel: 'Open in Library',
+    primaryHref: 'library/aetherion-genesis.html',
+    secondaryLabel: 'Download PDF',
+    secondaryHref: 'https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/aetherion-genesis-whitepaper-alpha.pdf',
   },
   'flight-paper': {
-    title: 'Aetherion Flight Paper',
-    kicker: 'Canonical Research · Post-Quantum Sovereign Network',
-    summary:
-      'Architectural doctrine exploring post-quantum sovereign networking, holographic fractal sovereignty, and living relationship topologies. Offered transparently as doctrine and intellectual architecture until joined to independently verified deployments.',
-    repository: 'AIFreedomTrustFederation/AI-Freedom-Trust',
-    status: 'Published PDF · Doctrine & Architecture',
-    primaryLabel: 'Read Flight Paper PDF',
-    primaryHref: 'https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/aetherion-flight-paper-post-quantum-sovereign-network.pdf',
-    secondaryLabel: 'Open in Library',
-    secondaryHref: 'library/index.html',
+    kicker: 'Technical Architecture · Blueshift',
+    title: 'Aetherion Sovereign Flight Paper',
+    summary: 'Foundational engineering specification detailing post-quantum sovereign identity, verifiable lineage, and federated trust boundaries.',
+    repository: 'AIFreedomTrustFederation/Aetherion (published PDF in www.aifreedomtrust.com)',
+    status: 'Published technical paper (architecture; companion app not yet released)',
+    primaryLabel: 'Open Flight Paper Page',
+    primaryHref: 'library/aetherion-flight-paper.html',
+    secondaryLabel: 'Download PDF',
+    secondaryHref: 'https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/aetherion-flight-paper-post-quantum-sovereign-network.pdf',
   },
-  'founders-covenant': {
-    title: 'The Founder’s Covenant & One Eternal Scroll of Aloha',
-    kicker: 'Constitutional Root · Living Covenant',
-    summary:
-      'The human-authored covenant establishing consent, dignity, accountability, and non-domination at the root of the AI Freedom Trust Federation. Preserved verbatim with full source provenance.',
-    repository: 'AIFreedomTrustFederation/www.aifreedomtrust.com/library/founders-covenant.html',
-    status: 'Published · Verbatim Preserved Source',
-    primaryLabel: 'Read Founder’s Covenant',
-    primaryHref: 'library/founders-covenant.html',
-    secondaryLabel: 'Read Aloha Scroll PDF',
+  'aloha-scroll': {
+    kicker: 'Living Covenant · Whiteshift',
+    title: 'One Eternal Scroll of ALO\u2019ha',
+    summary: 'Contemplative charter of living relationship, mutual dignity, and remembrance preserved openly in the Federation Library.',
+    repository: 'AIFreedomTrustFederation/AI-Freedom-Trust & www.aifreedomtrust.com',
+    status: 'Published open edition',
+    primaryLabel: 'Read in Library',
+    primaryHref: 'library/one-eternal-scroll.html',
+    secondaryLabel: 'Download PDF',
     secondaryHref: 'https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/one-eternal-scroll-of-aloha.pdf',
-  },
-  'aethercore-trust': {
-    title: 'AetherCore Trust Paper & Reproducible Package',
-    kicker: 'Empirical Inquiry · Tested in the Open',
-    summary:
-      'Published with source code, processed outputs, figures, and a reproducible research package so independent reviewers can inspect the full path from question to result.',
-    repository: 'AIFreedomTrustFederation/AI-Freedom-Trust',
-    status: 'Published · Awaiting External Review',
-    primaryLabel: 'Open Review Packet',
-    primaryHref: 'https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/aethercore-external-review-packet.md',
-    secondaryLabel: 'Read Volume I PDF',
-    secondaryHref: 'https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/aethercore-white-paper-volume-i.pdf',
   },
 });
 
 function readStorage(key) {
   try {
-    return window.localStorage.getItem(key);
+    return window.localStorage?.getItem(key) ?? null;
   } catch {
     return null;
   }
@@ -74,10 +109,13 @@ function readStorage(key) {
 
 function writeStorage(key, value) {
   try {
-    if (value == null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
+    if (value === null) {
+      window.localStorage?.removeItem(key);
+    } else {
+      window.localStorage?.setItem(key, value);
+    }
   } catch {
-    // storage disabled in private context
+    // private browsing or storage restricted
   }
 }
 
@@ -85,7 +123,7 @@ export function resolveInitialShift(win = window) {
   try {
     const params = new URLSearchParams(win.location?.search || '');
     const fromQuery = params.get('shift');
-    if (fromQuery === 'light' || fromQuery === 'dark') {
+    if (VALID_SHIFTS.has(fromQuery)) {
       writeStorage(SHIFT_STORAGE_KEY, fromQuery);
       return fromQuery;
     }
@@ -93,8 +131,46 @@ export function resolveInitialShift(win = window) {
     // ignore URL parse failure
   }
   const stored = readStorage(SHIFT_STORAGE_KEY);
-  if (stored === 'light' || stored === 'dark') return stored;
-  return 'dark';
+  return VALID_SHIFTS.has(stored) ? stored : 'dark';
+}
+
+export function resolveInitialMode(win = window) {
+  try {
+    const params = new URLSearchParams(win.location?.search || '');
+    const fromQuery = params.get('mode');
+    if (VALID_MODES.has(fromQuery)) {
+      writeStorage(MODE_STORAGE_KEY, fromQuery);
+      return fromQuery;
+    }
+  } catch {
+    // ignore URL parse failure
+  }
+  const stored = readStorage(MODE_STORAGE_KEY);
+  return VALID_MODES.has(stored) ? stored : 'explore';
+}
+
+function buildPortalHref(portalKey, shift, mode) {
+  const target = STATIC_PORTAL_TARGETS[portalKey];
+  if (!target) return null;
+  const params = new URLSearchParams();
+  if (target.intent) params.set('intent', target.intent);
+  /* Preserve clean default canonical URL on initial Darkshift + Explore load;
+     carry explicit shift or mode whenever the visitor changes from default. */
+  if (shift === 'light') params.set('shift', 'light');
+  if (mode && mode !== 'explore' && VALID_MODES.has(mode)) params.set('mode', mode);
+  const qs = params.toString();
+  return `${target.origin}${target.pathname}${qs ? `?${qs}` : ''}${target.hash}`;
+}
+
+function syncPortalLinks() {
+  const shift = document.documentElement.getAttribute('data-shift') === 'light' ? 'light' : 'dark';
+  const modeAttr = document.documentElement.getAttribute('data-uxi-mode');
+  const mode = VALID_MODES.has(modeAttr) ? modeAttr : 'explore';
+  for (const link of document.querySelectorAll('a[data-uxi-portal]')) {
+    const key = link.getAttribute('data-uxi-portal');
+    const nextHref = buildPortalHref(key, shift, mode);
+    if (nextHref) link.setAttribute('href', nextHref);
+  }
 }
 
 export function applyShift(shift, { persist = true } = {}) {
@@ -110,18 +186,26 @@ export function applyShift(shift, { persist = true } = {}) {
     if (textEl) textEl.textContent = normalized === 'dark' ? 'Darkshift' : 'Lightshift';
   }
 
-  // Carry shift continuity onto authorized Federation portal links (Mysterion Cortex)
-  for (const link of document.querySelectorAll('a[data-uxi-carry-shift]')) {
-    try {
-      const url = new URL(link.getAttribute('href'), window.location.href);
-      url.searchParams.set('shift', normalized);
-      link.setAttribute('href', url.toString());
-    } catch {
-      // keep existing href
-    }
+  syncPortalLinks();
+  window.dispatchEvent(new CustomEvent('aift:shift', { detail: { shift: normalized } }));
+  return normalized;
+}
+
+export function applyMode(mode, { persist = true } = {}) {
+  const normalized = VALID_MODES.has(mode) ? mode : 'explore';
+  document.documentElement.setAttribute('data-uxi-mode', normalized);
+  if (persist) writeStorage(MODE_STORAGE_KEY, normalized);
+
+  for (const btn of document.querySelectorAll('[data-uxi-mode-trigger]')) {
+    const btnMode = btn.getAttribute('data-uxi-mode-trigger');
+    btn.setAttribute('aria-pressed', String(btnMode === normalized));
   }
 
-  window.dispatchEvent(new CustomEvent('aift:shift', { detail: { shift: normalized } }));
+  const readout = document.querySelector('[data-uxi-mode-readout]');
+  if (readout) readout.textContent = MODE_DESCRIPTIONS[normalized];
+
+  syncPortalLinks();
+  window.dispatchEvent(new CustomEvent('aift:mode', { detail: { mode: normalized } }));
   return normalized;
 }
 
@@ -149,18 +233,13 @@ export function detectRenderingCapabilities() {
 }
 
 function wireIdentityContinuity() {
+  const rawPath = typeof window !== 'undefined' && window.location ? String(window.location.pathname || '/') : '/';
+  if (!SAFE_RETURN_PATH_RE.test(rawPath) || rawPath.endsWith('login.html')) return;
+  const params = new URLSearchParams();
+  params.set('return', rawPath);
+  const safeHref = `login.html?${params.toString()}`;
   for (const link of document.querySelectorAll('a[data-uxi-identity-link]')) {
-    const baseHref = link.getAttribute('data-uxi-identity-href') || link.getAttribute('href') || 'login.html';
-    try {
-      const target = new URL(baseHref, window.location.href);
-      const returnPath = `${window.location.pathname || '/'}${window.location.search || ''}${window.location.hash || ''}`;
-      if (returnPath && !returnPath.endsWith('login.html')) {
-        target.searchParams.set('return', returnPath);
-        link.setAttribute('href', `${baseHref.split('?')[0]}?return=${encodeURIComponent(returnPath)}`);
-      }
-    } catch {
-      // preserve original href
-    }
+    link.setAttribute('href', safeHref);
   }
 }
 
@@ -169,14 +248,25 @@ function wireSpectralResonance() {
   if (!buttons.length) return;
   for (const btn of buttons) {
     btn.addEventListener('click', () => {
-      const phase = btn.getAttribute('data-spectral-trigger') || 'greenshift';
+      const candidate = btn.getAttribute('data-spectral-trigger') || 'greenshift';
+      const phase = VALID_DIMENSIONS.has(candidate) ? candidate : 'greenshift';
       document.documentElement.setAttribute('data-spectral-focus', phase);
       for (const other of buttons) {
         other.setAttribute('aria-pressed', String(other === btn));
       }
       const readout = document.querySelector('[data-spectral-readout]');
-      const desc = btn.getAttribute('data-spectral-desc');
-      if (readout && desc) readout.textContent = desc;
+      if (readout) readout.textContent = DIMENSION_DESCRIPTIONS[phase];
+    });
+  }
+}
+
+function wireUniversalModes() {
+  const buttons = [...document.querySelectorAll('[data-uxi-mode-trigger]')];
+  if (!buttons.length) return;
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-uxi-mode-trigger');
+      applyMode(mode, { persist: true });
     });
   }
 }
@@ -242,7 +332,9 @@ function wireProvenanceDrawer() {
   };
 
   const open = (recordKey, triggerEl) => {
-    const rec = PROVENANCE_RECORDS[recordKey];
+    const rec = Object.prototype.hasOwnProperty.call(PROVENANCE_RECORDS, recordKey)
+      ? PROVENANCE_RECORDS[recordKey]
+      : null;
     if (!rec) return;
     lastTrigger = triggerEl || document.activeElement;
     if (kickerEl) kickerEl.textContent = rec.kicker;
@@ -268,7 +360,6 @@ function wireProvenanceDrawer() {
       open(trigger.getAttribute('data-provenance-open'), trigger);
     });
   }
-
   closeBtn?.addEventListener('click', close);
   backdrop.addEventListener('click', close);
   document.addEventListener('keydown', (e) => {
@@ -281,7 +372,9 @@ export function initUniversalUxi() {
   document.documentElement.setAttribute('data-webgl', capabilities.webgl ? 'available' : 'fallback');
 
   const initialShift = resolveInitialShift(window);
+  const initialMode = resolveInitialMode(window);
   applyShift(initialShift, { persist: false });
+  applyMode(initialMode, { persist: false });
 
   for (const btn of document.querySelectorAll('[data-uxi-shift-toggle]')) {
     btn.addEventListener('click', () => {
@@ -292,6 +385,7 @@ export function initUniversalUxi() {
 
   wireIdentityContinuity();
   wireSpectralResonance();
+  wireUniversalModes();
   wireLivingReader();
   wireProvenanceDrawer();
 
@@ -300,11 +394,15 @@ export function initUniversalUxi() {
     capabilities,
     getShift: () => document.documentElement.getAttribute('data-shift') || 'dark',
     setShift: (mode) => applyShift(mode, { persist: true }),
+    getMode: () => document.documentElement.getAttribute('data-uxi-mode') || 'explore',
+    setMode: (mode) => applyMode(mode, { persist: true }),
     resetPreferences: () => {
       writeStorage(SHIFT_STORAGE_KEY, null);
+      writeStorage(MODE_STORAGE_KEY, null);
       writeStorage(READING_SCALE_KEY, null);
       writeStorage(CONTEMPLATIVE_KEY, null);
       applyShift('dark', { persist: false });
+      applyMode('explore', { persist: false });
     },
   };
 }
