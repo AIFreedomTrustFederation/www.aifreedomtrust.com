@@ -42,9 +42,10 @@ jobs:
           npm init -y > /dev/null
           npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
           npx playwright install --with-deps chromium-headless-shell > /dev/null
+      - name: Read the reviewed mailbox commissioning state
+        run: echo "FIAM_INBOX_COMMISSIONED=$(python3 scripts/mcp_commissioning.py | sed -n 's/^fiam_inbox=//p')" >> "$GITHUB_ENV"
       - name: Run commissioned real-inbox acceptance
         env:
-          FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
           FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
           FIAM_INBOX_IMAP_USER: ${{ secrets.FIAM_INBOX_IMAP_USER }}
           FIAM_INBOX_IMAP_PASSWORD: ${{ secrets.FIAM_INBOX_IMAP_PASSWORD }}
