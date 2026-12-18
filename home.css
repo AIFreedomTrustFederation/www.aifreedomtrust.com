@@ -309,3 +309,1030 @@ footer.site .footer-legal-links a:focus-visible{outline:3px solid var(--focus);o
 .home .aift-tree-explorer__meta-grid dd{border-bottom:1px solid var(--line)}
 /* The keyboard skip link needs its own contrast surface when focused. */
 .home .skip:focus{background:#0b111c}
+
+/* =========================================================================
+   THE LIVING HOME — Unified Federation UXI V3 (Six Acts · Six Dimensions · Three Modes)
+   Strict transparency invariant: editorial text surfaces stay genuinely transparent
+   so the continuous Living Spectrum flows unobstructed behind fully opaque text
+   in both Darkshift and Lightshift.
+   ========================================================================= */
+
+.home header.living-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(10px, 1.8vw, 24px);
+  padding: 10px max(3vw, 16px);
+  background: var(--uxi-surface-header);
+  border-bottom: 1px solid var(--uxi-hairline);
+}
+
+.home header.living-header .brand {
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--uxi-ink);
+  font-size: 15px;
+}
+
+.home header.living-header nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: clamp(10px, 1.3vw, 18px);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.home header.living-header nav::-webkit-scrollbar {
+  display: none;
+}
+
+.home header.living-header nav a {
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--uxi-ink-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1.5px solid transparent;
+  transition: color 180ms var(--uxi-ease), border-color 180ms var(--uxi-ease);
+}
+
+.home header.living-header nav a:hover {
+  color: var(--uxi-ink);
+  border-bottom-color: var(--uxi-accent);
+}
+
+.home header.living-header nav .nav-booksmith,
+.home header.living-header nav .nav-biozoe {
+  color: var(--uxi-ink);
+  font-weight: 600;
+  border-bottom-color: transparent;
+}
+
+.home header.living-header nav .nav-booksmith:hover,
+.home header.living-header nav .nav-biozoe:hover {
+  border-bottom-color: var(--uxi-accent);
+}
+
+.living-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.living-header__signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--uxi-hairline-strong);
+  background: transparent;
+  color: var(--uxi-ink);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 180ms var(--uxi-ease);
+}
+
+.living-header__signin:hover {
+  border-color: var(--uxi-accent);
+}
+
+@media (max-width: 1120px) {
+  .home header.living-header {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .home header.living-header nav {
+    order: 3;
+    width: 100%;
+    gap: 14px;
+    padding-bottom: 2px;
+  }
+}
+
+@media (max-width: 760px) {
+  .home header.living-header {
+    position: relative;
+    padding: 10px 14px;
+  }
+}
+
+/* Act Rhythm & Transparent Editorial Dividers */
+.home .living-act,
+.home [data-living-act] {
+  margin: 0;
+  padding: clamp(32px, 5vw, 58px) 0;
+  border-top: 1px solid var(--uxi-hairline);
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.home .home-hero[data-living-act="1"] {
+  border-top: 0;
+  padding-top: clamp(12px, 2.4vw, 26px);
+}
+
+.home .act-header {
+  margin-bottom: clamp(20px, 3vw, 32px);
+  max-width: 72ch;
+}
+
+.home .act-header .eyebrow,
+.home .act-intro .eyebrow,
+.home .six-dimensions__head .eyebrow,
+.home .roots-kicker {
+  margin: 0 0 8px;
+  font: 600 12.5px/1.3 var(--uxi-text);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--uxi-accent);
+}
+
+.home .act-header h2,
+.home .act-intro h2 {
+  font: 400 clamp(26px, 3.4vw, 38px)/1.14 var(--uxi-display);
+  color: var(--uxi-ink);
+  margin: 0 0 10px;
+  text-wrap: balance;
+}
+
+.home .act-deck {
+  margin: 0;
+  color: var(--uxi-ink-secondary);
+  font-size: 16.5px;
+  line-height: 1.62;
+  max-width: 64ch;
+}
+
+/* Founder Covenant Ribbon — genuinely transparent hairline */
+.home .living-covenant-link {
+  text-align: left;
+  padding: 6px 0 12px;
+  margin: 0 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--uxi-hairline);
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.home .living-covenant-link a {
+  justify-content: flex-start;
+  padding: 0;
+  min-height: 44px;
+  gap: 6px 10px;
+  color: var(--uxi-ink);
+  font-size: 15px;
+}
+
+.home .living-covenant-link .founder-ribbon__label {
+  color: var(--uxi-accent);
+  font-size: 12px;
+}
+
+.home .living-covenant-link .founder-ribbon__title {
+  font-family: var(--uxi-display);
+  font-size: 17px;
+  color: var(--uxi-ink);
+}
+
+/* Act I — Living Threshold Hero */
+.home .part-label {
+  color: var(--uxi-accent);
+}
+
+.home .home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(24px, 4.4vw, 56px);
+  align-items: center;
+}
+
+.home .home-hero h1 {
+  font: 400 clamp(34px, 5.1vw, 58px)/1.06 var(--uxi-display);
+  color: var(--uxi-ink);
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+
+.home .home-hero__subtitle {
+  margin: 0 0 12px;
+  font: 400 clamp(17.5px, 1.9vw, 21.5px)/1.46 var(--uxi-display);
+  font-style: italic;
+  color: var(--uxi-ink-secondary);
+  max-width: 52ch;
+}
+
+.home .home-hero .lede {
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--uxi-ink-muted);
+  margin: 0 0 20px;
+  max-width: 58ch;
+}
+
+.home .home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.home .home-actions .begin {
+  background: var(--uxi-accent);
+  color: var(--uxi-accent-on);
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home .home-actions .ghost,
+.home .explorer-start .ghost,
+.home .living-word__controls .ghost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--uxi-hairline-strong);
+  background: transparent;
+  color: var(--uxi-ink);
+  text-decoration: none;
+  font: 500 14.5px/1 var(--uxi-text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 180ms var(--uxi-ease), color 180ms var(--uxi-ease);
+}
+
+.home .home-actions .ghost:hover,
+.home .explorer-start .ghost:hover,
+.home .living-word__controls .ghost:hover {
+  border-color: var(--uxi-accent);
+  color: var(--uxi-accent);
+}
+
+/* Three Universal Modes (Contemplate · Explore · Create) */
+.living-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 8px;
+}
+
+.living-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--uxi-hairline);
+  background: transparent;
+  color: var(--uxi-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms var(--uxi-ease);
+}
+
+.living-mode-btn strong {
+  font: 600 14px/1.2 var(--uxi-text);
+  color: var(--uxi-ink);
+}
+
+.living-mode-btn span {
+  font: 400 12.5px/1.3 var(--uxi-text);
+  color: var(--uxi-ink-muted);
+}
+
+.living-mode-btn:hover,
+.living-mode-btn[aria-pressed="true"] {
+  border-color: var(--uxi-accent);
+}
+
+.living-mode-btn[aria-pressed="true"] strong {
+  color: var(--uxi-accent);
+}
+
+.living-modes__readout {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--uxi-ink-muted);
+}
+
+/* Honest App & Game Downloads */
+.threshold-downloads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 10px;
+}
+
+.threshold-download {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--uxi-hairline-strong);
+  background: transparent;
+  text-decoration: none;
+  min-height: 54px;
+  transition: border-color 180ms var(--uxi-ease), transform 180ms var(--uxi-ease);
+}
+
+.threshold-download:hover {
+  border-color: var(--uxi-accent);
+  transform: translateY(-1px);
+}
+
+.threshold-download strong {
+  font: 600 15px/1.2 var(--uxi-text);
+  color: var(--uxi-ink);
+}
+
+.threshold-download span {
+  font: 400 13px/1.35 var(--uxi-text);
+  color: var(--uxi-ink-muted);
+}
+
+.threshold-availability {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--uxi-ink-muted);
+  max-width: 60ch;
+}
+
+.threshold-availability a {
+  color: var(--uxi-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Hero Tree caption — crisp transparent/subtle border */
+.home .home-hero__tree figcaption a,
+.home .home-hero__tree .tree-motion {
+  border-radius: 999px;
+  padding: 0 14px;
+}
+
+/* Act II — Three Doors & Six Dimensions */
+.three-doors__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2.4vw, 28px);
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.door-way {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 22px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--uxi-hairline);
+  background: transparent;
+  transition: border-color 180ms var(--uxi-ease), transform 180ms var(--uxi-ease);
+}
+
+.door-way:hover {
+  border-color: var(--uxi-hairline-strong);
+  transform: translateY(-2px);
+}
+
+.door-way__kicker {
+  margin: 0;
+  font: 600 12.5px/1.3 var(--uxi-text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--uxi-accent);
+}
+
+.door-way h3 {
+  margin: 0;
+  font: 400 24px/1.2 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.door-way p {
+  margin: 0;
+  color: var(--uxi-ink-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.door-way__links {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.door-way__links a {
+  color: var(--uxi-ink);
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1px solid var(--uxi-hairline-strong);
+}
+
+.door-way__links a:hover {
+  color: var(--uxi-accent);
+  border-bottom-color: var(--uxi-accent);
+}
+
+/* Six Dimensions of the Living Whole (canonical tokens.json phase IDs) */
+.six-dimensions {
+  padding-top: 26px;
+  border-top: 1px solid var(--uxi-hairline);
+  background: transparent;
+}
+
+.six-dimensions__head h3 {
+  margin: 0 0 8px;
+  font: 400 clamp(22px, 2.8vw, 30px)/1.2 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.spectral-philosophy__readout {
+  margin: 0 0 18px;
+  color: var(--uxi-ink-secondary);
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 68ch;
+}
+
+.six-dimensions__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.six-dimensions__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 16px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--uxi-hairline);
+  background: transparent;
+  color: var(--uxi-ink);
+  text-align: left;
+  cursor: pointer;
+  min-height: 44px;
+  transition: border-color 180ms var(--uxi-ease), transform 180ms var(--uxi-ease);
+}
+
+.six-dimensions__card:hover,
+.six-dimensions__card[aria-pressed="true"] {
+  border-color: var(--uxi-accent);
+}
+
+.six-dimensions__card strong {
+  font: 500 16.5px/1.25 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.six-dimensions__card span:last-child {
+  font: 400 13.5px/1.5 var(--uxi-text);
+  color: var(--uxi-ink-muted);
+}
+
+.six-dimensions__swatch {
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.six-dimensions__swatch[data-phase="blackshift"] { background: #5a3be0; }
+.six-dimensions__swatch[data-phase="redshift"]   { background: #e0213f; }
+.six-dimensions__swatch[data-phase="greenshift"] { background: #00c853; }
+.six-dimensions__swatch[data-phase="blueshift"]  { background: #2f6bff; }
+.six-dimensions__swatch[data-phase="violet"]     { background: #a12bf0; }
+.six-dimensions__swatch[data-phase="whiteshift"] { background: var(--uxi-ink); }
+
+/* Act III — Heart of the Federation */
+.home .section.intro[data-living-act] {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+}
+
+.home .act-intro p {
+  color: var(--uxi-ink-secondary);
+  font-size: 17px;
+  line-height: 1.7;
+  max-width: 68ch;
+  margin: 0;
+}
+
+.home .act-intro a {
+  color: var(--uxi-accent);
+  font-weight: 600;
+}
+
+.home .principles.heart-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 3vw, 32px);
+  margin: 0;
+  padding: 0;
+}
+
+.home .principles.heart-pillars article {
+  border: 0;
+  border-top: 1px solid var(--uxi-hairline-strong);
+  border-radius: 0;
+  padding: 18px 0 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-shift="light"] .home .principles article:nth-child(1) .metric {
+  color: #a8102b;
+}
+
+.home .principles.heart-pillars h3 {
+  margin: 6px 0 8px;
+  font: 500 20px/1.25 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.home .principles.heart-pillars p {
+  margin: 0;
+  color: var(--uxi-ink-secondary);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.cycle-invariant {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--uxi-hairline);
+  color: var(--uxi-ink-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cycle-invariant strong {
+  color: var(--uxi-ink);
+}
+
+/* Act IV — Living Fruits & Interactive Tree */
+.home .living-fruits .cards.doors {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.home .living-fruits .cards.doors a {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--uxi-hairline);
+  color: var(--uxi-ink);
+}
+
+.home .living-fruits .cards.doors a:hover {
+  border-color: var(--uxi-accent);
+}
+
+.home .living-fruits .cards.doors .desc {
+  color: var(--uxi-ink-secondary);
+}
+
+.home .living-fruits .cards.doors .go {
+  color: var(--uxi-accent);
+  font-weight: 600;
+}
+
+.living-tree-bridge {
+  margin-bottom: 28px;
+}
+
+.tree-explorer-band {
+  padding-top: 22px;
+  border-top: 1px solid var(--uxi-hairline);
+}
+
+.tree-explorer-band__head h3 {
+  margin: 0 0 6px;
+  font: 400 22px/1.25 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.tree-explorer-band__head p {
+  margin: 0 0 12px;
+  color: var(--uxi-ink-secondary);
+  font-size: 15px;
+  max-width: 68ch;
+}
+
+.home .tree-source-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+}
+
+.home .tree-source-strip span {
+  font-family: var(--uxi-mono);
+  font-size: 12.5px;
+  color: var(--uxi-ink-muted);
+  border: 1px solid var(--uxi-hairline);
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.tree-explorer-band .explorer-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+}
+
+/* Act V — The Living Word */
+.living-word__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: none;
+}
+
+.living-word__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.booksmith-flow {
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  border-radius: 14px;
+  border: 1px solid var(--uxi-hairline);
+  background: transparent;
+}
+
+.booksmith-flow__title {
+  margin: 0 0 6px;
+  color: var(--uxi-ink);
+  font-size: 15.5px;
+}
+
+.booksmith-flow__title span {
+  color: var(--uxi-accent);
+  font-weight: 600;
+}
+
+.booksmith-flow__note {
+  margin: 0;
+  color: var(--uxi-ink-muted);
+  font-size: 14px;
+}
+
+.booksmith-flow__note a {
+  color: var(--uxi-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.living-word__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2.5vw, 26px);
+  margin-bottom: 20px;
+}
+
+.word-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--uxi-hairline-strong);
+  background: transparent;
+}
+
+.word-entry__meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--uxi-ink-muted);
+}
+
+.word-entry h3 {
+  margin: 0;
+  font: 500 22px/1.25 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.living-word__excerpt {
+  margin: 0;
+  color: var(--uxi-ink-secondary);
+  font-size: 15.5px;
+  line-height: 1.65;
+  flex: 1;
+}
+
+.word-entry__actions {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.home .paper-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--uxi-hairline-strong);
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--uxi-accent);
+  font: 600 14.5px/1 var(--uxi-text);
+  text-decoration: none;
+}
+
+.home .paper-button:hover {
+  border-color: var(--uxi-accent);
+}
+
+.word-entry__actions a:not(.paper-button),
+.word-entry__actions .text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--uxi-ink-muted);
+  font: 500 14px/1 var(--uxi-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.word-entry__actions a:not(.paper-button):hover,
+.word-entry__actions .text-action:hover {
+  color: var(--uxi-ink);
+}
+
+.living-word__more {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--uxi-hairline);
+  font-size: 14.5px;
+  line-height: 1.8;
+  color: var(--uxi-ink-muted);
+}
+
+.living-word__more a {
+  color: var(--uxi-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Act VI — The Living Roots (preserving canonical headings & transparent contract selectors) */
+.roots-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 34px);
+  margin-bottom: 28px;
+}
+
+.home .roots-columns .project-card,
+.home .roots-columns .structure-list > div,
+.home .roots-columns > div {
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--uxi-hairline-strong);
+  border-radius: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.home .roots-columns .structure-list {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.roots-columns h3 {
+  margin: 0 0 12px;
+  font: 500 19px/1.28 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.roots-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--uxi-ink-muted);
+}
+
+.home .roadmap li {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.roots-list a {
+  color: var(--uxi-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.roots-list a:hover {
+  color: var(--uxi-accent);
+}
+
+.downloads-ledger {
+  padding-top: 22px;
+  border-top: 1px solid var(--uxi-hairline);
+}
+
+.downloads-ledger h3 {
+  margin: 0 0 12px;
+  font: 500 19px/1.25 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.downloads-ledger__rows {
+  display: grid;
+  gap: 2px;
+}
+
+.home .downloads-ledger__row.status-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--uxi-hairline);
+  border-radius: 0;
+  font-size: 14.5px;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.downloads-ledger__row strong {
+  color: var(--uxi-ink);
+}
+
+.home .downloads-ledger__row .status-badge {
+  color: var(--uxi-ink-muted);
+  border: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.downloads-ledger__row a {
+  color: var(--uxi-accent);
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.home footer.site {
+  color: var(--uxi-ink-muted);
+  border-top-color: var(--uxi-hairline);
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.home footer.site a {
+  color: var(--uxi-ink);
+}
+
+@media (max-width: 1020px) {
+  .home .living-fruits .cards.doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .six-dimensions__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .home .home-hero,
+  .three-doors__grid,
+  .home .principles.heart-pillars,
+  .living-word__grid,
+  .roots-columns {
+    grid-template-columns: 1fr;
+  }
+  .threshold-downloads,
+  .living-modes,
+  .six-dimensions__grid {
+    grid-template-columns: 1fr;
+  }
+  .home .downloads-ledger__row.status-card {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 560px) {
+  .home .living-fruits .cards.doors {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .home .living-covenant-link {
+    padding: 2px 0 8px;
+  }
+  .home .living-covenant-link .founder-ribbon__title {
+    font-size: 15.5px;
+  }
+  .home .home-hero__tree .home-hero__still,
+  .home .home-hero__tree img,
+  .home .home-hero__tree .home-hero__live {
+    aspect-ratio: 1 / 0.78;
+    max-height: 295px;
+    object-fit: contain;
+  }
+  .home .home-hero {
+    gap: 12px;
+    padding-top: 6px;
+    padding-bottom: 72px;
+  }
+  .home .home-hero h1 {
+    font-size: clamp(27px, 7.6vw, 36px);
+    margin-bottom: 8px;
+  }
+  .home .home-hero__subtitle {
+    font-size: 16.5px;
+    line-height: 1.42;
+  }
+}

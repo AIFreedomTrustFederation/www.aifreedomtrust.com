@@ -16,7 +16,7 @@ const MAX_JOURNEY = 12;
 // Pages whose own controls occupy the bottom edge get the HUD at the top right instead.
 // Pages whose own controls sit at the bottom of a phone screen: the HUD moves to the top.
 // cinematic-world: its provenance compass and voyage toggle were covered at 360–390px.
-const TOP_HUD = /\/(living-spectrum|cinematic-world)(\.html)?$/;
+const TOP_HUD = /\/(?:living-spectrum|cinematic-world)(?:\.html)?$/;
 
 /** Real places only. `status` marks what is not yet a working experience. */
 export const PLACES = [
@@ -226,15 +226,20 @@ function build(here) {
 
   const hud = el('nav', { class: 'world-hud', 'aria-label': 'Living Universe navigation' }, tree, compass);
   document.body.append(hud, panel);
-  if (TOP_HUD.test(location.pathname)) {
-    hud.classList.add('is-top'); panel.classList.add('is-top');
-    const place = () => {
+  const layoutHud = () => {
+    const homepage = location.pathname === '/' || location.pathname === '/index.html';
+    const top = TOP_HUD.test(location.pathname) || (homepage && window.matchMedia('(min-width: 1024px)').matches);
+    hud.classList.toggle('is-top', top);
+    panel.classList.toggle('is-top', top);
+    if (top) {
       const bar = document.querySelector('.aift-bar, header.site');
-      const top = Math.max(8, Math.round((bar?.getBoundingClientRect().bottom ?? 0) + 10));
-      hud.style.top = top + 'px'; panel.style.top = (top + 56) + 'px';
-    };
-    place(); addEventListener('resize', place, { passive: true });
-  }
+      const topPx = Math.max(8, Math.round((bar?.getBoundingClientRect().bottom ?? 0) + 10));
+      hud.style.top = topPx + 'px'; panel.style.top = (topPx + 56) + 'px';
+    } else {
+      hud.style.top = ''; panel.style.top = '';
+    }
+  };
+  layoutHud(); addEventListener('resize', layoutHud, { passive: true });
 }
 
 function resumeChip(here) {

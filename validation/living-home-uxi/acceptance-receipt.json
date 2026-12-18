@@ -1,0 +1,341 @@
+{
+  "schemaVersion": "aift.native-visual-observatory.receipt.v2",
+  "generatedAtIso": "2026-12-18T15:56:53.490Z",
+  "targetUrl": "http://127.0.0.1:4182",
+  "commitSha": "1158c8ecf5d403b3ec9a6e91fc4ca87ee4c69b6d",
+  "manifestDigest": "a61edfb8f953352dd72b25f0e7b457ace18cf25549f5c17436d1582b0b177572",
+  "executionRuntime": "standalone-local-chromium (no GitHub Actions or Cloudflare dependency)",
+  "passed": true,
+  "failureCount": 0,
+  "failures": [],
+  "transparencyAudit": {
+    "passed": true,
+    "selectorCount": 15,
+    "violations": []
+  },
+  "constrainedAudit": {
+    "viewport": {
+      "width": 360,
+      "height": 800
+    },
+    "reducedMotion": true,
+    "externalRequestsBlocked": true,
+    "status": 200,
+    "overflowPx": 0,
+    "h1": "AI Freedom Trust Federation",
+    "stillTreeLoaded": true,
+    "errors": []
+  },
+  "interactiveAudit": {
+    "initialShift": "dark",
+    "initialMysterionHref": "https://mysterion.aifreedomtrust.com/",
+    "afterToggleShift": "light",
+    "persistedShift": "light",
+    "shiftPersistedAcrossReload": true,
+    "defaultMysterionPreserved": true,
+    "mysterionCarriesShift": true,
+    "mysterionCarriesMode": true,
+    "activeMode": "contemplate",
+    "identityHasReturnParam": true,
+    "spectralFocus": "violet",
+    "readingScale": "large",
+    "drawerOpenTitle": "Aetherion — The Internet of Living Relationships, Second Genesis",
+    "drawerVisibleAfterOpen": true,
+    "drawerHiddenAfterEscape": true,
+    "stillTreeLoaded": true,
+    "capabilities": {
+      "contract": "aift.universal.uxi.v1",
+      "canvas2d": true,
+      "webgl": false,
+      "webgl2": false,
+      "reducedMotion": false,
+      "fallbackStrategy": "static-tree-with-2d-torus-fallback"
+    }
+  },
+  "beforeAfterComparison": null,
+  "captures": [
+    {
+      "id": "after-home-desktop-dark",
+      "route": "index.html",
+      "shiftRequested": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "loadMs": 1186,
+      "bytes": 787938,
+      "sha256": "5dfcc3fd421c75104170786e8659686129dbcfe4cf8606221af8386860941d70",
+      "metrics": {
+        "title": "AI Freedom Trust Federation — The Internet of Living Relationships",
+        "shiftAttr": "dark",
+        "modeAttr": "explore",
+        "webglAttr": "fallback",
+        "scrollHeight": 8159,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "overflowPx": 0,
+        "domNodeCount": 527,
+        "navLinkCount": 8,
+        "sectionCount": 6,
+        "stickyHeaderPx": 65,
+        "stickyViewportRatio": 0.072,
+        "minTouchHeight": 44,
+        "jsHeapMb": 5.3
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-home-desktop-light",
+      "route": "index.html",
+      "shiftRequested": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "loadMs": 1165,
+      "bytes": 977043,
+      "sha256": "e1f2759f3a1dfacda29aed03ec2ff40e44f6b8c8e8925215403e58c11718f977",
+      "metrics": {
+        "title": "AI Freedom Trust Federation — The Internet of Living Relationships",
+        "shiftAttr": "light",
+        "modeAttr": "explore",
+        "webglAttr": "fallback",
+        "scrollHeight": 8159,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "overflowPx": 0,
+        "domNodeCount": 527,
+        "navLinkCount": 8,
+        "sectionCount": 6,
+        "stickyHeaderPx": 65,
+        "stickyViewportRatio": 0.072,
+        "minTouchHeight": 44,
+        "jsHeapMb": 5.9
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-home-tablet-dark",
+      "route": "index.html",
+      "shiftRequested": "dark",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "status": 200,
+      "loadMs": 1179,
+      "bytes": 498434,
+      "sha256": "2b5cc1d8295ecb54bf0efad4cbf99e2f6aeba099364829b825638d9bcd095581",
+      "metrics": {
+        "title": "AI Freedom Trust Federation — The Internet of Living Relationships",
+        "shiftAttr": "dark",
+        "modeAttr": "explore",
+        "webglAttr": "fallback",
+        "scrollHeight": 10705,
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "overflowPx": 0,
+        "domNodeCount": 527,
+        "navLinkCount": 8,
+        "sectionCount": 6,
+        "stickyHeaderPx": 111,
+        "stickyViewportRatio": 0.108,
+        "minTouchHeight": 44,
+        "jsHeapMb": 6.9
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-home-mobile-dark",
+      "route": "index.html",
+      "shiftRequested": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": 200,
+      "loadMs": 1181,
+      "bytes": 279681,
+      "sha256": "40d861c08830c22cd09c9c8855b77dad70259d33e5f1db4dfcc2e57db8c7e4a8",
+      "metrics": {
+        "title": "AI Freedom Trust Federation — The Internet of Living Relationships",
+        "shiftAttr": "dark",
+        "modeAttr": "explore",
+        "webglAttr": "fallback",
+        "scrollHeight": 13512,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflowPx": 0,
+        "domNodeCount": 527,
+        "navLinkCount": 8,
+        "sectionCount": 6,
+        "stickyHeaderPx": 0,
+        "stickyViewportRatio": 0,
+        "minTouchHeight": 44,
+        "jsHeapMb": 8.8
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-home-mobile-light",
+      "route": "index.html",
+      "shiftRequested": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": 200,
+      "loadMs": 1140,
+      "bytes": 279454,
+      "sha256": "da2d06d18dd734fc6a843a7be1ef6e8fad53e64cc51318a7bfab648dd65aaf9a",
+      "metrics": {
+        "title": "AI Freedom Trust Federation — The Internet of Living Relationships",
+        "shiftAttr": "light",
+        "modeAttr": "explore",
+        "webglAttr": "fallback",
+        "scrollHeight": 13512,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflowPx": 0,
+        "domNodeCount": 527,
+        "navLinkCount": 8,
+        "sectionCount": 6,
+        "stickyHeaderPx": 0,
+        "stickyViewportRatio": 0,
+        "minTouchHeight": 44,
+        "jsHeapMb": 9
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-vision-desktop",
+      "route": "vision/index.html",
+      "shiftRequested": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "loadMs": 1126,
+      "bytes": 411699,
+      "sha256": "0a994a2fec4b88cb05cdc71a15c3cb33724234ec81f5da21cecd361a628ab86b",
+      "metrics": {
+        "title": "Our Vision — AI Freedom Trust Federation",
+        "shiftAttr": "dark",
+        "modeAttr": "explore",
+        "webglAttr": "unknown",
+        "scrollHeight": 26881,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "overflowPx": 0,
+        "domNodeCount": 603,
+        "navLinkCount": 5,
+        "sectionCount": 21,
+        "stickyHeaderPx": 69,
+        "stickyViewportRatio": 0.077,
+        "minTouchHeight": 44,
+        "jsHeapMb": 10.2
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-tree-desktop",
+      "route": "tree/index.html",
+      "shiftRequested": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "loadMs": 1113,
+      "bytes": 594269,
+      "sha256": "99f995795018c803f91d3deb93cad47eea76ed7f0b84c058c7c92ad622edbc89",
+      "metrics": {
+        "title": "The Tree of Emergence — AI Freedom Trust Federation",
+        "shiftAttr": "dark",
+        "modeAttr": "explore",
+        "webglAttr": "unknown",
+        "scrollHeight": 7150,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "overflowPx": 0,
+        "domNodeCount": 497,
+        "navLinkCount": 5,
+        "sectionCount": 10,
+        "stickyHeaderPx": 69,
+        "stickyViewportRatio": 0.077,
+        "minTouchHeight": 44,
+        "jsHeapMb": 14.9
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    },
+    {
+      "id": "after-booksmith-desktop",
+      "route": "booksmith/index.html",
+      "shiftRequested": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "loadMs": 1125,
+      "bytes": 521455,
+      "sha256": "4e284b9cf1f222d887aac2ea6746ee816037c4a76c2e92847e7551f9308cb0a4",
+      "metrics": {
+        "title": "Booksmith AI | The creative studio of Infinitarian Press",
+        "shiftAttr": "dark",
+        "modeAttr": "explore",
+        "webglAttr": "unknown",
+        "scrollHeight": 6958,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "overflowPx": 0,
+        "domNodeCount": 309,
+        "navLinkCount": 0,
+        "sectionCount": 7,
+        "stickyHeaderPx": 0,
+        "stickyViewportRatio": 0,
+        "minTouchHeight": 44,
+        "jsHeapMb": 19.9
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedResources": []
+    }
+  ],
+  "signer": {
+    "keyId": "a4ac8279d04cd729",
+    "keyCustody": "configured-custodian-key",
+    "keyFingerprintSha256": "a4ac8279d04cd729187aa6dcf1a72d105eb6b7d03f30131bd108bb5375f2385b"
+  },
+  "contentDigest": {
+    "algorithm": "SHA-256",
+    "hex": "8cce2fc9c6e541b52b132dec826d25034a4277d85a636c1ed153421883c8fe1a",
+    "isDigitalSignature": false,
+    "note": "Content-addressed digest of canonical payload only; not a cryptographic signature."
+  },
+  "digitalSignature": {
+    "algorithm": "Ed25519",
+    "signatureBase64": "ehIwjBZvcYVjjYQOrgEk//4A8+NP/tFTNcwyZ8v/J7tUXPD/oqleYwd4FtbceUsIvD3qnzOzuqthor/2ncFCDQ==",
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIknouD1BIoJ3O218xFNQiz+XvDYj3DvALPY2qcxhSWI=\n-----END PUBLIC KEY-----",
+    "publicKeyFingerprintSha256": "a4ac8279d04cd729187aa6dcf1a72d105eb6b7d03f30131bd108bb5375f2385b",
+    "keyId": "a4ac8279d04cd729",
+    "keyCustody": "configured-custodian-key"
+  }
+}

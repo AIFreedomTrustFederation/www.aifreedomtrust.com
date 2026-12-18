@@ -1,0 +1,53 @@
+{
+  "baseCommit": "0e8fd89e0b42ce5fc039ec23a0bdf668abadb8ff",
+  "shots": [
+    {
+      "id": "before-home-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 690018,
+      "sha256": "1f67a0b746114b032e6195b1cd84633c84a835a5650488ffef81c4137636c904",
+      "metrics": {
+        "scrollHeight": 10131,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "navLinkCount": 9,
+        "sectionCount": 13
+      }
+    },
+    {
+      "id": "before-home-tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "bytes": 448781,
+      "sha256": "a29acd287592d57f06d74a61016f2812f481611a53c7bd35132035b64a507ead",
+      "metrics": {
+        "scrollHeight": 11484,
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "navLinkCount": 9,
+        "sectionCount": 13
+      }
+    },
+    {
+      "id": "before-home-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "bytes": 281099,
+      "sha256": "e0121f650efaa9b0d9ed9fb32bbcec8905314b6212118093e4bf936f33c6f0e8",
+      "metrics": {
+        "scrollHeight": 16349,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "navLinkCount": 9,
+        "sectionCount": 13
+      }
+    }
+  ]
+}

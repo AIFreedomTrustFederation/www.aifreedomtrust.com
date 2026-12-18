@@ -66,6 +66,7 @@ test('the world layer is on public pages except the preserved release and isolat
 test('the HUD moves to the top on pages with bottom-edge controls', () => {
   const re = new RegExp(js.match(/const TOP_HUD = \/(.+)\/;/)[1]);
   for (const p of ['/living-spectrum.html', '/living-spectrum', '/cinematic-world.html', '/cinematic-world']) assert.ok(re.test(p), p);
+  // The homepage is viewport-dependent: the HUD is top at >=1024px and bottom below that.
   for (const p of ['/', '/index.html', '/tree/index.html', '/living-universe.html']) assert.ok(!re.test(p), p);
 });
 

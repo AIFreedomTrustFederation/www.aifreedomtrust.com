@@ -1,0 +1,281 @@
+{
+  "contract": "aift.living-genome.scene-graph.v1",
+  "version": "1.0.0",
+  "status": "implemented-candidate",
+  "derivedFrom": [
+    "assets/living-spectrum/tokens.json",
+    "assets/living-spectrum/universal-uxi.v1.json",
+    "docs/public-repo-inventory.md",
+    "docs/organization-map.md"
+  ],
+  "epistemicBoundary": "This scene graph represents verified public Federation repositories, published routes, and documented architectural relationships. It makes no claim of biological life, consciousness, quantum entanglement, or live financial/monetary activation.",
+  "dimensions": [
+    {
+      "id": "blackshift",
+      "name": "Blackshift — Genesis",
+      "organ": "seed",
+      "summary": "Contemplative origin, quiet depth, first principles, and sovereign identity threshold."
+    },
+    {
+      "id": "redshift",
+      "name": "Redshift — Memory",
+      "organ": "roots",
+      "summary": "Federation history, Founder’s Covenant, Sovereign Archive, and verifiable lineage."
+    },
+    {
+      "id": "greenshift",
+      "name": "Greenshift — Presence",
+      "organ": "trunk",
+      "summary": "The operating Federation today: live applications, communities, and regenerative stewardship."
+    },
+    {
+      "id": "blueshift",
+      "name": "Blueshift — Emergence",
+      "organ": "branches",
+      "summary": "Active development, interactive knowledge graphs, proposed architectures, and open contribution."
+    },
+    {
+      "id": "violet",
+      "name": "Violet — Transformation",
+      "organ": "blossoms",
+      "summary": "Wisdom, creative synthesis, living literature, and evolving practices of stewardship."
+    },
+    {
+      "id": "whiteshift",
+      "name": "Whiteshift — Integration",
+      "organ": "fruits",
+      "summary": "Clarity, accessibility, transparent governance, and one unified living whole."
+    }
+  ],
+  "modes": [
+    {
+      "id": "contemplate",
+      "label": "Contemplate",
+      "subtitle": "Read · Reflect",
+      "description": "Calm pacing, generous reading rhythm, and primary literature without visual noise."
+    },
+    {
+      "id": "explore",
+      "label": "Explore",
+      "subtitle": "Walk · Discover",
+      "description": "Navigate the Living Tree, Fruit Atlas, and verified Federation relationships."
+    },
+    {
+      "id": "create",
+      "label": "Create",
+      "subtitle": "Write · Participate",
+      "description": "Step directly into Booksmith AI, Mysterion Cortex, DreamWeaver, and open works."
+    }
+  ],
+  "organs": [
+    "roots",
+    "trunk",
+    "branches",
+    "leaves",
+    "blossoms",
+    "fruits",
+    "seeds"
+  ],
+  "nodes": [
+    {
+      "id": "founders-covenant",
+      "label": "Founder’s Covenant",
+      "organ": "roots",
+      "dimension": "redshift",
+      "status": "live",
+      "route": "library/founders-covenant.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+    },
+    {
+      "id": "vision",
+      "label": "Federation Vision",
+      "organ": "roots",
+      "dimension": "redshift",
+      "status": "live",
+      "route": "vision/index.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+    },
+    {
+      "id": "federation-home",
+      "label": "aifreedomtrust.com (Living Home)",
+      "organ": "trunk",
+      "dimension": "greenshift",
+      "status": "live",
+      "route": "index.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+    },
+    {
+      "id": "living-tree",
+      "label": "The Tree of Emergence",
+      "organ": "trunk",
+      "dimension": "greenshift",
+      "status": "live",
+      "route": "tree/index.html",
+      "repository": "AIFreedomTrustFederation/AIFT-Genesis"
+    },
+    {
+      "id": "living-atlas",
+      "label": "Living Atlas & Root Lineage",
+      "organ": "branches",
+      "dimension": "blueshift",
+      "status": "live",
+      "route": "living-atlas/index.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+    },
+    {
+      "id": "our-works",
+      "label": "Our Works (Open Source)",
+      "organ": "branches",
+      "dimension": "blueshift",
+      "status": "live",
+      "route": "works/index.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+    },
+    {
+      "id": "library",
+      "label": "Sovereign Library",
+      "organ": "leaves",
+      "dimension": "redshift",
+      "status": "live",
+      "route": "library/index.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+    },
+    {
+      "id": "infinitarian-press",
+      "label": "Infinitarian Press",
+      "organ": "leaves",
+      "dimension": "violet",
+      "status": "preview",
+      "route": "infinitarian-press/index.html",
+      "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+      "note": "Proposed name pending clearance; voluntary publishing."
+    },
+    {
+      "id": "booksmith-ai",
+      "label": "Booksmith AI",
+      "organ": "blossoms",
+      "dimension": "violet",
+      "status": "preview",
+      "route": "booksmith/index.html",
+      "repository": "AIFreedomTrustFederation/booksmith-ai",
+      "note": "Hosted drafting public preview; AI image generation not yet on hosted portal."
+    },
+    {
+      "id": "mysterion-cortex",
+      "label": "Mysterion Cortex",
+      "organ": "fruits",
+      "dimension": "blueshift",
+      "status": "live",
+      "route": "https://mysterion.aifreedomtrust.com/",
+      "repository": "AIFreedomTrustFederation/c-848263",
+      "note": "Live installable web application (PWA where supported)."
+    },
+    {
+      "id": "dreamweaver",
+      "label": "DreamWeaver — Tree of Life",
+      "organ": "fruits",
+      "dimension": "whiteshift",
+      "status": "live",
+      "route": "https://mysterion.aifreedomtrust.com/#dreamweaver",
+      "repository": "AIFreedomTrustFederation/c-848263",
+      "note": "Interactive 3D web world inside Mysterion Cortex."
+    },
+    {
+      "id": "biozoe",
+      "label": "Biozoe",
+      "organ": "fruits",
+      "dimension": "greenshift",
+      "status": "preview",
+      "route": "biozoe/index.html",
+      "repository": "AIFreedomTrustFederation/biozone-harmony-boost",
+      "note": "Research and emerging applications; holds no money, wallets, or balances."
+    },
+    {
+      "id": "aetherion",
+      "label": "Aetherion",
+      "organ": "seeds",
+      "dimension": "blackshift",
+      "status": "planned",
+      "route": "tree/aetherion.html",
+      "repository": "AIFreedomTrustFederation/Aetherion",
+      "note": "Doctrine, Flight Paper, and active research; not yet a working companion."
+    },
+    {
+      "id": "aift-os",
+      "label": "AIFT-OS Native Apps",
+      "organ": "seeds",
+      "dimension": "blueshift",
+      "status": "planned",
+      "route": "os/index.html",
+      "repository": "AIFreedomTrustFederation/AIFT-OS",
+      "note": "In development; signed desktop and Android binaries not yet released."
+    }
+  ],
+  "edges": [
+    {
+      "from": "founders-covenant",
+      "to": "vision",
+      "relationship": "grounds"
+    },
+    {
+      "from": "vision",
+      "to": "federation-home",
+      "relationship": "guides"
+    },
+    {
+      "from": "federation-home",
+      "to": "living-tree",
+      "relationship": "manifests"
+    },
+    {
+      "from": "living-tree",
+      "to": "living-atlas",
+      "relationship": "maps"
+    },
+    {
+      "from": "living-tree",
+      "to": "our-works",
+      "relationship": "branches-into"
+    },
+    {
+      "from": "federation-home",
+      "to": "library",
+      "relationship": "preserves"
+    },
+    {
+      "from": "library",
+      "to": "infinitarian-press",
+      "relationship": "publishes-via"
+    },
+    {
+      "from": "infinitarian-press",
+      "to": "booksmith-ai",
+      "relationship": "composed-with"
+    },
+    {
+      "from": "living-tree",
+      "to": "mysterion-cortex",
+      "relationship": "opens-workspace"
+    },
+    {
+      "from": "mysterion-cortex",
+      "to": "dreamweaver",
+      "relationship": "hosts-world"
+    },
+    {
+      "from": "federation-home",
+      "to": "biozoe",
+      "relationship": "cultivates"
+    },
+    {
+      "from": "living-tree",
+      "to": "aetherion",
+      "relationship": "seeds-future"
+    },
+    {
+      "from": "our-works",
+      "to": "aift-os",
+      "relationship": "builds-toward"
+    }
+  ]
+}

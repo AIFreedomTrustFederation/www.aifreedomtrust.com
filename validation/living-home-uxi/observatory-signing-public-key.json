@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "aift.living-home.observatory-public-key.v1",
+  "algorithm": "Ed25519",
+  "keyId": "a4ac8279d04cd729",
+  "keyFingerprintSha256": "a4ac8279d04cd729187aa6dcf1a72d105eb6b7d03f30131bd108bb5375f2385b",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIknouD1BIoJ3O218xFNQiz+XvDYj3DvALPY2qcxhSWI=\n-----END PUBLIC KEY-----"
+}
