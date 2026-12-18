@@ -43,13 +43,18 @@ import hashlib
 import json
 import os
 import sys
-from datetime import datetime, timezone
+import base64
+import subprocess
+import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 SCHEMA = "aift.cloudflare-verification-receipt/v1"
 RELEASE_SCHEMA = "aift.release/1"
 EVIDENCE_SCHEMA = "aift.deploy-evidence/1"
+MANDATORY_LEASE_SECONDS = 600
+MONOLITHIC_AUTHORITY = "monolithic0de-compatible"
 
 
 class ReceiptError(Exception):
@@ -78,8 +83,103 @@ def write_json(path: Path, value: Any) -> None:
 
 
 def receipt_id(receipt: dict[str, Any]) -> str:
-    body = {key: value for key, value in receipt.items() if key != "receipt_id"}
+    body = {key: value for key, value in receipt.items() if key not in ("receipt_id", "signature")}
     return sha256_bytes(canonical(body))
+
+
+def parse_utc(value: str) -> datetime:
+    if not isinstance(value, str) or not value.endswith("Z"):
+        raise ReceiptError("timestamp must be ISO-8601 UTC ending in Z")
+    return datetime.fromisoformat(value[:-1] + "+00:00").astimezone(timezone.utc)
+
+
+def compute_lease_id(
+    *,
+    authority: str,
+    commit: str,
+    mode: str,
+    run_id: int | None,
+    issued_at: str,
+    expires_at: str,
+    ttl_seconds: int,
+) -> str:
+    return sha256_bytes(canonical({
+        "authority": authority,
+        "commit": commit,
+        "mode": mode,
+        "run_id": run_id,
+        "issued_at": issued_at,
+        "expires_at": expires_at,
+        "ttl_seconds": ttl_seconds,
+    }))
+
+
+def ed25519_key_id(pubkey_pem: bytes) -> str:
+    der = subprocess.run(
+        ["openssl", "pkey", "-pubin", "-outform", "DER"],
+        input=pubkey_pem,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        timeout=10,
+    ).stdout
+    return sha256_bytes(der)
+
+
+def sign_ed25519(payload: bytes, privkey_path: Path) -> dict[str, Any]:
+    pubkey_pem = subprocess.run(
+        ["openssl", "pkey", "-in", str(privkey_path), "-pubout"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        timeout=10,
+    ).stdout
+    with tempfile.TemporaryDirectory() as tmpdir:
+        msg_path = Path(tmpdir) / "msg.bin"
+        sig_path = Path(tmpdir) / "sig.bin"
+        msg_path.write_bytes(payload)
+        subprocess.run(
+            ["openssl", "pkeyutl", "-sign", "-inkey", str(privkey_path), "-rawin",
+             "-in", str(msg_path), "-out", str(sig_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=10,
+        )
+        sig_b64 = base64.b64encode(sig_path.read_bytes()).decode("ascii")
+    return {
+        "mode": "ed25519",
+        "key_id": ed25519_key_id(pubkey_pem),
+        "value": sig_b64,
+    }
+
+
+def verify_ed25519(payload: bytes, signature: dict[str, Any], pubkey_path: Path) -> bool:
+    if not isinstance(signature, dict) or signature.get("mode") != "ed25519":
+        return False
+    sig_val = signature.get("value")
+    if not isinstance(sig_val, str) or not sig_val:
+        return False
+    try:
+        raw_sig = base64.b64decode(sig_val, validate=True)
+        expected_kid = ed25519_key_id(pubkey_path.read_bytes())
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return False
+    if signature.get("key_id") != expected_kid:
+        return False
+    with tempfile.TemporaryDirectory() as tmpdir:
+        msg_path = Path(tmpdir) / "msg.bin"
+        sig_path = Path(tmpdir) / "sig.bin"
+        msg_path.write_bytes(payload)
+        sig_path.write_bytes(raw_sig)
+        proc = subprocess.run(
+            ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(pubkey_path),
+             "-rawin", "-in", str(msg_path), "-sigfile", str(sig_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+        return proc.returncode == 0
 
 
 def checks_from_evidence(evidence: dict[str, Any]) -> dict[str, Any]:
@@ -152,6 +252,8 @@ def build_receipt(
     deployment_url: str | None = None,
     preview_receipt: dict[str, Any] | None = None,
     production_ids: dict[str, Any] | None = None,
+    lease_ttl_seconds: int = MANDATORY_LEASE_SECONDS,
+    sign_key_file: Path | None = None,
 ) -> dict[str, Any]:
     if mode not in ("preview", "production"):
         raise ReceiptError("mode must be preview or production")
@@ -166,7 +268,12 @@ def build_receipt(
     if release.get("schema") != RELEASE_SCHEMA or release.get("commit") != commit:
         raise ReceiptError("staged release manifest does not match the exact commit")
 
-    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    if lease_ttl_seconds != MANDATORY_LEASE_SECONDS:
+        raise ReceiptError(f"mandatory deployment lease must be exactly {MANDATORY_LEASE_SECONDS} seconds (10 minutes)")
+    now_dt = datetime.now(timezone.utc).replace(microsecond=0)
+    expires_dt = now_dt + timedelta(seconds=lease_ttl_seconds)
+    now = now_dt.isoformat().replace("+00:00", "Z")
+    expires_at = expires_dt.isoformat().replace("+00:00", "Z")
     receipt: dict[str, Any] = {
         "schema": SCHEMA,
         "mode": mode,
@@ -209,6 +316,25 @@ def build_receipt(
             "event": os.environ.get("GITHUB_EVENT_NAME"),
             "actor": os.environ.get("GITHUB_ACTOR"),
             "head_sha": os.environ.get("GITHUB_SHA"),
+        },
+        "authorization": {
+            "authority": MONOLITHIC_AUTHORITY,
+            "control_plane": "github-sovereign-gate",
+            "deployment_adapter": "cloudflare-pages-replaceable",
+            "lease": {
+                "lease_id": compute_lease_id(
+                    authority=MONOLITHIC_AUTHORITY,
+                    commit=commit,
+                    mode=mode,
+                    run_id=int(os.environ["GITHUB_RUN_ID"]) if os.environ.get("GITHUB_RUN_ID") else None,
+                    issued_at=now,
+                    expires_at=expires_at,
+                    ttl_seconds=lease_ttl_seconds,
+                ),
+                "issued_at": now,
+                "expires_at": expires_at,
+                "ttl_seconds": lease_ttl_seconds,
+            },
         },
         "accepted_preview_receipt": None,
         "production": None,
@@ -271,6 +397,15 @@ def build_receipt(
 
     sealed = dict(receipt)
     sealed["receipt_id"] = receipt_id(sealed)
+    if sign_key_file is not None:
+        payload = canonical({k: v for k, v in sealed.items() if k not in ("receipt_id", "signature")})
+        sealed["signature"] = sign_ed25519(payload, sign_key_file)
+    else:
+        sealed["signature"] = {
+            "mode": "github-oidc-sha256-attestation",
+            "key_id": None,
+            "value": None,
+        }
     return sealed
 
 
@@ -302,6 +437,8 @@ def generate(args: argparse.Namespace) -> int:
             deployment_url=args.deployment_url,
             preview_receipt=preview,
             production_ids=production_ids,
+            lease_ttl_seconds=args.lease_ttl,
+            sign_key_file=args.sign_key_file,
         )
     except (ReceiptError, KeyError, TypeError, ValueError) as error:
         print(f"ERROR {error}", file=sys.stderr)
@@ -325,6 +462,8 @@ def verify_receipt(
     require_deployment_id: bool,
     preview_receipt: dict[str, Any] | None,
     production_ids: dict[str, Any] | None,
+    enforce_lease: bool = False,
+    verify_pubkey: Path | None = None,
 ) -> list[str]:
     errors: list[str] = []
 
@@ -404,6 +543,42 @@ def verify_receipt(
         check(production.get("current_deployment_id") == current.get("id"),
               "receipt current deployment ID mismatch")
         check(previous.get("id") != current.get("id"), "production IDs do not show a new deployment")
+    auth = receipt.get("authorization")
+    if not isinstance(auth, dict):
+        errors.append("receipt is missing Monolithic0de authorization metadata")
+    else:
+        check(auth.get("authority") == MONOLITHIC_AUTHORITY, "unexpected authorization authority")
+        lease = auth.get("lease")
+        if not isinstance(lease, dict):
+            errors.append("receipt is missing mandatory ten-minute deployment lease")
+        else:
+            ttl = lease.get("ttl_seconds")
+            check(ttl == MANDATORY_LEASE_SECONDS,
+                  f"deployment lease TTL must be {MANDATORY_LEASE_SECONDS} seconds (10 minutes)")
+            try:
+                issued_dt = parse_utc(lease.get("issued_at", ""))
+                expires_dt = parse_utc(lease.get("expires_at", ""))
+                check(int((expires_dt - issued_dt).total_seconds()) == MANDATORY_LEASE_SECONDS,
+                      "deployment lease window does not equal 600 seconds")
+                expected_lid = compute_lease_id(
+                    authority=str(auth.get("authority") or ""),
+                    commit=expected_commit,
+                    mode=mode,
+                    run_id=(receipt.get("github") or {}).get("run_id"),
+                    issued_at=lease["issued_at"],
+                    expires_at=lease["expires_at"],
+                    ttl_seconds=int(ttl) if isinstance(ttl, int) else -1,
+                )
+                check(lease.get("lease_id") == expected_lid, "deployment lease_id mismatch")
+                if enforce_lease:
+                    now_dt = datetime.now(timezone.utc)
+                    check(now_dt <= expires_dt, "deployment lease has expired")
+            except ReceiptError as exc:
+                errors.append(str(exc))
+    if verify_pubkey is not None:
+        payload = canonical({k: v for k, v in receipt.items() if k not in ("receipt_id", "signature")})
+        check(verify_ed25519(payload, receipt.get("signature") or {}, verify_pubkey),
+              "Ed25519 receipt signature verification failed")
     return errors
 
 
@@ -430,6 +605,8 @@ def verify(args: argparse.Namespace) -> int:
         require_deployment_id=args.require_deployment_id,
         preview_receipt=preview,
         production_ids=production_ids,
+        enforce_lease=args.enforce_lease,
+        verify_pubkey=args.verify_pubkey,
     )
     if errors:
         print(json.dumps({"verdict": "REJECTED", "errors": errors}, indent=2, sort_keys=True))
@@ -465,6 +642,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     generate = sub.add_parser("generate", help="create a Cloudflare verification receipt")
     add_common(generate)
+    generate.add_argument("--lease-ttl", type=int, default=MANDATORY_LEASE_SECONDS)
+    generate.add_argument("--sign-key-file", type=Path)
     generate.set_defaults(function=generate_receipt)
 
     verify_parser = sub.add_parser("verify", help="verify a Cloudflare verification receipt")
@@ -477,6 +656,8 @@ def build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--require-deployment-id", action="store_true")
     verify_parser.add_argument("--preview-receipt", type=Path)
     verify_parser.add_argument("--production-ids", type=Path)
+    verify_parser.add_argument("--enforce-lease", action="store_true")
+    verify_parser.add_argument("--verify-pubkey", type=Path)
     verify_parser.set_defaults(function=verify_receipt_command)
     return parser
 

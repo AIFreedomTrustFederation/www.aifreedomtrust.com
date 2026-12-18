@@ -68,6 +68,12 @@ jobs:
       - name: Run validator regression tests
         run: |
           python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Use Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22"
+      - name: Run cinematic-entry acceptance tests
+        run: node --test tests/cinematic-entry.test.mjs
       - name: Validate static site
         run: python3 scripts/validate_static_site.py
       - name: Check sitemap
@@ -315,7 +321,8 @@ jobs:
             --site _site \
             --expected-commit "${{ needs.gate.outputs.commit }}" \
             --expected-run-id "${{ github.run_id }}" \
-            --require-deployment-id
+            --require-deployment-id \
+            --enforce-lease
       - name: Upload preview receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -443,7 +450,8 @@ jobs:
             --site _site \
             --expected-commit "$COMMIT_SHA" \
             --expected-run-id "${{ github.run_id }}" \
-            --require-deployment-id
+            --require-deployment-id \
+            --enforce-lease
       - name: Require production deployment credentials
         run: |
           set -euo pipefail
@@ -606,6 +614,7 @@ jobs:
             --preview-receipt preview-receipt.json \
             --production-ids production-ids.json \
             --require-deployment-id \
+            --enforce-lease \
             --expected-run-id "${{ github.run_id }}"
       - name: Upload production evidence
         if: always()

@@ -1,0 +1,132 @@
+{
+  "schema": "aift.living-genome.infrastructure.v1",
+  "version": "1.0.0",
+  "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+  "architecture_direction": {
+    "principle": "Cloudflare and GitHub are replaceable deployment and source adapters, never sovereign Federation control planes.",
+    "sovereign_control_plane": "AIFreedomTrustFederation / Monolithic0de / AIFT-OS",
+    "paid_services_permitted": false,
+    "duplicate_infrastructure_permitted": false,
+    "native_migration_targets": {
+      "deployment_orchestration": "Monolithic0de",
+      "artifact_distribution": "AIFT-Forge / Living Genome deterministic packages",
+      "scheduling": "AIFT-OS federation_automation",
+      "identity": "FIAM / FUIP",
+      "networking": "Federation VPS / Sovereign Mesh",
+      "verification": "aift-federation-verifier / independent non-author verifiers"
+    }
+  },
+  "deployment_adapter": {
+    "id": "cloudflare-pages-aifreedomtrust",
+    "provider": "cloudflare",
+    "product": "Cloudflare Pages",
+    "plan": "Free Website",
+    "paid_service": false,
+    "replaceable": true,
+    "sovereign_control_plane": false,
+    "project_name": "aifreedomtrust",
+    "production_branch": "main",
+    "zone_name": "aifreedomtrust.com",
+    "zone_id": "04ad412885cc161452cc1110e0c7d400",
+    "domains": [
+      "aifreedomtrust.pages.dev",
+      "aifreedomtrust.com",
+      "www.aifreedomtrust.com"
+    ],
+    "routing": {
+      "canonical_origin": "https://aifreedomtrust.com/",
+      "www_redirect": "https://www.aifreedomtrust.com/ -> 301 https://aifreedomtrust.com/",
+      "preview_pattern": "https://<deployment-hash>.aifreedomtrust.pages.dev"
+    },
+    "tls_and_security": {
+      "ssl_mode": "strict",
+      "min_tls_version": "1.2",
+      "tls_1_3": "on",
+      "always_use_https": "on",
+      "automatic_https_rewrites": "on",
+      "hsts_max_age_seconds": 31536000,
+      "hsts_include_subdomains": true,
+      "security_level": "medium",
+      "js_detection_preserved": true,
+      "csp_preserved": true,
+      "headers_manifest": "_headers"
+    },
+    "workflow": ".github/workflows/cloudflare-pages-deploy.yml",
+    "rollback_script": "scripts/production_rollback.py",
+    "exact_commit_manifest": "release.json"
+  },
+  "source_adapter": {
+    "id": "github-www-aifreedomtrust-com",
+    "provider": "github",
+    "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+    "plan": "Free",
+    "paid_service": false,
+    "replaceable": true,
+    "sovereign_control_plane": false,
+    "required_status_checks": [
+      "validate",
+      "acceptance",
+      "Build and stage release"
+    ],
+    "pre_deploy_tests": [
+      "python3 -m unittest discover -s tests -p 'test_*.py' -v",
+      "node --test tests/cinematic-entry.test.mjs",
+      "python3 scripts/validate_static_site.py",
+      "python3 scripts/generate_sitemap.py --check",
+      "python3 scripts/check_published_site.py"
+    ]
+  },
+  "authorization_and_receipts": {
+    "authority_model": "monolithic0de-compatible",
+    "mandatory_lease_seconds": 600,
+    "receipt_schema": "aift.cloudflare-verification-receipt/v1",
+    "receipt_script": "scripts/cloudflare_verification_receipt.py",
+    "supported_signature_modes": [
+      "ed25519",
+      "github-oidc-sha256-attestation"
+    ],
+    "independent_acceptance_ledger": "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82"
+  },
+  "portability_contract": {
+    "staging_script": "scripts/stage_public_site.py",
+    "staged_output_dir": "_site",
+    "release_manifest_schema": "aift.release/1",
+    "cloudflare_runtime_bindings_used": [],
+    "cloudflare_pages_functions_used": false,
+    "rewrite_free_migration": true,
+    "migration_steps": [
+      "Run python3 scripts/stage_public_site.py --out _site",
+      "Stamp exact commit manifest with python3 scripts/stamp_release.py --site _site --commit <sha> --ref main",
+      "Verify staged artifact with python3 scripts/verify_release_artifact.py --site _site --expected-commit <sha>",
+      "Serve _site/ from any static HTTP/TLS host enforcing _headers security and cache rules",
+      "Verify served origin with python3 scripts/verify_production.py --site _site --expected-commit <sha> --base <origin>"
+    ]
+  },
+  "preserved_cloudflare_resources": {
+    "pages_projects": [
+      {
+        "name": "aifreedomtrust",
+        "domains": [
+          "aifreedomtrust.pages.dev",
+          "aifreedomtrust.com",
+          "www.aifreedomtrust.com"
+        ],
+        "role": "public-portal"
+      },
+      {
+        "name": "mysterion",
+        "domains": [
+          "mysterion-9yy.pages.dev",
+          "mysterion.aifreedomtrust.com"
+        ],
+        "role": "mysterion-portal"
+      }
+    ],
+    "workers": [
+      "aift-federation-verifier",
+      "aift-mail",
+      "aift-mcp-gateway"
+    ],
+    "dns_zone": "aifreedomtrust.com"
+  }
+}
