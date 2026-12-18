@@ -138,8 +138,10 @@ test('Universal UXI controller is local-first, zero innerHTML, and avoids DOM-te
 
 test('Committed observatory evidence verifies with the registered public key and PNG hashes', () => {
   const receipt = JSON.parse(read('validation/living-home-uxi/acceptance-receipt.json'));
-  const publicKeyPem = read('validation/living-home-uxi/observatory-public-key.pem').trim();
+  const keyDoc = JSON.parse(read('validation/living-home-uxi/observatory-signing-public-key.json'));
+  const publicKeyPem = keyDoc.publicKeyPem.trim();
   const manifest = JSON.parse(read('validation/living-home-uxi/site-manifest.json'));
+  assert.equal(keyDoc.keyFingerprintSha256, receipt.signer.keyFingerprintSha256);
   assert.equal(receipt.digitalSignature.publicKeyPem.trim(), publicKeyPem);
   assert.equal(receipt.commitSha, manifest.commitSha);
   assert.equal(receipt.manifestDigest, sha256File('validation/living-home-uxi/site-manifest.json'));
