@@ -1,0 +1,283 @@
+/* AIFT Universal UXI Design System (aift.universal.uxi.v1)
+   Transparent editorial surfaces, living Darkshift / Lightshift spectral atmospheres,
+   contemplative literature reader controls, and provenance drawer.
+   Builds on assets/living-spectrum/tokens.json and tree/tree.css without breaking existing pages. */
+
+:root,
+html[data-shift="dark"] {
+  --uxi-canvas: #03050a;
+  --uxi-surface: rgba(6, 10, 18, 0.42);
+  --uxi-surface-elevated: rgba(8, 13, 24, 0.64);
+  --uxi-surface-header: rgba(4, 7, 14, 0.72);
+  --uxi-surface-drawer: rgba(6, 10, 19, 0.95);
+  --uxi-hairline: rgba(224, 234, 255, 0.14);
+  --uxi-hairline-strong: rgba(224, 234, 255, 0.28);
+  --uxi-ink: #f3f6ff;
+  --uxi-ink-secondary: #d3dcf2;
+  --uxi-ink-muted: #a4b1ce;
+  --uxi-accent: #62ed96;
+  --uxi-accent-on: #031109;
+  --uxi-focus: #62ed96;
+  --uxi-spectral-glow: rgba(0, 200, 83, 0.16);
+  --uxi-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --uxi-text: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --uxi-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", monospace;
+  --uxi-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  color-scheme: dark;
+}
+
+html[data-shift="light"] {
+  --uxi-canvas: #f7f5f0;
+  --uxi-surface: rgba(255, 255, 255, 0.56);
+  --uxi-surface-elevated: rgba(255, 255, 255, 0.78);
+  --uxi-surface-header: rgba(248, 247, 243, 0.80);
+  --uxi-surface-drawer: rgba(252, 251, 248, 0.97);
+  --uxi-hairline: rgba(18, 25, 42, 0.13);
+  --uxi-hairline-strong: rgba(18, 25, 42, 0.28);
+  --uxi-ink: #121723;
+  --uxi-ink-secondary: #263147;
+  --uxi-ink-muted: #4a5772;
+  --uxi-accent: #0b6b3a;
+  --uxi-accent-on: #ffffff;
+  --uxi-focus: #0b6b3a;
+  --uxi-spectral-glow: rgba(11, 107, 58, 0.11);
+  color-scheme: light;
+}
+
+/* Spectral ambient resonance when a visitor selects a living phase */
+html[data-spectral-focus="blackshift"] { --uxi-spectral-glow: rgba(90, 59, 224, 0.14); }
+html[data-spectral-focus="redshift"]   { --uxi-spectral-glow: rgba(224, 33, 63, 0.18); }
+html[data-spectral-focus="greenshift"] { --uxi-spectral-glow: rgba(0, 200, 83, 0.18); }
+html[data-spectral-focus="blueshift"]  { --uxi-spectral-glow: rgba(47, 107, 255, 0.18); }
+html[data-spectral-focus="violet"]     { --uxi-spectral-glow: rgba(161, 43, 240, 0.18); }
+html[data-spectral-focus="whiteshift"] { --uxi-spectral-glow: rgba(245, 248, 255, 0.14); }
+
+/* Lightshift spectral atmosphere for the Living Home */
+html[data-shift="light"] body.home {
+  color: var(--uxi-ink);
+  background-color: var(--uxi-canvas);
+  background-image:
+    radial-gradient(ellipse 90% 42% at 50% 4%, rgba(161, 43, 240, 0.14), transparent 64%),
+    radial-gradient(ellipse 70% 35% at 80% 18%, rgba(47, 107, 255, 0.12), transparent 62%),
+    radial-gradient(ellipse 85% 40% at 32% 44%, rgba(0, 200, 83, 0.12), transparent 66%),
+    radial-gradient(ellipse 75% 36% at 68% 74%, rgba(245, 183, 0, 0.11), transparent 64%),
+    radial-gradient(ellipse 85% 34% at 50% 96%, rgba(224, 33, 63, 0.11), transparent 66%),
+    linear-gradient(180deg, #faf8ff 0%, #f5f8ff 24%, #f4faf6 52%, #fcf8f0 78%, #f8f2f2 100%);
+  --ink: var(--uxi-ink);
+  --muted: var(--uxi-ink-muted);
+  --panel: var(--uxi-surface);
+  --line: var(--uxi-hairline);
+  --focus: var(--uxi-focus);
+}
+
+/* Darkshift editorial transparency refinement */
+html[data-shift="dark"] body.home {
+  --ink: var(--uxi-ink);
+  --muted: var(--uxi-ink-muted);
+  --panel: var(--uxi-surface);
+  --line: var(--uxi-hairline);
+  --focus: var(--uxi-focus);
+}
+
+/* Lightshift keeps the hero Tree crisp and legible on light paper by giving the
+   Tree artwork a subtle obsidian sanctuary vignette that dissolves gently into light. */
+html[data-shift="light"] .home-hero__tree {
+  border-radius: 0;
+  background: radial-gradient(ellipse 52% 50% at 50% 49%, rgba(8, 12, 24, 0.94) 0%, rgba(12, 18, 34, 0.82) 48%, rgba(18, 26, 46, 0.18) 72%, transparent 88%);
+  padding: 0;
+}
+
+html[data-shift="light"] .home-hero__tree figcaption a,
+html[data-shift="light"] .home-hero__tree .tree-motion {
+  color: var(--uxi-ink);
+  background: var(--uxi-surface-elevated);
+  border: 1px solid var(--uxi-hairline-strong);
+  border-radius: 999px;
+  padding: 0 14px;
+}
+
+/* Shift & Reader Utility Controls */
+.uxi-shift-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--uxi-hairline-strong);
+  background: var(--uxi-surface);
+  color: var(--uxi-ink);
+  font: 500 13.5px/1 var(--uxi-text);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 180ms var(--uxi-ease), background-color 180ms var(--uxi-ease), transform 180ms var(--uxi-ease);
+}
+
+.uxi-shift-toggle:hover {
+  border-color: var(--uxi-accent);
+}
+
+.uxi-shift-toggle__orb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: conic-gradient(from 180deg, #e0213f, #f5b700, #00c853, #2f6bff, #a12bf0, #f5f8ff, #e0213f);
+  flex: none;
+}
+
+/* Reader typography scale & contemplative pacing */
+html[data-reading-scale="large"] .living-word__excerpt,
+html[data-reading-scale="large"] .heart-pillars p,
+html[data-reading-scale="large"] .act-intro p {
+  font-size: 18.5px;
+  line-height: 1.82;
+}
+
+html[data-contemplative="true"] .living-word__excerpt {
+  max-width: 58ch;
+  line-height: 1.95;
+  letter-spacing: 0.012em;
+}
+
+/* Source Provenance Drawer (accessible, non-blocking, local-first) */
+.uxi-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(2, 4, 10, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.uxi-drawer-backdrop[hidden],
+.uxi-drawer[hidden] {
+  display: none;
+}
+
+.uxi-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  width: min(460px, 94vw);
+  background: var(--uxi-surface-drawer);
+  color: var(--uxi-ink);
+  border-left: 1px solid var(--uxi-hairline-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 24px 24px 36px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.uxi-drawer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--uxi-hairline);
+}
+
+.uxi-drawer__kicker {
+  margin: 0 0 4px;
+  font: 600 12px/1.3 var(--uxi-text);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--uxi-accent);
+}
+
+.uxi-drawer__title {
+  margin: 0;
+  font: 500 22px/1.2 var(--uxi-display);
+  color: var(--uxi-ink);
+}
+
+.uxi-drawer__close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--uxi-hairline-strong);
+  background: transparent;
+  color: var(--uxi-ink);
+  font: 500 14px/1 var(--uxi-text);
+  cursor: pointer;
+  padding: 0 12px;
+}
+
+.uxi-drawer__close:hover {
+  border-color: var(--uxi-accent);
+}
+
+.uxi-drawer__meta {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--uxi-hairline);
+  border-bottom: 1px solid var(--uxi-hairline);
+  font-size: 14px;
+}
+
+.uxi-drawer__meta div {
+  display: grid;
+  gap: 3px;
+}
+
+.uxi-drawer__meta dt {
+  font: 600 12px/1.3 var(--uxi-text);
+  color: var(--uxi-ink-muted);
+}
+
+.uxi-drawer__meta dd {
+  margin: 0;
+  color: var(--uxi-ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.uxi-drawer__meta code {
+  font-family: var(--uxi-mono);
+  font-size: 12.5px;
+}
+
+.uxi-drawer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.uxi-drawer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--uxi-hairline-strong);
+  color: var(--uxi-ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.uxi-drawer__links a.is-primary {
+  background: var(--uxi-accent);
+  color: var(--uxi-accent-on);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uxi-shift-toggle,
+  .uxi-drawer {
+    transition: none;
+  }
+}
+
+html[data-calm] .uxi-shift-toggle,
+html[data-calm] .uxi-drawer {
+  transition: none;
+}

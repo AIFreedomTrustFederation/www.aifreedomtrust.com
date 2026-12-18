@@ -1,0 +1,164 @@
+{
+  "contract": "aift.universal.uxi.v1",
+  "version": "1.0.0",
+  "status": "implemented-candidate",
+  "extends": [
+    "assets/living-spectrum/tokens.json",
+    "assets/living-spectrum/federation.json"
+  ],
+  "canonicalOwner": "AIFreedomTrustFederation/www.aifreedomtrust.com/assets/living-spectrum/",
+  "philosophy": {
+    "openingStatement": "The Internet of Living Relationships",
+    "subtitle": "Where intelligence extends our reach, life remains sovereign, and humanity remains the author.",
+    "invariant": "The whole exists in every part as structure, not as surveillance.",
+    "spectralMeanings": {
+      "blackshift": "Ground of potential, depth, rest, and sovereign identity threshold",
+      "redshift": "Memory of the past, roots, foundation, and verifiable provenance",
+      "orangeshift": "Generative formation, Booksmith AI, and creative craft",
+      "yellowshift": "Intention in motion, stewardship, and clear communication",
+      "greenshift": "Living present, regenerative circulation, Biozoe, and equilibrium",
+      "blueshift": "Emergence of the future, discovery, and Mysterion Cortex knowledge",
+      "violet": "Transitional harmonic expression bridging discovery and luminous unity",
+      "whiteshift": "Luminous integration, coherence of the whole, and DreamWeaver"
+    }
+  },
+  "shifts": {
+    "storageKey": "aift.uxi.shift",
+    "queryParam": "shift",
+    "default": "dark",
+    "modes": {
+      "dark": {
+        "name": "Darkshift",
+        "description": "Deep obsidian sanctuary with luminous spectral atmosphere and transparent dark editorial glass.",
+        "tokens": {
+          "canvas": "#03050a",
+          "surface": "rgba(6, 10, 18, 0.44)",
+          "surfaceElevated": "rgba(8, 13, 24, 0.66)",
+          "surfaceDrawer": "rgba(7, 11, 20, 0.94)",
+          "hairline": "rgba(224, 234, 255, 0.14)",
+          "hairlineStrong": "rgba(224, 234, 255, 0.28)",
+          "ink": "#f3f6ff",
+          "inkSecondary": "#d3dcf2",
+          "inkMuted": "#a4b1ce",
+          "accent": "#62ed96",
+          "accentOn": "#031109",
+          "focus": "#62ed96",
+          "contrastMinRatio": 4.5
+        }
+      },
+      "light": {
+        "name": "Lightshift",
+        "description": "Luminous alabaster sanctuary infused with soft spectral atmosphere and frosted white editorial glass.",
+        "tokens": {
+          "canvas": "#f7f6f2",
+          "surface": "rgba(255, 255, 255, 0.56)",
+          "surfaceElevated": "rgba(255, 255, 255, 0.80)",
+          "surfaceDrawer": "rgba(252, 251, 248, 0.96)",
+          "hairline": "rgba(20, 28, 46, 0.13)",
+          "hairlineStrong": "rgba(20, 28, 46, 0.26)",
+          "ink": "#121723",
+          "inkSecondary": "#263147",
+          "inkMuted": "#4a5772",
+          "accent": "#0d6b3b",
+          "accentOn": "#ffffff",
+          "focus": "#0d6b3b",
+          "contrastMinRatio": 4.5
+        }
+      }
+    }
+  },
+  "typography": {
+    "display": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+    "body": "system-ui, -apple-system, \"Segoe UI\", \"Noto Sans\", sans-serif",
+    "mono": "ui-monospace, \"SF Mono\", \"Cascadia Mono\", \"Roboto Mono\", monospace",
+    "readingMeasureCh": 66,
+    "heroScale": "clamp(2.35rem, 5.4vw, 4.1rem)",
+    "sectionScale": "clamp(1.5rem, 2.7vw, 2.15rem)"
+  },
+  "navigation": {
+    "destinations": [
+      { "id": "vision", "label": "Vision", "href": "vision/index.html", "phase": "redshift" },
+      { "id": "tree", "label": "The Tree", "href": "tree/index.html", "phase": "greenshift" },
+      { "id": "library", "label": "Library", "href": "library/index.html", "phase": "blueshift" },
+      { "id": "booksmith", "label": "Booksmith AI", "href": "booksmith/index.html", "phase": "orangeshift" },
+      { "id": "explore", "label": "Explore", "href": "explore/index.html", "phase": "violet" }
+    ],
+    "identity": {
+      "entryHref": "login.html",
+      "returnParam": "return",
+      "phase": "blackshift",
+      "standard": "Federation Identity Center (OIDC/PKCE; no parallel auth)"
+    },
+    "mobileStickyMaxViewportFraction": 0.15
+  },
+  "acts": [
+    { "number": 1, "id": "living-threshold", "title": "The Living Threshold", "phase": "greenshift" },
+    { "number": 2, "id": "three-doors", "title": "Three Doors into the Living Whole", "phase": "whiteshift" },
+    { "number": 3, "id": "umbrella", "title": "The Heart of the Federation", "phase": "redshift" },
+    { "number": 4, "id": "living-fruits", "title": "The Living Fruits", "phase": "blueshift" },
+    { "number": 5, "id": "living-word", "title": "The Living Word", "phase": "orangeshift" },
+    { "number": 6, "id": "living-roots", "title": "The Living Roots", "phase": "blackshift" }
+  ],
+  "portals": [
+    {
+      "id": "aifreedomtrust-web",
+      "name": "aifreedomtrust.com",
+      "role": "Public Living Threshold & Federation Sanctuary",
+      "url": "https://aifreedomtrust.com/",
+      "status": "live",
+      "phase": "greenshift"
+    },
+    {
+      "id": "mysterion-cortex",
+      "name": "Mysterion Cortex",
+      "role": "Interactive Intelligence, Living Genome & DreamWeaver Workspace",
+      "url": "https://mysterion.aifreedomtrust.com/",
+      "installUrl": "https://mysterion.aifreedomtrust.com/?intent=install",
+      "dreamWeaverUrl": "https://mysterion.aifreedomtrust.com/#dreamweaver",
+      "status": "live",
+      "distribution": "Installable Web App (PWA where supported); native OS binaries not yet released",
+      "phase": "blueshift"
+    },
+    {
+      "id": "booksmith-ai",
+      "name": "Booksmith AI",
+      "role": "Sovereign Six-Stage Living Publication Studio",
+      "url": "booksmith/index.html",
+      "hostedUrl": "https://booksmith.aifreedomtrust.com/",
+      "status": "preview",
+      "stages": ["Import", "Develop", "Illustrate", "Design", "Review", "Publish"],
+      "boundaryNote": "Hosted drafting is open as a public preview; AI image generation is not yet available on the hosted portal.",
+      "phase": "orangeshift"
+    },
+    {
+      "id": "biozoe",
+      "name": "Biozoe",
+      "role": "Regenerative Living Economy & Circleunchain Stewardship",
+      "url": "biozoe/index.html",
+      "status": "preview",
+      "boundaryNote": "Research and emerging applications; device installation planned.",
+      "phase": "greenshift"
+    },
+    {
+      "id": "aetherion",
+      "name": "Aetherion",
+      "role": "Post-Quantum Sovereign Network, Trust Architecture & Multimodal Stewardship",
+      "url": "tree/aetherion.html",
+      "status": "planned",
+      "boundaryNote": "Doctrine, Flight Paper, and active research architecture; not yet a working companion.",
+      "phase": "violet"
+    }
+  ],
+  "accessibility": {
+    "wcagTarget": "AA",
+    "minTouchTargetPx": 44,
+    "reducedMotion": "prefers-reduced-motion: reduce and html[data-calm] halt all circulation and transitions",
+    "keyboard": "Skip link, visible focus rings, Escape closes drawers and dialogs"
+  },
+  "performanceBudgets": {
+    "maxHorizontalOverflowPx": 2,
+    "maxDomNodesHomepage": 900,
+    "maxLoadTimeMsLocal": 4000,
+    "maxJsHeapMb": 120
+  }
+}
