@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { contrastRatio } from '../assets/living-spectrum/spectrum.mjs';
+import { generateKeyPairSync } from 'node:crypto';
 import { signObservatoryReceipt, verifyObservatoryReceipt } from '../scripts/visual-observatory.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -105,8 +106,9 @@ test('homepage implements all Six Acts, preserves all four original Atlas headin
 
 test('Act I presents the Living Threshold statement and honest app/game availability', () => {
   assert.ok(html.includes('The Internet of Living Relationships'));
-  assert.ok(html.includes('Download the App'));
-  assert.ok(html.includes('Download the Game'));
+  assert.ok(html.includes('Install the Web App'));
+  assert.ok(html.includes('Open DreamWeaver'));
+  assert.doesNotMatch(html, /Download the (App|Game)/, 'Download labels must not imply native binaries that are not published');
   assert.match(html, /Native desktop and Android binaries are in development and not yet published/);
   assert.match(html, /The whole exists in every part as structure, not as surveillance\./);
 });
@@ -134,17 +136,51 @@ test('Universal UXI controller is local-first, zero innerHTML, and avoids DOM-te
   assert.ok(existsSync(new URL('docs/UNIVERSAL_UXI_ARCHITECTURE.md', root)));
 });
 
-test('Visual Observatory distinguishes SHA-256 content digest from Ed25519 digital signature and rejects tampered receipts', () => {
+test('Visual Observatory uses a persistent Ed25519 signer, binds exact revisions, and rejects tampered receipts', () => {
+  const { privateKey } = generateKeyPairSync('ed25519');
+  const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   const sample = { schemaVersion: 'test', passed: true, captures: [] };
-  const signed = signObservatoryReceipt(sample);
+  const signed = signObservatoryReceipt(sample, privatePem, {
+    requirePersistentKey: true,
+    commitSha: 'abc123',
+    targetUrl: 'https://example.test/',
+    manifestDigest: 'deadbeef',
+  });
   assert.equal(signed.contentDigest.algorithm, 'SHA-256');
   assert.equal(signed.contentDigest.isDigitalSignature, false);
   assert.equal(signed.digitalSignature.algorithm, 'Ed25519');
-  assert.equal(verifyObservatoryReceipt(signed).ok, true);
+  assert.equal(signed.signer.keyCustody, 'configured-custodian-key');
+  assert.equal(signed.commitSha, 'abc123');
+  assert.equal(signed.targetUrl, 'https://example.test/');
+  assert.equal(signed.manifestDigest, 'deadbeef');
+  assert.equal(verifyObservatoryReceipt(signed, {
+    expectedCommitSha: 'abc123',
+    expectedTargetUrl: 'https://example.test/',
+    expectedManifestDigest: 'deadbeef',
+    requirePersistentKey: true,
+  }).ok, true);
 
   const tampered = { ...signed, passed: false };
   const tamperedCheck = verifyObservatoryReceipt(tampered);
   assert.equal(tamperedCheck.ok, false);
   assert.equal(tamperedCheck.digestValid, false);
   assert.equal(tamperedCheck.signatureValid, false);
+
+  const rebounded = { ...signed, commitSha: 'def456' };
+  const reboundCheck = verifyObservatoryReceipt(rebounded, {
+    expectedCommitSha: 'abc123',
+    requirePersistentKey: true,
+  });
+  assert.equal(reboundCheck.ok, false);
+  assert.equal(reboundCheck.bindingValid, false);
+
+  const ephemeral = signObservatoryReceipt(sample);
+  assert.equal(ephemeral.signer.keyCustody, 'ephemeral-test-key');
+  const ephemeralCheck = verifyObservatoryReceipt(ephemeral, { requirePersistentKey: true });
+  assert.equal(ephemeralCheck.ok, false);
+  assert.equal(ephemeralCheck.persistentKey, false);
+  assert.throws(
+    () => signObservatoryReceipt(sample, '', { requirePersistentKey: true }),
+    /Persistent Ed25519 signer required/,
+  );
 });

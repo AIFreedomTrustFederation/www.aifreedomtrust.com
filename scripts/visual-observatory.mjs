@@ -50,12 +50,20 @@ export const TRANSPARENCY_SELECTORS = Object.freeze([
 function parseArgs(argv) {
   const opts = {
     url: 'http://127.0.0.1:4182',
+    targetUrl: '',
+    commit: '',
+    manifest: '',
+    allowEphemeral: false,
     outDir: path.resolve(process.cwd(), 'validation/living-home-uxi/after'),
     beforePath: '',
     receiptPath: path.resolve(process.cwd(), 'validation/living-home-uxi/acceptance-receipt.json'),
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--url' && argv[i + 1]) opts.url = argv[++i].replace(/\/+$/, '');
+    else if (argv[i] === '--target-url' && argv[i + 1]) opts.targetUrl = argv[++i].replace(/\/+$/, '');
+    else if (argv[i] === '--commit' && argv[i + 1]) opts.commit = argv[++i];
+    else if (argv[i] === '--manifest' && argv[i + 1]) opts.manifest = path.resolve(argv[++i]);
+    else if (argv[i] === '--allow-ephemeral') opts.allowEphemeral = true;
     else if (argv[i] === '--out' && argv[i + 1]) opts.outDir = path.resolve(argv[++i]);
     else if (argv[i] === '--before' && argv[i + 1]) opts.beforePath = path.resolve(argv[++i]);
     else if (argv[i] === '--receipt' && argv[i + 1]) opts.receiptPath = path.resolve(argv[++i]);
@@ -71,22 +79,34 @@ export function sha256String(str) {
   return crypto.createHash('sha256').update(str, 'utf8').digest('hex');
 }
 
+export function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
 export function canonicalJson(v) {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
   return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`).join(',')}}`;
 }
 
-export function signObservatoryReceipt(receiptBody, privateKeyPemOverride = '') {
-  const canonicalPayload = canonicalJson(receiptBody);
-  const contentSha256 = sha256String(canonicalPayload);
+export function signObservatoryReceipt(receiptBody, privateKeyPemOverride = '', options = {}) {
+  const {
+    requirePersistentKey = false,
+    commitSha = '',
+    targetUrl = '',
+    manifestDigest = '',
+    keyId = '',
+  } = options;
+  const envPem = privateKeyPemOverride || process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM || '';
+  const hasPersistentKey = envPem.includes('BEGIN PRIVATE KEY');
+  if (requirePersistentKey && !hasPersistentKey) {
+    throw new Error('Persistent Ed25519 signer required: set AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM or pass a private key override; ephemeral signing is not allowed for this receipt.');
+  }
 
   let privateKey;
   let publicKeyPem;
   let keyCustody;
-
-  const envPem = privateKeyPemOverride || process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM || '';
-  if (envPem.includes('BEGIN PRIVATE KEY')) {
+  if (hasPersistentKey) {
     privateKey = crypto.createPrivateKey(envPem);
     publicKeyPem = crypto.createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }).toString();
     keyCustody = 'configured-custodian-key';
@@ -94,15 +114,28 @@ export function signObservatoryReceipt(receiptBody, privateKeyPemOverride = '') 
     const pair = crypto.generateKeyPairSync('ed25519');
     privateKey = pair.privateKey;
     publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
-    keyCustody = 'ephemeral-session-key (binds receipt integrity to embedded public key; independent acceptance signing requires a separately provisioned custodian key)';
+    keyCustody = 'ephemeral-test-key';
   }
-
+  const publicKeyFingerprintSha256 = sha256String(publicKeyPem.trim());
+  const boundSignerKeyId = keyId || publicKeyFingerprintSha256.slice(0, 16);
+  const boundBody = {
+    ...receiptBody,
+    commitSha,
+    targetUrl: targetUrl || receiptBody.targetUrl || '',
+    ...(manifestDigest ? { manifestDigest } : {}),
+    signer: {
+      keyId: boundSignerKeyId,
+      keyCustody,
+      keyFingerprintSha256: publicKeyFingerprintSha256,
+    },
+  };
+  const canonicalPayload = canonicalJson(boundBody);
+  const contentSha256 = sha256String(canonicalPayload);
   const sigBuf = crypto.sign(null, Buffer.from(canonicalPayload, 'utf8'), privateKey);
   const signatureBase64 = sigBuf.toString('base64');
-  const publicKeyFingerprintSha256 = sha256String(publicKeyPem.trim());
 
   const receipt = {
-    ...receiptBody,
+    ...boundBody,
     contentDigest: {
       algorithm: 'SHA-256',
       hex: contentSha256,
@@ -114,24 +147,30 @@ export function signObservatoryReceipt(receiptBody, privateKeyPemOverride = '') 
       signatureBase64,
       publicKeyPem: publicKeyPem.trim(),
       publicKeyFingerprintSha256,
+      keyId: boundSignerKeyId,
       keyCustody,
     },
   };
 
-  const verification = verifyObservatoryReceipt(receipt);
+  const verification = verifyObservatoryReceipt(receipt, {
+    expectedCommitSha: commitSha,
+    expectedTargetUrl: boundBody.targetUrl,
+    expectedManifestDigest: manifestDigest,
+    requirePersistentKey,
+  });
   if (!verification.ok) {
     throw new Error(`Self-verification of Ed25519 receipt failed: ${verification.reason}`);
   }
   return receipt;
 }
 
-export function verifyObservatoryReceipt(receipt) {
+export function verifyObservatoryReceipt(receipt, expected = {}) {
   if (!receipt || typeof receipt !== 'object') {
-    return { ok: false, digestValid: false, signatureValid: false, reason: 'Receipt must be an object' };
+    return { ok: false, digestValid: false, signatureValid: false, bindingValid: false, reason: 'Receipt must be an object' };
   }
   const { contentDigest, digitalSignature, ...receiptBody } = receipt;
   if (!contentDigest?.hex || !digitalSignature?.signatureBase64 || !digitalSignature?.publicKeyPem) {
-    return { ok: false, digestValid: false, signatureValid: false, reason: 'Missing contentDigest or digitalSignature fields' };
+    return { ok: false, digestValid: false, signatureValid: false, bindingValid: false, reason: 'Missing contentDigest or digitalSignature fields' };
   }
   const canonicalPayload = canonicalJson(receiptBody);
   const expectedDigest = sha256String(canonicalPayload);
@@ -148,12 +187,40 @@ export function verifyObservatoryReceipt(receipt) {
   } catch {
     signatureValid = false;
   }
-  const ok = digestValid && signatureValid;
+  const signer = receiptBody.signer || {};
+  const actualFingerprint = sha256String(digitalSignature.publicKeyPem.trim());
+  const binding = {
+    commitSha: receiptBody.commitSha || '',
+    targetUrl: receiptBody.targetUrl || '',
+    manifestDigest: receiptBody.manifestDigest || '',
+    keyFingerprintSha256: signer.keyFingerprintSha256 || '',
+    keyId: signer.keyId || '',
+    keyCustody: signer.keyCustody || '',
+  };
+  const expectedCommit = expected.commitSha ?? expected.expectedCommitSha;
+  const expectedTarget = expected.targetUrl ?? expected.expectedTargetUrl;
+  const expectedManifest = expected.manifestDigest ?? expected.expectedManifestDigest;
+  const bindingValid = (!expectedCommit || binding.commitSha === expectedCommit)
+    && (!expectedTarget || binding.targetUrl === expectedTarget)
+    && (!expectedManifest || binding.manifestDigest === expectedManifest)
+    && (!expected.keyId || binding.keyId === expected.keyId)
+    && binding.keyFingerprintSha256 === actualFingerprint
+    && binding.keyId === digitalSignature.keyId
+    && binding.keyCustody === digitalSignature.keyCustody;
+  const persistentKey = binding.keyCustody === 'configured-custodian-key';
+  const requirePersistentKey = Boolean(expected.requirePersistentKey);
+  const ok = digestValid && signatureValid && bindingValid && (!requirePersistentKey || persistentKey);
   return {
     ok,
     digestValid,
     signatureValid,
-    reason: ok ? 'verified' : (!digestValid ? 'SHA-256 content digest mismatch' : 'Ed25519 signature verification failed'),
+    bindingValid,
+    persistentKey,
+    commitSha: binding.commitSha,
+    targetUrl: binding.targetUrl,
+    manifestDigest: binding.manifestDigest,
+    keyFingerprintSha256: binding.keyFingerprintSha256,
+    reason: ok ? 'verified' : (!digestValid ? 'SHA-256 content digest mismatch' : (!signatureValid ? 'Ed25519 signature verification failed' : (!bindingValid ? 'Revision/key binding mismatch' : 'Persistent signer required but not configured'))),
   };
 }
 
@@ -497,10 +564,17 @@ async function main() {
   }
   if (!interactiveAudit?.stillTreeLoaded) failures.push('Hero still Tree fallback image failed to load');
 
+  const targetUrl = opts.targetUrl || opts.url;
+  const manifestDigest = opts.manifest ? sha256File(opts.manifest) : '';
+  if (opts.manifest && !opts.commit) throw new Error('--manifest requires --commit for exact revision binding');
+  const localTarget = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/?$/.test(targetUrl);
+  const requirePersistentKey = !opts.allowEphemeral && (Boolean(opts.commit) || Boolean(opts.manifest) || Boolean(opts.targetUrl) || !localTarget);
   const receiptBody = {
     schemaVersion: 'aift.native-visual-observatory.receipt.v2',
     generatedAtIso: new Date().toISOString(),
-    targetUrl: opts.url,
+    targetUrl,
+    commitSha: opts.commit,
+    ...(manifestDigest ? { manifestDigest } : {}),
     executionRuntime: 'standalone-local-chromium (no GitHub Actions or Cloudflare dependency)',
     passed: failures.length === 0,
     failureCount: failures.length,
@@ -512,13 +586,20 @@ async function main() {
     captures,
   };
 
-  const signedReceipt = signObservatoryReceipt(receiptBody);
+  const signedReceipt = signObservatoryReceipt(receiptBody, '', {
+    requirePersistentKey,
+    commitSha: opts.commit,
+    targetUrl,
+    manifestDigest,
+  });
   fs.writeFileSync(opts.receiptPath, `${JSON.stringify(signedReceipt, null, 2)}\n`, 'utf8');
 
   console.log(`\n[observatory] Receipt written: ${opts.receiptPath}`);
   console.log(`[observatory] Content Digest (SHA-256, not a signature): ${signedReceipt.contentDigest.hex}`);
   console.log(`[observatory] Digital Signature (Ed25519): ${signedReceipt.digitalSignature.signatureBase64.slice(0, 32)}...`);
   console.log(`[observatory] Public Key Fingerprint: ${signedReceipt.digitalSignature.publicKeyFingerprintSha256.slice(0, 24)}...`);
+  console.log(`[observatory] Signer: ${signedReceipt.signer.keyId} (${signedReceipt.signer.keyCustody})`);
+  console.log(`[observatory] Revision: commit=${opts.commit || 'none'} target=${targetUrl}${manifestDigest ? ` manifest=sha256:${manifestDigest}` : ''}`);
   console.log(`[observatory] Result: ${signedReceipt.passed ? 'PASS' : 'FAIL'} (${captures.length} captures, ${failures.length} failures)`);
   if (!signedReceipt.passed) {
     console.error('[observatory] Failures:', failures);
