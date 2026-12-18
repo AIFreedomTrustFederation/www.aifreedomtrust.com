@@ -38,3 +38,14 @@ test('Mysterion Cortex is directly accessible from the homepage hero and applica
   assert.match(doors, /href="https:\/\/mysterion\.aifreedomtrust\.com\/"><strong>Mysterion Cortex<\/strong>/);
   assert.match(home, /href="https:\/\/mysterion\.aifreedomtrust\.com\/" data-fruit="mysterion-cortex"/);
 });
+
+test('download entrances precede covenant and Tree and distinguish app and game', () => {
+  const nav = home.match(/<nav class="home-downloads"[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(nav);
+  assert.ok(home.indexOf(nav) < home.indexOf('class="founder-ribbon"'));
+  assert.match(nav, /href="https:\/\/mysterion\.aifreedomtrust\.com\/\?install=1"/);
+  assert.match(nav, /href="https:\/\/mysterion\.aifreedomtrust\.com\/dreamweaver\?play=1&amp;install=1#awakening-canvas"/);
+  assert.match(nav, /Download the App/);
+  assert.match(nav, /Download the Game/);
+  assert.match(nav, /Native downloads are not yet offered/);
+});
