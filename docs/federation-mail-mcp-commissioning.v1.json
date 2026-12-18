@@ -1,0 +1,74 @@
+{
+  "schema": "aift.federation.mail-mcp-commissioning.v1",
+  "ledgerIssue": "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82",
+  "gmailResolutionPolicy": "explicitly_prohibited_native_federation_mail_required",
+  "reconciledHeads": {
+    "www": {
+      "repo": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+      "branch": "main",
+      "commit": "1d43a2ae9e981e39ed015b53fb1a88ed46bc3600",
+      "liveWorkerCommit": "9bf35b2d3b8b0a4fbc6468aea6b68ef95487367c"
+    },
+    "vpsMailBase": {
+      "repo": "AIFreedomTrustFederation/VPS",
+      "branch": "feat/federation-mail-s01-private-imap",
+      "pr": 78,
+      "commit": "343c1935e361d7520c89bb354603b9f73f36c2bf"
+    }
+  },
+  "capabilitySeparation": {
+    "coreMcp": {
+      "independentOfEmail": true,
+      "apps": [
+        "booksmith"
+      ],
+      "tools": 20,
+      "exports": [
+        "markdown",
+        "epub",
+        "docx",
+        "pdf"
+      ],
+      "optionalCoreOnlyDeployGate": "vars.MCP_CORE_ONLY_DEPLOY_ALLOWED == 'enabled' (workflow_dispatch only)"
+    },
+    "optionalEmail": {
+      "failClosed": true,
+      "requiresCommissionedFiamInboxForRoutineDeploys": true,
+      "precommissioningProbeCommand": "python3 scripts/fiam_inbox_ci.py probe",
+      "productionPreflightCommand": "python3 scripts/fiam_inbox_ci.py preflight",
+      "tlsVerification": "CERT_REQUIRED_WITH_HOSTNAME_CHECK"
+    }
+  },
+  "monolithic0deGovernance": {
+    "maxLeaseTtlSeconds": 600,
+    "exactRevisionBinding": true,
+    "signedReceiptAlgorithm": "ed25519",
+    "contentDigestDistinctFromSignature": true,
+    "independentNonAuthorAcceptanceRequiredForCommissioned": true
+  },
+  "maturityState": {
+    "localIsolatedAttachmentAndMimeVerified": true,
+    "publicMailHostProvisioned": false,
+    "publicDnsApplied": false,
+    "fiamServiceInboxCommissioned": false,
+    "productionReadbackVerified": false
+  },
+  "founderInterventionRequired": [
+    {
+      "id": "public_mail_host_and_ptr",
+      "summary": "Authorize public mail host for mail.aifreedomtrust.com with TCP 25/465/587/993 open and forward-confirmed PTR."
+    },
+    {
+      "id": "cloudflare_dns_cutover",
+      "summary": "Apply validated RFC 7489/8460/8461 DNS manifest (unproxied A/AAAA, MX priority 10, SPF, DKIM, _dmarc, _mta-sts, _smtp._tls)."
+    },
+    {
+      "id": "fiam_inbox_and_protected_secrets",
+      "summary": "Provision dedicated FIAM inbox + 6 acceptance addresses and populate protected GitHub environment & Cloudflare Worker secrets."
+    },
+    {
+      "id": "independent_production_acceptance",
+      "summary": "Complete hosted CI, live public SMTP/IMAPS Aetherion PDF/EPUB readback, and independent non-author acceptance in Issue #82."
+    }
+  ]
+}

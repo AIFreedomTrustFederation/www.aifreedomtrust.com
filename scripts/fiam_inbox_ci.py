@@ -3,10 +3,11 @@
 
 Credentials belong only in the existing protected environment. This bridge
 never prints mailbox addresses, passwords, raw logs, or browser screenshots.
-Its preflight is read-only and does not establish delivery acceptance.
-IMAP port is configurable via FIAM_INBOX_IMAP_PORT (default 993). TLS verification
-is never disabled.
+Its preflight and precommissioning probe are read-only and do not establish
+delivery acceptance. IMAP port is configurable via FIAM_INBOX_IMAP_PORT
+(default 993). TLS verification is never disabled.
 """
+
 import argparse
 import imaplib
 import json
@@ -27,6 +28,40 @@ ORIGINS = {
 }
 
 
+def parse_port(port_s):
+    port = int(port_s) if port_s else 993
+    if not 1 <= port <= 65535:
+        raise ValueError("invalid IMAP port")
+    return port
+
+
+def build_ssl_context(ca_file=None):
+    ca_path = (ca_file if ca_file is not None else os.environ.get("FIAM_INBOX_CA_FILE", "")).strip()
+    if ca_path:
+        path = Path(ca_path)
+        if not path.is_file():
+            raise ValueError("invalid CA bundle path")
+        ctx = ssl.create_default_context(cafile=str(path))
+    else:
+        ctx = ssl.create_default_context()
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    return ctx
+
+
+def probe_config():
+    """Read-only precommissioning probe configuration (never grants production acceptance)."""
+    host, user, password, port_s = (
+        os.environ.get(name, "") for name in (
+            "FIAM_INBOX_IMAP_HOST", "FIAM_INBOX_IMAP_USER",
+            "FIAM_INBOX_IMAP_PASSWORD", "FIAM_INBOX_IMAP_PORT")
+    )
+    port = parse_port(port_s)
+    if not host or not user or not password:
+        raise ValueError("mailbox configuration absent")
+    return host, user, password, port
+
+
 def config():
     if os.environ.get("FIAM_INBOX_COMMISSIONED") != "verified":
         raise ValueError("commissioning flag absent")
@@ -36,9 +71,7 @@ def config():
             "FIAM_INBOX_IMAP_PASSWORD", "FIAM_ACCEPTANCE_ADDRESSES",
             "FIAM_INBOX_IMAP_PORT")
     )
-    port = int(port_s) if port_s else 993
-    if not 1 <= port <= 65535:
-        raise ValueError("invalid IMAP port")
+    port = parse_port(port_s)
     addresses = [normalize_address(value) for value in pool.split(",") if value.strip()]
     if not host or not user or not password:
         raise ValueError("mailbox configuration absent")
@@ -48,10 +81,11 @@ def config():
     return host, user, password, port
 
 
-def preflight(host, user, password, port):
+def preflight(host, user, password, port, ca_file=None):
     # Read-only selection of the dedicated, operator-authorized mailbox.
-    # TLS verification remains enabled.
-    with imaplib.IMAP4_SSL(host, port, ssl_context=ssl.create_default_context(), timeout=15) as client:
+    # TLS verification remains strictly enabled (CERT_REQUIRED + check_hostname).
+    ctx = build_ssl_context(ca_file=ca_file)
+    with imaplib.IMAP4_SSL(host, port, ssl_context=ctx, timeout=15) as client:
         client.login(user, password)
         require_uidplus(client)
         status, _ = client.select("INBOX", readonly=True)
@@ -101,13 +135,18 @@ def verified_receipt(raw, sha):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("preflight", "run"))
+    parser.add_argument("action", choices=("probe", "preflight", "run"))
     parser.add_argument("--base")
     parser.add_argument("--expect-commit")
     parser.add_argument("--workdir")
     parser.add_argument("--out-dir")
     args = parser.parse_args()
     try:
+        if args.action == "probe":
+            host, user, password, port = probe_config()
+            preflight(host, user, password, port)
+            print("Precommissioning read-only IMAP TLS/UIDPLUS probe passed; NOT production delivery acceptance.")
+            return 0
         host, user, password, port = config()
         if args.action == "preflight":
             preflight(host, user, password, port)

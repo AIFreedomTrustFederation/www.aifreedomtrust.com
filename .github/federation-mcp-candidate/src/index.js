@@ -32,6 +32,7 @@ import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCo
 import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
+import { describeEmailCapability } from './email.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
 import { TOOL_NAMES, findTool, executeTool } from './tools.mjs';
@@ -161,6 +162,18 @@ async function route(request, env) {
       email: { verification: 'single-use-link', recovery: 'verified-email-link', delivery: emailSender.configured ? 'configured' : 'not_configured', destinationGate: env.EMAIL_DESTINATION_GATE === 'cloudflare' ? 'cloudflare-verified' : 'none' },
       identity: { turnstile: turnstilePublic(env).state },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
+      capabilities: {
+        coreMcp: {
+          status: 'active',
+          independentOfEmail: true,
+          transport: 'streamable-http',
+          apps: [...MCP_APPS],
+          tools: TOOL_NAMES.length,
+          exports: ['markdown', 'epub', 'docx', 'pdf'],
+          aetherionHosted: hostedStatus(env).available,
+        },
+        optionalEmail: describeEmailCapability(emailSender, env),
+      },
     });
   }
 

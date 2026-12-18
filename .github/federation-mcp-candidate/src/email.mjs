@@ -204,3 +204,18 @@ export function resetLink(baseUrl, token) {
 export function emailChangeLink(baseUrl, token) {
   return `${stripTrailingSlashes(String(baseUrl))}/login#confirm-email=${encodeURIComponent(token)}`;
 }
+// Structured capability descriptor keeping core MCP independent of optional
+// email commissioning while preserving fail-closed enforcement for all email routes.
+export function describeEmailCapability(emailSender, env = {}) {
+  const configured = Boolean(emailSender && emailSender.configured);
+  const attemptedConfig = Boolean(env.EMAIL_WEBHOOK_URL || env.EMAIL_DESTINATION_GATE === 'cloudflare');
+  const status = configured ? 'configured' : (attemptedConfig ? 'misconfigured' : 'uncommissioned');
+  return {
+    capability: 'optional_email',
+    status,
+    failClosed: true,
+    deliveryMode: configured ? 'federation_webhook' : 'disabled_fail_closed',
+    destinationGate: env.EMAIL_DESTINATION_GATE === 'cloudflare' ? 'cloudflare-verified' : 'none',
+    operations: ['register_verification', 'resend_verification', 'forgot_password', 'email_change'],
+  };
+}
