@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { contrastRatio } from '../assets/living-spectrum/spectrum.mjs';
 import { generateKeyPairSync } from 'node:crypto';
-import { signObservatoryReceipt, verifyObservatoryReceipt } from '../scripts/visual-observatory.mjs';
+import { sha256File, signObservatoryReceipt, verifyObservatoryReceipt } from '../scripts/visual-observatory.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -136,6 +136,33 @@ test('Universal UXI controller is local-first, zero innerHTML, and avoids DOM-te
   assert.ok(existsSync(new URL('docs/UNIVERSAL_UXI_ARCHITECTURE.md', root)));
 });
 
+test('Committed observatory evidence verifies with the registered public key and PNG hashes', () => {
+  const receipt = JSON.parse(read('validation/living-home-uxi/acceptance-receipt.json'));
+  const publicKeyPem = read('validation/living-home-uxi/observatory-public-key.pem').trim();
+  const manifest = JSON.parse(read('validation/living-home-uxi/site-manifest.json'));
+  assert.equal(receipt.digitalSignature.publicKeyPem.trim(), publicKeyPem);
+  assert.equal(receipt.commitSha, manifest.commitSha);
+  assert.equal(receipt.manifestDigest, sha256File('validation/living-home-uxi/site-manifest.json'));
+  assert.equal(receipt.passed, true);
+  assert.equal(receipt.failureCount, 0);
+  assert.equal(receipt.captures.length, 8);
+  assert.equal(receipt.signer.keyCustody, 'configured-custodian-key');
+  const expectations = {
+    expectedCommitSha: receipt.commitSha,
+    expectedTargetUrl: receipt.targetUrl,
+    expectedManifestDigest: receipt.manifestDigest,
+    requirePersistentKey: true,
+  };
+  assert.equal(verifyObservatoryReceipt(receipt, expectations).ok, true);
+  const withRegisteredKey = { ...receipt, digitalSignature: { ...receipt.digitalSignature, publicKeyPem } };
+  assert.equal(verifyObservatoryReceipt(withRegisteredKey, expectations).ok, true);
+  for (const capture of receipt.captures) {
+    const png = `validation/living-home-uxi/after/${capture.id}.png`;
+    assert.ok(existsSync(new URL(png, root)), png);
+    assert.equal(sha256File(png), capture.sha256, `${png} must match its receipt digest`);
+  }
+});
+
 test('Visual Observatory uses a persistent Ed25519 signer, binds exact revisions, and rejects tampered receipts', () => {
   const { privateKey } = generateKeyPairSync('ed25519');
   const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -174,13 +201,19 @@ test('Visual Observatory uses a persistent Ed25519 signer, binds exact revisions
   assert.equal(reboundCheck.ok, false);
   assert.equal(reboundCheck.bindingValid, false);
 
-  const ephemeral = signObservatoryReceipt(sample);
-  assert.equal(ephemeral.signer.keyCustody, 'ephemeral-test-key');
-  const ephemeralCheck = verifyObservatoryReceipt(ephemeral, { requirePersistentKey: true });
-  assert.equal(ephemeralCheck.ok, false);
-  assert.equal(ephemeralCheck.persistentKey, false);
-  assert.throws(
-    () => signObservatoryReceipt(sample, '', { requirePersistentKey: true }),
-    /Persistent Ed25519 signer required/,
-  );
+  const savedKey = process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM;
+  delete process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM;
+  try {
+    const ephemeral = signObservatoryReceipt(sample);
+    assert.equal(ephemeral.signer.keyCustody, 'ephemeral-test-key');
+    const ephemeralCheck = verifyObservatoryReceipt(ephemeral, { requirePersistentKey: true });
+    assert.equal(ephemeralCheck.ok, false);
+    assert.equal(ephemeralCheck.persistentKey, false);
+    assert.throws(
+      () => signObservatoryReceipt(sample, '', { requirePersistentKey: true }),
+      /Persistent Ed25519 signer required/,
+    );
+  } finally {
+    if (savedKey !== undefined) process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM = savedKey;
+  }
 });
