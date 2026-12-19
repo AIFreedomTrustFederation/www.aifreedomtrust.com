@@ -199,5 +199,145 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(code, 1)
 
 
+
+    def test_mandatory_ten_minute_lease_and_expiry_rejection(self) -> None:
+        out = self.root / "lease-preview.json"
+        # Non-600s TTL must be rejected.
+        bad_code = self.run_cli(
+            "generate", "--mode", "preview", "--evidence", str(self.evidence_path),
+            "--site", str(self.site), "--deployment-id", "dep-lease",
+            "--deployment-url", "https://preview.example", "--lease-ttl", "300",
+            "--out", str(out),
+        )
+        self.assertEqual(bad_code, 1)
+
+        # Default 600s lease succeeds and passes --enforce-lease.
+        self.assertEqual(self.run_cli(
+            "generate", "--mode", "preview", "--evidence", str(self.evidence_path),
+            "--site", str(self.site), "--deployment-id", "dep-lease",
+            "--deployment-url", "https://preview.example", "--out", str(out),
+        ), 0)
+        receipt = json.loads(out.read_text())
+        lease = receipt["authorization"]["lease"]
+        self.assertEqual(lease["ttl_seconds"], 600)
+        self.assertEqual(receipt["authorization"]["authority"], "monolithic0de-compatible")
+
+        self.assertEqual(self.run_cli(
+            "verify", "--mode", "preview", "--receipt", str(out),
+            "--evidence", str(self.evidence_path), "--site", str(self.site),
+            "--expected-commit", COMMIT, "--require-deployment-id", "--enforce-lease",
+        ), 0)
+
+        # Expired lease must fail closed when --enforce-lease is set.
+        receipt["authorization"]["lease"]["issued_at"] = "2020-01-01T00:00:00Z"
+        receipt["authorization"]["lease"]["expires_at"] = "2020-01-01T00:10:00Z"
+        receipt["authorization"]["lease"]["lease_id"] = receipt_module.compute_lease_id(
+            authority="monolithic0de-compatible",
+            commit=COMMIT,
+            mode="preview",
+            run_id=(receipt.get("github") or {}).get("run_id"),
+            issued_at="2020-01-01T00:00:00Z",
+            expires_at="2020-01-01T00:10:00Z",
+            ttl_seconds=600,
+        )
+        receipt["receipt_id"] = receipt_module.receipt_id(receipt)
+        expired_path = self.root / "expired.json"
+        expired_path.write_text(json.dumps(receipt), encoding="utf-8")
+        self.assertEqual(self.run_cli(
+            "verify", "--mode", "preview", "--receipt", str(expired_path),
+            "--evidence", str(self.evidence_path), "--site", str(self.site),
+            "--expected-commit", COMMIT, "--require-deployment-id", "--enforce-lease",
+        ), 1)
+
+    def test_ed25519_signed_receipt_roundtrip_and_tamper_rejection(self) -> None:
+        import subprocess
+        priv = self.root / "ed25519.key"
+        pub = self.root / "ed25519.pub"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        out = self.root / "signed-preview.json"
+        self.assertEqual(self.run_cli(
+            "generate", "--mode", "preview", "--evidence", str(self.evidence_path),
+            "--site", str(self.site), "--deployment-id", "dep-signed",
+            "--deployment-url", "https://preview.example",
+            "--sign-key-file", str(priv), "--out", str(out),
+        ), 0)
+        receipt = json.loads(out.read_text())
+        self.assertEqual(receipt["signature"]["mode"], "ed25519")
+        self.assertEqual(self.run_cli(
+            "verify", "--mode", "preview", "--receipt", str(out),
+            "--evidence", str(self.evidence_path), "--site", str(self.site),
+            "--expected-commit", COMMIT, "--require-deployment-id",
+            "--enforce-lease", "--verify-pubkey", str(pub),
+        ), 0)
+        # Tampering with signature must fail closed.
+        receipt["signature"]["value"] = "AAAA"
+        bad = self.root / "bad-sig.json"
+        bad.write_text(json.dumps(receipt), encoding="utf-8")
+        self.assertEqual(self.run_cli(
+            "verify", "--mode", "preview", "--receipt", str(bad),
+            "--evidence", str(self.evidence_path), "--site", str(self.site),
+            "--expected-commit", COMMIT, "--require-deployment-id",
+            "--verify-pubkey", str(pub),
+        ), 1)
+
+
+    def _preview_args(self, out: Path, *extra: str) -> list[str]:
+        return [
+            "generate", "--mode", "preview", "--evidence", str(self.evidence_path),
+            "--site", str(self.site), "--deployment-id", "dep-sig",
+            "--deployment-url", "https://preview.example", *extra, "--out", str(out),
+        ]
+
+    def _verify_args(self, receipt: Path, *extra: str) -> list[str]:
+        return [
+            "verify", "--mode", "preview", "--receipt", str(receipt),
+            "--evidence", str(self.evidence_path), "--site", str(self.site),
+            "--expected-commit", COMMIT, "--require-deployment-id", *extra,
+        ]
+
+    def test_unsigned_receipt_is_labelled_unsigned_and_accepted(self) -> None:
+        out = self.root / "unsigned.json"
+        self.assertEqual(self.run_cli(*self._preview_args(out)), 0)
+        receipt = json.loads(out.read_text())
+        self.assertEqual(receipt["signature"], {"mode": "unsigned", "key_id": None, "value": None})
+        self.assertNotIn("oidc", json.dumps(receipt).lower())
+        self.assertEqual(self.run_cli(*self._verify_args(out, "--enforce-lease")), 0)
+
+    def test_unsigned_receipt_cannot_satisfy_required_signature_verification(self) -> None:
+        import subprocess
+        priv = self.root / "req.key"
+        pub = self.root / "req.pub"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        out = self.root / "unsigned-required.json"
+        self.assertEqual(self.run_cli(*self._preview_args(out)), 0)
+        self.assertEqual(self.run_cli(*self._verify_args(out, "--verify-pubkey", str(pub))), 1)
+
+    def test_unknown_or_misleading_signature_modes_are_rejected(self) -> None:
+        out = self.root / "modes.json"
+        self.assertEqual(self.run_cli(*self._preview_args(out)), 0)
+        base = json.loads(out.read_text())
+        cases = {
+            "oidc-claim": {"mode": "github-oidc-sha256-attestation", "key_id": None, "value": None},
+            "unknown": {"mode": "made-up-mode", "key_id": None, "value": None},
+            "unsigned-with-value": {"mode": "unsigned", "key_id": None, "value": "AAAA"},
+            "ed25519-unverified": {"mode": "ed25519", "key_id": "0" * 64, "value": "AAAA"},
+            "not-an-object": "unsigned",
+        }
+        for name, signature in cases.items():
+            with self.subTest(name=name):
+                receipt = dict(base)
+                receipt["signature"] = signature
+                receipt["receipt_id"] = receipt_module.receipt_id(receipt)
+                path = self.root / f"{name}.json"
+                path.write_text(json.dumps(receipt), encoding="utf-8")
+                self.assertEqual(self.run_cli(*self._verify_args(path)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
