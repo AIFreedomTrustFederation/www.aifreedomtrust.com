@@ -209,3 +209,37 @@ html.embedded-world .wp-nav-link{display:none!important}
 .white-paper-reader .wp-source-register h3,.white-paper-reader .wp-source-library h3,.white-paper-reader .wp-reading-note h3{font-size:calc(1.6rem * var(--wp-reader-scale));overflow-wrap:anywhere}
 @media(max-width:440px){.wp-reading-controls{align-items:stretch}.wp-reading-controls-actions{justify-content:space-between}}
 @media(prefers-reduced-motion:reduce){.world svg.tree .wp-tree-marker[data-wp-preview="true"] .wp-marker-back{transition:none}}
+
+/* Flight Paper living edition: native disclosures, no new runtime or telemetry. */
+.flight-entry a,.flight-living a{color:#b9f6df;text-underline-offset:.22em}
+.flight-living{max-width:74rem;margin:clamp(2rem,5vw,5rem) auto;min-width:0;scroll-margin-top:2rem;color:#edf8f6}
+.flight-hero{padding:clamp(1.2rem,5vw,4rem);border:1px solid #bcebd350;border-radius:1.5rem;background:radial-gradient(ellipse at 85% 0%,#61448766,transparent 55%),radial-gradient(ellipse at 10% 90%,#15594788,transparent 65%),#091525;box-shadow:0 20px 80px #0004}
+.flight-hero h3{font:clamp(2.3rem,6vw,5.4rem)/1.03 Georgia,serif;color:#fff1d0;max-width:18ch;margin:.5rem 0 1rem;overflow-wrap:anywhere}
+.flight-hero h3 em{color:#d4f3e3;font-weight:400}
+.flight-hero p,.flight-section p,.flight-foot p{max-width:76ch;line-height:1.7}
+.flight-edition,.flight-source{font-size:.88rem;color:#c4d7e5}
+.flight-hero blockquote{font:italic clamp(1.15rem,3vw,1.75rem)/1.5 Georgia,serif;color:#f6ddb0;margin:1.5rem 0;padding:.5rem 0 .5rem 1rem;border-inline-start:2px solid #eac57e}
+.flight-actions,.flight-nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+.flight-actions a,.flight-nav a,.flight-foot a{display:inline-flex;align-items:center;min-height:44px;padding:.4rem .7rem}
+.flight-actions a{border:1px solid #bcebd36b;border-radius:.7rem}
+.flight-nav{margin:1.2rem 0;border-block:1px solid #bcebd333;padding:.4rem 0}
+.flight-section{padding:clamp(1rem,3vw,2rem) 0;border-bottom:1px solid #bcebd333;scroll-margin-top:1.5rem}
+.flight-section h4{font:clamp(1.5rem,3.5vw,2.7rem)/1.2 Georgia,serif;color:#fff1d0;margin:.4rem 0 1rem}
+.flight-grid,.flight-spectrum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;margin:1.3rem 0}
+.flight-disclosure,.flight-shift{border:1px solid #9ce7d550;border-radius:.85rem;background:#0c2132b0;min-width:0;overflow-wrap:anywhere}
+.flight-disclosure summary,.flight-shift summary{cursor:pointer;padding:.85rem 1rem;min-height:44px;color:#f2faf5;line-height:1.4}
+.flight-disclosure summary span,.flight-shift summary strong{font-weight:750}
+.flight-disclosure summary small,.flight-shift summary small{display:block;color:#c5d9e6;font-size:.77rem;margin-top:.25rem}
+.flight-disclosure[open],.flight-shift[open]{border-color:#efcf90}
+.flight-detail,.flight-shift>p{padding:0 1rem .8rem;margin:0}
+.flight-detail p{margin:.3rem 0 .65rem}
+.flight-shift{--shift:#d7e0ec;border-block-start:3px solid var(--shift)}
+.flight-shift-0{--shift:#8693ab}.flight-shift-1{--shift:#f17886}.flight-shift-2{--shift:#f6a66e}.flight-shift-3{--shift:#f4d078}.flight-shift-4{--shift:#74d9af}.flight-shift-5{--shift:#8abcf7}.flight-shift-6{--shift:#c5a2f8}.flight-shift-7{--shift:#f3f8ff}
+.flight-orb{display:inline-block;width:.8rem;height:.8rem;margin-inline-end:.45rem;border-radius:50%;background:var(--shift);box-shadow:0 0 12px var(--shift)}
+.flight-generations{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;counter-reset:flight}
+.flight-generations li{counter-increment:flight;display:grid;gap:.3rem;padding:1rem;border-inline-start:2px solid #8bd9bf;background:#102439b0;border-radius:.35rem}
+.flight-generations li:before{content:"0" counter(flight);color:#f1d298;font-size:.75rem;letter-spacing:.1em}
+.flight-generations li span{font-size:.9rem;color:#c9dbe4}
+.flight-foot{padding:1rem 0}
+.flight-living a:focus-visible,.flight-living summary:focus-visible{outline:3px solid #f6d68c;outline-offset:3px}
+@media print{.flight-living{color:#111}.flight-hero,.flight-disclosure,.flight-shift,.flight-generations li{background:none;color:#111;box-shadow:none}.flight-living h3,.flight-living h4,.flight-living h3 em,.flight-living a,.flight-living summary,.flight-living small,.flight-living p,.flight-generations li span{color:#111}.flight-living nav{display:none}}
