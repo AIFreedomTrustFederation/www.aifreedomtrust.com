@@ -75,7 +75,7 @@ jobs:
           # Files that make up the deployed gateway and its release verification.
           paths=(.github/federation-mcp-candidate scripts/mcp_acceptance.py scripts/real_inbox_adapter.py \
             scripts/production_inbox_acceptance.py scripts/fiam_inbox_ci.py scripts/mcp_main_freshness.sh scripts/mcp_commissioning.py \
-            scripts/mcp_reviewed_gateway.sh .github/workflows/federation-mcp-deploy.yml)
+            scripts/mcp_reviewed_gateway.sh scripts/reviewed_provenance.sh .github/workflows/federation-mcp-deploy.yml)
           head=$(gh api "repos/$REPO/commits/main" --jq .sha)
           if [ "$head" != "$GITHUB_SHA" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"

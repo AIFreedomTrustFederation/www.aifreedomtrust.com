@@ -42,6 +42,13 @@ jobs:
           for f in src/*.js src/*.mjs; do node --check "$f"; done
           npm test
           test -z "$(git status --porcelain)"
+      - name: Commissioning, baseline and provenance offline tests
+        run: |
+          set -euo pipefail
+          python3 scripts/verifier_commissioning.py
+          python3 -m unittest tests/test_verifier_commissioning.py
+          (cd .github/federation-verifier-candidate && python3 -m unittest test_live_baseline)
+          bash tests/test-mcp-reviewed-gateway.sh
       - name: Validate Wrangler build without deployment
         working-directory: .github/federation-verifier-candidate
         run: |
@@ -52,32 +59,42 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: federation-verifier-production
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
-      - name: Verify production commissioning approval
+      - name: Verify committed commissioning, exact main revision and pull-request provenance
         env:
           APPROVED_SHA: ${{ inputs.sha }}
-          COMMISSIONED_SHA: ${{ vars.VERIFIER_APPROVED_SHA }}
-          LIFECYCLE: ${{ vars.VERIFIER_CONFIRMED_LIFECYCLE }}
-          RECOVERY_VERSION: ${{ vars.VERIFIER_RECOVERY_VERSION }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$APPROVED_SHA" = "$GITHUB_SHA"
-          test "$COMMISSIONED_SHA" = "$GITHUB_SHA"
-          test "$LIFECYCLE" = "declarative-sqlite"
-          [[ "$RECOVERY_VERSION" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
-      - name: Verify live declarative lifecycle and recovery checkpoint
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          test "$head" = "$GITHUB_SHA" || { echo "::error::main moved to $head; dispatch the current main commit."; exit 1; }
+          state=$(python3 scripts/verifier_commissioning.py)
+          echo "$state" >> "$GITHUB_STEP_SUMMARY"
+          grep -qx 'lifecycle=declarative-sqlite' <<<"$state"
+          grep -qx 'deploy=enabled' <<<"$state" || { echo "::error::Verifier deployment is switched off in commissioning.json."; exit 1; }
+          bash scripts/reviewed_provenance.sh verifier
+      - name: Verify live declarative lifecycle and read the recovery version
+        id: prev
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.VERIFIER_CLOUDFLARE_DEPLOY_TOKEN }}
-          RECOVERY_VERSION: ${{ vars.VERIFIER_RECOVERY_VERSION }}
-        run: python3 .github/federation-verifier-candidate/live_baseline.py
+        run: |
+          set -euo pipefail
+          python3 .github/federation-verifier-candidate/live_baseline.py
+          echo "Recovery version read live from Cloudflare: $(grep '^version=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)" >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy approved Worker revision
+        id: publish
         working-directory: .github/federation-verifier-candidate
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.VERIFIER_CLOUDFLARE_DEPLOY_TOKEN }}
@@ -97,5 +114,30 @@ jobs:
             fi
             sleep 5
           done
-          echo "::error::Deployment health/provenance unconfirmed; inspect the approved recovery version before taking further action."
+          echo "::error::Deployment health/provenance unconfirmed."
+          exit 1
+      - name: Automatic rollback to the exact recovery version (Worker code only)
+        if: failure() && steps.prev.outcome == 'success' && steps.publish.outcome != 'skipped' && steps.publish.outcome != ''
+        working-directory: .github/federation-verifier-candidate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VERIFIER_CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '3f55422f6f8c7dd8b74c8d938597dade'
+          PREV: ${{ steps.prev.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$PREV" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+          # Rolls back Worker code only. D1 and Durable Object storage are not touched.
+          npx --yes wrangler@4.171.0 rollback "$PREV" --message "Automatic rollback: deployment or verification of $GITHUB_SHA failed" -y
+          for attempt in $(seq 1 12); do
+            if npx --yes wrangler@4.171.0 deployments status --json > "$RUNNER_TEMP/rollback-deployment.json" &&
+              node -e 'const d=JSON.parse(require("node:fs").readFileSync(process.argv[1]));const v=d.versions||[];if(v.length!==1||v[0].version_id!==process.env.PREV||v[0].percentage!==100)process.exit(1)' "$RUNNER_TEMP/rollback-deployment.json" &&
+              curl --fail --silent --show-error --max-time 15 https://aift-federation-verifier.aifreedomtrust.workers.dev/health -o "$RUNNER_TEMP/rollback-health.json" &&
+              node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(h.status!=="ok"||h.service!=="aift-federation-verifier")process.exit(1)' "$RUNNER_TEMP/rollback-health.json"; then
+              echo "::warning::Rolled back to $PREV; active version and health verified."
+              echo "Rollback verified: active version $PREV at 100%, health ok." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Rollback to $PREV did not verify; manual recovery required."
           exit 1
