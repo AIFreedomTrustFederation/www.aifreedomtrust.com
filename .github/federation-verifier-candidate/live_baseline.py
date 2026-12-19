@@ -78,10 +78,19 @@ def verify(read, recovery):
     need(not dbb or (len(dbb) == 1 and dbb[0].get("type") == "d1" and dbb[0].get("id", dbb[0].get("database_id")) == DATABASE), "conflicting existing D1 binding")
     need(active(read(SCRIPT + "/deployments")) == recovery, "active version changed during baseline check")
 
+def recovery_version(read, pinned=""):
+    """The version to verify and roll back to: a pinned UUID if given, else the live active version."""
+    return pinned or active(read(SCRIPT + "/deployments"))
+
 if __name__ == "__main__":
     try:
-        verify(get, os.environ["RECOVERY_VERSION"])
+        recovery = recovery_version(get, os.environ.get("RECOVERY_VERSION", "").strip())
+        verify(get, recovery)
     except (ValueError, KeyError, TypeError, IndexError) as exc:
         print("Live baseline rejected:", str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
         raise SystemExit(1)
-    print("Live declarative export, existing SQLite namespace, D1 identity and active recovery version confirmed.")
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as f:
+            f.write("version=" + recovery + "\n")
+    print("Live declarative export, existing SQLite namespace, D1 identity and active recovery version " + recovery + " confirmed.")

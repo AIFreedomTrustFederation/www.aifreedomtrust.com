@@ -34,4 +34,15 @@ check '[{"number":8,"merged_at":null,"base":{"ref":"main"}}]' 0 1
 check '[{"number":9,"merged_at":"2026-12-15T00:00:00Z","base":{"ref":"dev"}}]' 0 1
 check '' 1 1
 GITHUB_SHA=malformed check '[]' 0 1
-echo '6 reviewed-history fixtures passed'
+# Shared guard, verifier profile: its own paths decide, not the gateway's.
+mkdir -p .github/federation-verifier-candidate
+echo v > .github/federation-verifier-candidate/x && git add -A && git commit -qm verifier
+verifier=$(git rev-parse HEAD)
+echo c > docs/handoff && git add -A && git commit -qm docs2
+export GITHUB_SHA=$(git rev-parse HEAD) MOCK_COMMIT=$verifier MOCK_PULLS='[{"number":11,"merged_at":"2026-12-19T00:00:00Z","base":{"ref":"main"}}]' MOCK_RC=0
+: > "$GITHUB_OUTPUT"
+bash "$root/scripts/reviewed_provenance.sh" verifier >/dev/null 2>&1
+grep -qx "reviewed_commit=$verifier" "$GITHUB_OUTPUT" && grep -qx reviewed_pr=11 "$GITHUB_OUTPUT"
+rc=0; bash "$root/scripts/reviewed_provenance.sh" unknown >/dev/null 2>&1 || rc=$?
+[[ "$rc" == 1 ]] || { echo "unknown profile not refused"; exit 1; }
+echo '8 reviewed-history fixtures passed'

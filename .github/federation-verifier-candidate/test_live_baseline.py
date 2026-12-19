@@ -1,7 +1,7 @@
 """Offline baseline regression cases."""
 import copy
 import unittest
-from live_baseline import BASE, SCRIPT, NAMESPACE, DATABASE, WORKER, verify
+from live_baseline import BASE, SCRIPT, NAMESPACE, DATABASE, WORKER, recovery_version, verify
 
 VERSION = "72042284-214e-47c3-9cba-384f33aae8c5"
 
@@ -19,6 +19,13 @@ def fixture():
 class BaselineTests(unittest.TestCase):
     def test_matching_baseline(self):
         verify(fixture().__getitem__, VERSION)
+    def test_recovery_version_read_live(self):
+        self.assertEqual(recovery_version(fixture().__getitem__), VERSION)
+        self.assertEqual(recovery_version(fixture().__getitem__, VERSION), VERSION)
+        split = fixture()
+        split[SCRIPT + "/deployments"] = {"deployments":[{"versions":[{"version_id":VERSION,"percentage":50}]}]}
+        with self.assertRaises(ValueError):
+            recovery_version(split.__getitem__)
     def test_conflicts_rejected(self):
         for path, value in [
             (SCRIPT + "/deployments", {"deployments":[{"versions":[{"version_id":VERSION,"percentage":50}]}]}),

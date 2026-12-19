@@ -1,0 +1,5 @@
+{
+  "schema": "aift.verifier-commissioning.v1",
+  "worker": "aift-federation-verifier",
+  "deploy": "enabled"
+}
