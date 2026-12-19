@@ -1,0 +1,113 @@
+name: Automated Chromium Visual QA Screenshots
+
+# Captures real headless Chromium screenshots of the staged Cloudflare Pages
+# build (on PRs and pushes to main) or live https://aifreedomtrust.com
+# (via workflow_dispatch), verifies HTTP 200, zero console/page errors, and
+# zero horizontal overflow across desktop (1440x900) and mobile (390x844),
+# writes a SHA-256 summary table to the workflow summary, and uploads PNG
+# artifacts for review.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_mode:
+        description: 'Target environment to screenshot'
+        type: choice
+        default: staged-build
+        options:
+          - staged-build
+          - live-production
+      custom_url:
+        description: 'Optional override URL (e.g. a Cloudflare Pages preview URL)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-qa-screenshots-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium-screenshots:
+    name: Capture Desktop & Mobile Chromium Screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Use Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install Playwright and pinned Chromium binary
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install chromium
+
+      - name: Determine capture target URL
+        id: target
+        env:
+          INPUT_MODE: ${{ inputs.target_mode || 'staged-build' }}
+          INPUT_CUSTOM_URL: ${{ inputs.custom_url || '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_CUSTOM_URL" ]; then
+            echo "url=$INPUT_CUSTOM_URL" >> "$GITHUB_OUTPUT"
+            echo "use_local=false" >> "$GITHUB_OUTPUT"
+          elif [ "$INPUT_MODE" = "live-production" ]; then
+            echo "url=https://aifreedomtrust.com" >> "$GITHUB_OUTPUT"
+            echo "use_local=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "url=http://127.0.0.1:4179" >> "$GITHUB_OUTPUT"
+            echo "use_local=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stage and serve canonical public site locally
+        if: steps.target.outputs.use_local == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/stage_public_site.py --out "$RUNNER_TEMP/public-site"
+          python3 -m http.server 4179 --bind 127.0.0.1 --directory "$RUNNER_TEMP/public-site" >/tmp/aift-visual-qa-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4179/index.html >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/aift-visual-qa-http.log
+          exit 1
+
+      - name: Capture automated Chromium screenshots & verify layout/console
+        env:
+          TARGET_URL: ${{ steps.target.outputs.url }}
+        run: |
+          node scripts/capture-visual-screenshots.mjs \
+            --url "$TARGET_URL" \
+            --out artifacts/visual-qa \
+            --strict-console \
+            --strict-overflow
+
+      - name: Upload Chromium screenshot bundle & SHA-256 manifest
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aifreedomtrust-chromium-screenshots-${{ github.run_number }}
+          path: artifacts/visual-qa/
+          if-no-files-found: warn
+          retention-days: 14
