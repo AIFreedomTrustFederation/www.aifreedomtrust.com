@@ -1,0 +1,144 @@
+{
+  "evidence": [
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "2f984576178619c6864278b7a6f116f502707ce5a6e72b4ad132a460aac533f793faf0aae4e50286f1b698e053747796",
+      "report_filename": "HFS14-checkpoint-preservation-20261220T212827Z.txt",
+      "report_sha256": "af67be0b03be1d96debc41281671ca5600cd3c0d829087f560858c14a2c7052e",
+      "report_sha384": "d6635b78a077df8add8d75683e83efec23758275a49743d6355123447b37a57330a3d30fd9622a7c5210a9e942daba78",
+      "reported_outcome": "Exact local checkpoint restoration reported; remote bundle replication pending",
+      "subject": "HFS14-checkpoint-preservation"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "c3d7efe119207465585e88d989d3298b88a193f14456404fd907f07c3c7445935693f38186635e1e993e99870203f14f",
+      "report_filename": "HFS14-FractalHub-20261220T213655Z.txt",
+      "report_sha256": "3d2d34a01fd3a7781a526ba82b3b6fff6ccd98beb964bde5ae470d81b33635e4",
+      "report_sha384": "cdce5bc46767b9f611b49c657aae883740720395f62a3b8b900e5d8844af608e17aeedef4f62efdb33c00a16abdc4e59",
+      "reported_outcome": "Local checkpoint verified by operator; remote storage not discovered or tested",
+      "subject": "HFS14-FractalHub"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "e8d1294bead4bbc9d2d37be5356b6bef4eed91fcc52688e51e6dafc5832e612391c6f11619d7c7c26dc1411435a7f653",
+      "report_filename": "HFS15-FractalHub-20261220T214301Z.txt",
+      "report_sha256": "bbcc6402c6c98c92588f3f9b0de22c22133f66ce1329259aca35ea1fdf51fe9f",
+      "report_sha384": "0fcc7a869338043a16d178fa926e785cde802b52a80ce5043517dab4621a1eeb893626ec5382e866e6818357c4255db1",
+      "reported_outcome": "Scaffold tests passed; native storage tests FAILED (exit 2); production not ready",
+      "subject": "HFS15-FractalHub"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "a6cb1c31fd68c04be516a50b9e549080a276f477ddf350f9a690f9aa8164af9371202594900d945d070706fc335779a9",
+      "report_filename": "HFS15-PQC-20261220T214621Z.txt",
+      "report_sha256": "1e6a88aa9d01cc5904459634747f0cdee75cb177238df9798a675ac3b2e5a8ef",
+      "report_sha384": "178fd88c13d7e633fa090d299784b55b928c6e7c9d3ba21f06a105aed0c6757c86034eb8f8ddc8a4e817e0748ad6af3c",
+      "reported_outcome": "PQC primitive round trips and tamper rejection reported; integration pending",
+      "subject": "HFS15-PQC"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "not_supplied",
+      "record_sha384": "3da0ef95f9c251098348b4b7d53113efaa9d943bded2ca8f71009223969005eca5e10a9096c64c9ae1e2e480ddcd4799",
+      "report_filename": "HFS15-PQC-Foundation-20261220T214902Z.txt",
+      "report_sha256": "ce9916d53e4ad84902061ddb8525b8cd61ce28c7ec8bc43a0b16373df0e35dd1",
+      "report_sha384": "9157c03c2832dfca189a29c1337becf8d089929147e319290bc5491eb1bee075b4cc53625d90b0bef1cb4858ce73bbfa",
+      "reported_outcome": "Native Go ML-KEM foundation and policy contract reported; integration pending",
+      "subject": "HFS15-PQC-Foundation"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "not_supplied",
+      "record_sha384": "50078ae830b4660bff21dadc85614485a6ec31a40143ab2704b7d8d8f32b71f0588dd979e716130745fb48f3334ea75b",
+      "report_filename": "HFS15-PQC-Envelope-20261220T215216Z.txt",
+      "report_sha256": "fc9fbc2a1c7c1227eb78dd8ccafb3df202b7abb8b193d90683120e27abd5fc35",
+      "report_sha384": "7f7c47b44b44e6f00584821b92eccd19d903e5dd6fa926a678452542814e802d89a0be73869e36b3d64f48ea59426420",
+      "reported_outcome": "Native envelope build and adversarial tests reported; sender authentication pending",
+      "subject": "HFS15-PQC-Envelope"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "7f7f030d2fec355564ebc439603bfa0ce05d6fac03530a5781d8d6579e4fcffa70494a5ada378e0b945f70effd09a90f",
+      "report_filename": "HFS15-PQC-Signatures-20261220T215420Z.txt",
+      "report_sha256": "4efad605c6456373563bb3bbbee4d50759b5681bba16f860ce5c710f745ac716",
+      "report_sha384": "7acf296d35990498d2880064dc5da9426263eff924bd69cf0aa65b17f475e30de7dacfe9f81b9ecc730bb07c862d2ab9",
+      "reported_outcome": "ML-DSA-65/87 and SLH-DSA candidate tests reported; signed envelope integration pending",
+      "subject": "HFS15-PQC-Signatures"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "10a530b71cb39dc11a7bd6ce3dc1cc7c114ce8c2b64dae24dac175844424380d9ed8ee724a770a8e484e937e2804d83e",
+      "report_filename": "HFS15-Signed-Objects-20261220T220854Z.txt",
+      "report_sha256": "36c4bf91f38c55a48dc47b888245b8a73f17311da80a8e1fcce767e135a79069",
+      "report_sha384": "7a2af5a6f1884487083ca522d378ac1b3afc3e076947b18dfa1a24a4509510d0c040e7fe8a3df38ba10f0ca55bf89d49",
+      "reported_outcome": "Signed object and tamper/context rejection tests reported; signer enrollment and replication pending",
+      "subject": "HFS15-Signed-Objects"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "7bb524a9837e76fa2628e9f0b6a3e5117fbab6ea94603df7adc6ab9f584de65d9da692ec4c75d63cd8a7b452d86c42fc",
+      "report_filename": "HFS15-Sovereign-Vault-20261220T222510Z.txt",
+      "report_sha256": "f672547b3cc6b4f9f2842a70661e9a3c0fb1cd4a1127044aa151af1144a874a0",
+      "report_sha384": "575e5fe7934fac9b3b003fc0b81062fa361eab32161c7296d9bf19a3e60d41c5d18216eafb83e7332def5d38350a44b6",
+      "reported_outcome": "Encrypted vault persistence and recovery tests reported; independent device recovery and integration pending",
+      "subject": "HFS15-Sovereign-Vault"
+    },
+    {
+      "assurance": "operator_reported",
+      "issuance_eligible": false,
+      "provided_sidecar": "matched",
+      "record_sha384": "584cb84754f44df42d151b6c51da2ac2ff341a55aa7505caada3f99cf5129bad276882f7ae98b2df6723096755e9f6c9",
+      "report_filename": "HFS15-Native-Authority-20261220T223032Z.txt",
+      "report_sha256": "bc959178bb732cc9cee305235453b3bab7837c466972f747bc44c6f868eeee18",
+      "report_sha384": "b33119cdf8f6cf1b43f1dceaa171ecd65a05419634d625c0171523051083d7032c16841339154dd4e87c24a259fcd5a5",
+      "reported_outcome": "Exact authority head/tree, regression and build reported; PQC authority integration and receipt publication pending",
+      "subject": "HFS15-Native-Authority"
+    }
+  ],
+  "genesis_source": {
+    "commit": "bb40accec47d7961af026212d1178ecfe5aa790b",
+    "completeness": "Opening and closing sections only; explicit omission placeholder; full original directive not recovered/verified.",
+    "git_blob": "be3bd1be0c28a2ae085dfcebabb4c17317398610",
+    "path": "explorer/index.html",
+    "repository": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+    "sha384": "79d4fbf98cb9e687e0e778f3ed6f50f8eb3f573a8e3067c5270f44535f79639ddf7ac7fddb767c5a394c2af3f438cb9b",
+    "url": "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/blob/bb40accec47d7961af026212d1178ecfe5aa790b/explorer/index.html"
+  },
+  "integrity": {
+    "independent_remote_replication": "not_verified",
+    "pqc_signatures": "not_enrolled_or_verified",
+    "private_chain_head_sha384": "584cb84754f44df42d151b6c51da2ac2ff341a55aa7505caada3f99cf5129bad276882f7ae98b2df6723096755e9f6c9",
+    "private_chain_record_count": 11,
+    "record_chain": "SHA-384 over canonical JSON bytes with LF",
+    "report_commitments": "SHA-256 and SHA-384",
+    "warning": "Private evidence commitments are not public proof of the reported execution. A digest alone neither authenticates a signer nor prevents history rewrite or rollback."
+  },
+  "issuance_enabled": false,
+  "issued_value_units": 0,
+  "next_gate": "Import exact source bundles, verify against originals, integrate existing FractalHub/AIFT-Qrypt and Monolithic0de 600-second authorization, trusted PQC signing, independent readback and beneficiary evidence.",
+  "production_commissioned": false,
+  "publication_policy": "Only reviewed public metadata and public source are projected. Raw reports, private source, execution logs and keys remain restricted. No automatic public publication, production claims, or value issuance.",
+  "reported_checkpoint": {
+    "availability": "operator reported locally restorable; exact commit not found through AIFT-OS GitHub API; bundle bytes not supplied",
+    "git_commit": "f4dacfb06aff2334c8e066d7571e0051bbf78cc4",
+    "git_tree": "bb95d31bb1ee1831f9750b2426fa8d1cd2ec5765"
+  },
+  "schema": "aift.circleunchain.public-seed.v1",
+  "status": "development_evidence_only"
+}
