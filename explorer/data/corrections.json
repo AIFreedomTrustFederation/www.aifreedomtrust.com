@@ -1,0 +1,19 @@
+{
+  "corrections": [
+    {
+      "artifact_sha384": "9bd2fa554b3b16bf1653a5efa3850411cab3f4ccd8a2cd6048a1bdb1f371cd519f16b5dbc974dc7e3cfd09d535f658e1",
+      "assurance": "observed_bytes",
+      "issuance_eligible": false,
+      "outcome": "Corrected full-text claim; original omitted sections remain unrecovered; public seed and correction links added",
+      "previous_sha384": "584cb84754f44df42d151b6c51da2ac2ff341a55aa7505caada3f99cf5129bad276882f7ae98b2df6723096755e9f6c9",
+      "public_path": "explorer/index.html",
+      "record_sha384": "102568d222019f8695277f102408a23637bb82b6f9809602f1022bc6205da4eb76ac611aa1334cf571b8ad67e91521cc",
+      "related_record_sha384": "d1224e832c7f20f3a386aba08ffa626f9a0984cc74058a3ccbb374b935339b0e1984264c04d2ad85f86da122d79606a7",
+      "sequence": 12,
+      "subject": "HFS-16.0 directive excerpt correction"
+    }
+  ],
+  "genesis_head_sha384": "584cb84754f44df42d151b6c51da2ac2ff341a55aa7505caada3f99cf5129bad276882f7ae98b2df6723096755e9f6c9",
+  "projected_head_sha384": "102568d222019f8695277f102408a23637bb82b6f9809602f1022bc6205da4eb76ac611aa1334cf571b8ad67e91521cc",
+  "schema": "aift.circleunchain.public-corrections.v1"
+}
