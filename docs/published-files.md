@@ -24,6 +24,7 @@ The site has no build step. Two hosts publish `main`:
 | `infinitarian-press/` | Infinitarian Press (proposed imprint) publishing-house home and visual identity pages; shared design system in `assets/infinitarian/`. |
 | `biozoe/` | Public Biozoe landing page (research stage) linking to the Biozoe app; styled with the Federation design system in `assets/living-spectrum/federation.css`. |
 | `library/` | Generated Library pages (`node scripts/build-library-pages.mjs`) from `data/library/sources/` |
+| `explorer/index.html`, `explorer/data/genesis.json`, `explorer/data/corrections.json` | Exact reviewed public evidence files only; no recursive explorer publication. |
 | `tree/` | Generated Tree of Emergence pages (`node scripts/build-tree-pages.mjs`) from `data/tree-of-emergence/tree.manifest.json` |
 
 Everything else stays out of the Cloudflare upload: `.git`, `.github`, `.aift`,
@@ -56,4 +57,4 @@ if any published file has a credential-like name (`.env*`, `.dev.vars`,
 `secrets` files, `wrangler.*`) or contains a recognizable secret (private key
 block, GitHub/AWS/Slack/Google/Stripe tokens, or an assigned API token value).
 To publish a new top-level directory, add it to `PUBLIC_DIRS` in
-`scripts/stage_public_site.py` deliberately.
+`scripts/stage_public_site.py` deliberately. For narrow data routes, prefer explicit entries in `PUBLIC_EXACT_FILES` rather than publishing an entire directory.

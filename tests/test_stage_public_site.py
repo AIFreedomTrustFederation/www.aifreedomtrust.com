@@ -24,6 +24,8 @@ class StagePublicSiteTests(unittest.TestCase):
             "README.md": "x", "AGENTS.md": "x", "aift.repo.json": "{}", ".gitignore": "x",
             "assets/hero.png": "x", "data/world.json": "{}", "docs/status.md": "x",
             "docs/organization-map.html": "x", "scripts/tool.py": "x", "tests/t.py": "x",
+            "explorer/index.html": "x", "explorer/data/genesis.json": "{}", "explorer/data/corrections.json": "{}",
+            "explorer/private-run.txt": "private", "explorer/data/raw-log.txt": "private",
             "source/build.py": "x", "release/r.json": "{}", "validation/v.json": "{}",
             ".github/workflows/w.yml": "x", ".aift/a.json": "{}", ".git/config": "x",
             ".github/federation-verifier-candidate/wrangler.toml": "internal config",
@@ -45,6 +47,7 @@ class StagePublicSiteTests(unittest.TestCase):
                 "index.html", "styles.css", "app.js", "world.mjs", "robots.txt",
                 "sitemap.xml", "_headers", "assets/hero.png", "data/world.json",
                 "docs/status.md", "docs/organization-map.html",
+                "explorer/index.html", "explorer/data/genesis.json", "explorer/data/corrections.json",
             },
         )
 
@@ -56,6 +59,25 @@ class StagePublicSiteTests(unittest.TestCase):
     def test_refuses_to_stage_over_repository_root(self):
         with self.assertRaises(ValueError):
             stage_public_site.stage(self.root, self.root)
+
+    def test_explorer_output_directory_is_protected(self):
+        with self.assertRaises(ValueError):
+            stage_public_site.stage(self.root, self.root / "explorer" / "data")
+        self.assertTrue((self.root / "explorer" / "data" / "genesis.json").exists())
+
+    def test_explorer_link_rejected(self):
+        target = self.root / "explorer" / "data" / "genesis.json"
+        target.unlink()
+        target.symlink_to(self.root / "explorer" / "private-run.txt")
+        with self.assertRaises(ValueError):
+            self.staged()
+
+    def test_explorer_sitemap_and_link(self):
+        import generate_sitemap
+        from public_pages import public_pages
+        self.assertIn("explorer/index.html", public_pages(self.root))
+        self.assertIn("https://aifreedomtrust.com/explorer/", generate_sitemap.render_sitemap(self.root))
+        self.assertNotIn("explorer/private-run.txt", public_pages(self.root))
 
     def test_repository_stage_passes_published_site_check(self):
         import check_published_site

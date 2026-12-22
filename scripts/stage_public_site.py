@@ -9,6 +9,9 @@ Only an explicit allowlist is published (see docs/published-files.md):
   (generated Tree of Emergence, Library, Tree connection and Living Atlas pages, see
   scripts/build-*-pages.mjs).
 
+* exact reviewed CircleUnchain explorer files: explorer/index.html and
+  explorer/data/genesis.json and explorer/data/corrections.json (no recursive explorer directory publication).
+
 Everything else -- .git, .github, .aift, scripts/, tests/, source/, release/,
 validation/, root Markdown and repository metadata -- stays out of the upload.
 
@@ -24,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ROOT_SUFFIXES = {".html", ".css", ".js", ".mjs"}
 ROOT_FILES = {"robots.txt", "sitemap.xml", "_headers"}
 PUBLIC_DIRS = ("assets", "data", "docs", "tree", "library", "connections", "living-atlas", "works", "explore", "vision", "gateway", "os", "booksmith", "infinitarian-press", "biozoe", "privacy", "terms", "support", "accessibility")
+PUBLIC_EXACT_FILES = ("explorer/index.html", "explorer/data/genesis.json", "explorer/data/corrections.json")
 EXCLUDED_ROOT_MARKERS = (".test.", "-acceptance.")
 
 
@@ -38,8 +42,10 @@ def is_public_root_file(path: Path) -> bool:
 
 
 def stage(root: Path, out: Path) -> list[str]:
+    root = root.resolve()
     out = out.resolve()
-    if out == root.resolve() or root.resolve() in out.parents and out.name in PUBLIC_DIRS:
+    protected = set(PUBLIC_DIRS) | {Path(name).parts[0] for name in PUBLIC_EXACT_FILES}
+    if out == root or out in root.parents or (root in out.parents and out.relative_to(root).parts[0] in protected):
         raise ValueError(f"refusing unsafe staging directory: {out}")
     if out.exists():
         shutil.rmtree(out)
@@ -59,6 +65,16 @@ def stage(root: Path, out: Path) -> list[str]:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, target)
                 copied.append(str(path.relative_to(root)))
+    for name in PUBLIC_EXACT_FILES:
+        path = root / name
+        if not path.exists() and not path.is_symlink():
+            continue
+        if not path.is_file() or any(p.is_symlink() for p in (path, *path.parents) if p != root and root in p.parents):
+            raise ValueError(f"refusing non-regular or linked public file: {name}")
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+        copied.append(name)
     return copied
 
 
