@@ -1,12 +1,12 @@
 # Federation Operating Model
 
-AI Freedom Trust Federation is organized as a layered project system. Each repository should know why it exists, what layer it belongs to, and what public expectations it carries.
+AI Freedom Trust Federation is organized as a living federation of sovereign, interoperable systems. Each repository should articulate its purpose, responsibilities, relationships and public expectations. The layers below describe complementary operational perspectives rather than exclusive categories: a system may participate in several layers while retaining clear ownership and authority boundaries. The long-horizon objective is Creative Intelligence emerging through the reciprocal evolution of biological and artificial intelligence, knowledge, governance and value.
 
 ## Layers
 
 ### Public Trust Layer
 
-Public-facing identity, documentation, standards, and community posture.
+Public-facing identity, living documentation, standards and community relationships. Communicate the Living Spectrum as an expansive language of contextual correspondences, not fixed equivalences.
 
 Repositories:
 
@@ -16,7 +16,7 @@ Repositories:
 
 ### Infrastructure Layer
 
-Hosting, deployment, decentralized cloud, provider networks, app creation, routing, naming, and registry systems.
+Hosting, deployment, distributed computation and storage, provider networks, application creation, routing, naming and registry systems. AIFT-OS is the intended native operating-system foundation connecting these capabilities through existing interfaces; avoid redundant control planes and distinguish architectural targets from verified implementations.
 
 Repositories:
 
@@ -24,7 +24,7 @@ Repositories:
 
 ### Applied Systems Layer
 
-Real-world service operations that prove the federation tooling through practical use.
+Real-world service operations that test Federation tooling through practical use, including proposed applications for independently governed trusts, intergenerational stewardship and lawful economic cooperation. Operational claims require reproducible evidence.
 
 Repositories:
 
@@ -32,7 +32,7 @@ Repositories:
 
 ### Stewardship Layer
 
-Wallets, value protocols, datasets, models, cryptographic research, and long-term experiments.
+Wallets, value protocols, datasets, models, cryptographic research and long-term experiments. Aetherion and Mysterion should explore relational knowledge and contextual semantic fields; BookSmith should preserve and evolve written knowledge; CircleUnchain should preserve verifiable provenance. These are complementary responsibilities, not exclusive classifications or assertions of completed integration.
 
 Repositories:
 
@@ -57,7 +57,8 @@ Every active repository should have:
 - A README that states status, layer, purpose, setup, verification, and next milestones.
 - A license or explicit license posture.
 - Issue templates and pull request template inherited from `.github` unless overridden locally.
-- Public language that avoids unsupported claims.
+- Public language that avoids unsupported claims, preserves meaningful prior interpretations and distinguishes symbolic correspondences, contextual equivalences and demonstrated mathematical relationships.
+- In-place editorial reconciliation with exact Git provenance; historical evidence ledgers remain append-only.
 - A visible deployment or demo link when applicable.
 
 ## Status Definitions
@@ -78,4 +79,5 @@ Every active repository should have:
 4. Keep `VPS`, `capital-city-provisions`, and `Aether_Coin_biozonecurrency` as the main active build lanes.
 5. Review incubating and legacy repos monthly.
 6. Promote only working, documented systems into the public active-project set.
+7. Reconcile living documentation across dependent repositories using the current canonical inventory and exact revisions; preserve historical evidence, distinguish research from operational capabilities, and avoid creating competing systems.
 
