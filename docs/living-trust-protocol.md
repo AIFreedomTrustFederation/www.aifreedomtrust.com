@@ -71,15 +71,15 @@ An agent’s intelligence does not confer authority. Authority remains with lega
 
 ## Living system movements
 
-The following mappings are design metaphors, not mathematical or security proofs.
+The Living Spectrum is an open, evolving relational language. The following mappings are complementary expressions, not exhaustive definitions or mutually exclusive categories. Earlier interpretations remain meaningful alongside emerging ones. Symbolic correspondences are design metaphors, not mathematical, physical or security proofs; quantitative applications require explicit mappings and validation.
 
 | Movement | Engineering manifestation |
 |----------|---------------------------|
 | Blackshift | Failure recognition, containment, and recovery |
-| Redshift | Biological intelligence: lived experience, relationships, historical memory and moral awareness |
-| Greenshift | Creative Intelligence: emergent cooperative solutions through synthesis, equilibrium and consent |
-| Blueshift | Artificial intelligence: computational reasoning, verification, planning and anticipation |
-| Purpleshift | Integration and technological migration; synthesis is a process, not the name of emergent intelligence |
+| Redshift | Biological intelligence, lived experience, relationships, historical memory, provenance, accountability and moral awareness |
+| Greenshift | Creative Intelligence, emergent cooperative solutions through synthesis, present operation, equilibrium and consent |
+| Blueshift | Artificial intelligence, computational reasoning, verification, future planning, innovation and anticipation |
+| Purpleshift | Integration, synthesis and technological migration; synthesis is a process, while Creative Intelligence names an emergent expression of greenshift |
 | Whiteshift | Expanded capability bounded by governance |
 | Return | Renewal, correction, and restoration of balance |
 
