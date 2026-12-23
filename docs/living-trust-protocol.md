@@ -71,17 +71,19 @@ An agent’s intelligence does not confer authority. Authority remains with lega
 
 ## Living system movements
 
-The Living Spectrum is an open, evolving relational language. The following mappings are complementary expressions, not exhaustive definitions or mutually exclusive categories. Earlier interpretations remain meaningful alongside emerging ones. Symbolic correspondences are design metaphors, not mathematical, physical or security proofs; quantitative applications require explicit mappings and validation.
+The Living Spectrum is an open, evolving relational language. The following mappings are complementary expressions, not exhaustive definitions or mutually exclusive categories. Earlier interpretations remain meaningful alongside emerging ones. We live within the spectrum: meaning is contextual, relational, continuous and capable of occupying multiple phases at once. Correspondences may extend across a broad spectrum without implying identical meanings, universal equivalence or fixed boundaries. Symbolic correspondences are design metaphors, not mathematical, physical or security proofs; quantitative applications require explicit mappings and validation.
 
 | Movement | Engineering manifestation |
 |----------|---------------------------|
-| Blackshift | Failure recognition, containment, and recovery |
+| Blackshift | Infinite potential, mystery, failure recognition, containment and recovery |
 | Redshift | Biological intelligence, lived experience, relationships, historical memory, provenance, accountability and moral awareness |
 | Greenshift | Creative Intelligence, emergent cooperative solutions through synthesis, present operation, equilibrium and consent |
 | Blueshift | Artificial intelligence, computational reasoning, verification, future planning, innovation and anticipation |
 | Purpleshift | Integration, synthesis and technological migration; synthesis is a process, while Creative Intelligence names an emergent expression of greenshift |
-| Whiteshift | Expanded capability bounded by governance |
+| Whiteshift | Illumination, unity, convergence of diverse meanings and expanded capability bounded by governance |
 | Return | Renewal, correction, and restoration of balance |
+
+The proposed Aetherion Living Semantic Manifold explores mapping contextual meanings as distributed fields on a torus, with phase-shifted trajectories, nested scales and overlapping relationships rather than fixed color bins. Whiteshift may occur wherever independently meaningful fields intersect and integrate, including interior and outer bands, rather than only at a predetermined coordinate. Candidate measures must distinguish overlap, phase coherence, contextual compatibility, independent perspectives, contradiction and uncertainty; repetition alone must not increase convergence. Preserve original high-dimensional representations and provenance, measure projection distortion and validate against semantic tasks before asserting computational effectiveness. This is a research direction, not an implemented or empirically established theory of meaning.
 
 Symbolic architecture guides adaptive, accountable design. It is not evidence of security. The appearance of evil or a credible potential vulnerability may motivate evolutionary remediation without constituting proof of wrongdoing. Distinguish documented events, allegations and hypothetical risks; translate vulnerabilities into testable safeguards, including safeguards against institutional capture by the Federation itself.
 
