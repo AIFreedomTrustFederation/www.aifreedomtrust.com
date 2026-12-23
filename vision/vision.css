@@ -1,5 +1,8 @@
 /* Vision page (/vision/). Builds on ../tree/tree.css. A long read: one column, comfortable measure. */
-.vision-page main{max-width:860px}
+/* Compact reading layout; avoid repeating the large Tree card gutters nineteen times. */
+.vision-page main{max-width:1000px;padding:clamp(12px,2vw,24px) clamp(12px,2.5vw,24px) 32px}
+.vision-page main > :is(.vision-hero,.vision-contents,.vision-part,.vision-closing,.also){padding:clamp(14px,2.2vw,24px);margin-block:0 clamp(10px,1.5vw,18px);border-radius:16px}
+.vision-page main > .vision-part{max-width:calc(78ch + 50px);margin-inline:auto}
 .vision-hero{text-align:left}
 .vision-hero h1{margin-bottom:10px}
 .vision-tagline{font-family:var(--display);font-style:italic;color:#e8edfb;margin:0}
@@ -8,11 +11,12 @@
 .vision-contents li{break-inside:avoid;margin:0;padding:4px 0;line-height:1.4}
 .vision-contents a{color:#cfe9db;text-decoration:none}
 .vision-contents a:hover{text-decoration:underline}
-.vision-part h2{font-size:clamp(24px,3vw,31px);margin-bottom:16px}
-.vision-part h3{font:400 clamp(19px,2.2vw,22px)/1.25 var(--display);margin:26px 0 10px}
-.vision-part p,.vision-closing p{margin:0 0 14px;max-width:68ch;color:#dfe6f7;line-height:1.7}
-.vision-part ul{margin:0 0 16px;padding-left:1.2em;max-width:68ch;color:#dfe6f7;line-height:1.6}
+.vision-part h2{font-size:clamp(24px,3vw,31px);margin-bottom:12px}
+.vision-part h3{font:400 clamp(19px,2.2vw,22px)/1.25 var(--display);margin:20px 0 8px}
+.vision-part p,.vision-closing p{margin:0 0 12px;max-width:78ch;color:#dfe6f7;line-height:1.7}
+.vision-part ul{margin:0 0 12px;padding-left:1.2em;max-width:78ch;color:#dfe6f7;line-height:1.6}
 .vision-part li{margin-bottom:6px}
+.vision-part > :last-child,.vision-closing > :last-child{margin-bottom:0}
 .vision-part strong,.vision-closing strong{color:#fff}
 .vision-part section,.vision-part{scroll-margin-top:84px}
 .vision-closing{text-align:center}

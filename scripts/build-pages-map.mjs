@@ -33,6 +33,7 @@ const START_HERE = [
   ['works/index.html', 'Our works', 'Every public project, described in its own words.'],
   ['library/index.html', 'Library', 'The Federation’s papers and writings, kept whole.'],
   ['explore/index.html', 'Explore', 'Three ways to wander across all of it.'],
+  ['explorer/index.html', 'CircleUnchain Explorer', 'Inspect the preserved commissioning excerpt and public development evidence; production commissioning remains unverified.'],
 ];
 
 const TAG_ORDER = ['Guided journey', 'Interactive', 'Interactive map', 'Overview', 'Reflection', 'Status board', 'Tool', 'Earlier version'];
@@ -72,7 +73,7 @@ export function render() {
     return `
         <li class="pm-project"><div><span class="pm-tag">${esc(p.status)}</span><strong>${esc(p.name)}</strong><span class="desc">${esc(p.about)}</span><span class="pm-links">${links.map(([h, l]) => `<a href="${esc(h)}">${esc(l)}</a>`).join('')}</span></div></li>`;
   }).join('');
-  return `${head({ title: 'Every page on this site | AI Freedom Trust Federation', description: 'A plain map of every page on aifreedomtrust.com — where to start, the interactive experiences, tools and earlier versions, and each project’s own website.', canonicalPath: 'pages.html', depth: '', styles: ['tree/tree.css', 'explore/explore.css', 'pages.css'] }).replace('<meta name="viewport"', '<meta name="robots" content="index,follow">\n  <meta name="viewport"')}
+  return `${head({ title: 'Every page on this site | AI Freedom Trust Federation', description: 'A plain map of every page on aifreedomtrust.com — where to start, the interactive experiences, tools and earlier versions, and each project’s own website.', canonicalPath: 'pages', depth: '', styles: ['tree/tree.css', 'explore/explore.css', 'pages.css'] }).replace('<meta name="viewport"', '<meta name="robots" content="index,follow">\n  <meta name="viewport"')}
 <body class="hub pages-map" data-part="newSeeds">
 ${siteHeader({ depth: '' })}
   <main id="main">

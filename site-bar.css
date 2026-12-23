@@ -19,3 +19,7 @@
 .aift-bar .aift-bar__mark{flex:0 0 20px}
 .aift-bar nav{min-width:0;max-width:100%}
 @media(forced-colors:active){.aift-bar .aift-bar__mark{border:1px solid CanvasText}}
+
+/* Keyboard bypass for legacy pages; the focused link must sit above the shared bar. */
+.aift-skip-link{position:absolute;inset:8px auto auto 8px;transform:translateY(-150%);z-index:2147483647;background:#05070d;color:#eef2ff;padding:10px 14px;border:2px solid #62ED96;border-radius:8px;font:600 15px/1.4 system-ui,sans-serif;text-decoration:none}
+.aift-skip-link:focus{transform:none;outline:2px solid #62ED96;outline-offset:2px}

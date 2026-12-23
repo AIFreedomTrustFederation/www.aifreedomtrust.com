@@ -36,6 +36,7 @@ test('Every chapter cites the published website or approved public documentation
  }
  for(const href of links){
   assert.ok(href.startsWith('index.html#')||href.startsWith('docs/')||
+    href==='vision/index.html#the-living-manifold-differentiation-and-integration'||
     href.startsWith('https://aifreedomtrustfederation.github.io/AI-Freedom-Trust/docs/pdf/')||
     href.startsWith('https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/main/docs/')||
     href.startsWith('https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/blob/main/')||
@@ -49,7 +50,11 @@ test('Every chapter cites the published website or approved public documentation
  assert.match(block,/Redshift/);
  assert.match(block,/Greenshift/);
  assert.match(block,/Blueshift/);
- assert.match(block,/Violetshift/);
+ const note=block.slice(block.indexOf('<section class="wp-reading-note"'));
+ for(const phase of ['Blackshift','Redshift','Greenshift','Blueshift','Violet','Whiteshift']) assert.match(note,new RegExp(phase));
+ assert.match(read('vision/index.html'),/id="the-living-manifold-differentiation-and-integration"/);
+ assert.match(read('index.html'),/id="six-dimensions"/);
+ assert.doesNotMatch(note,/index\.html#spectral-pathways/);
 });
 
 test('Standalone atlas augments source projection while embedded public entrance is isolated',()=>{

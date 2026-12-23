@@ -58,7 +58,7 @@ export const DOCS = [
   ['universal-os', 'docs/aift-universal-os-alignment.md', 'papers'],
   ['security-and-privacy', 'docs/security-and-privacy.md', 'papers'],
   ['aethercore-white-paper', null, 'research', 'aethercore-white-paper-volume-i.pdf', 'The AetherCore White Paper, Volume I'],
-  ['aethercore-studies', 'research/aethercore-test-001/README.md', 'research', 'aethercore-empirical-trust-density-covid.pdf'],
+  ['aethercore-studies', 'research/aethercore-test-001/README.md', 'research', 'aethercore-empirical-trust-density-covid.pdf', 'AetherCore Test 001: Trust Density and COVID Shock Recovery (Study Overview)'],
   ['aethercore-review-packet', 'docs/aethercore-external-review-packet.md', 'research'],
   ['aethercore-test-001', 'research/aethercore-test-001/report/aethercore_test_001_report.md', 'research'],
   ['aethercore-test-002', 'research/aethercore-test-001/report/aethercore_test_002_behavioral_resistance.md', 'research'],
