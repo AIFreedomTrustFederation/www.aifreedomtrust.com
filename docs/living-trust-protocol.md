@@ -10,7 +10,7 @@ Related: [`federation-operating-model.md`](federation-operating-model.md), [`sec
 
 The Living Trust Protocol is the proposed unifying architecture for the AI Freedom Trust Federation. Its objective is an infrastructure of trust that can survive successive generations of computing, cryptography, artificial intelligence, and technological transformation without sacrificing human sovereignty, institutional continuity, or individual freedom.
 
-Post-quantum cryptography is one renewable component of this architecture, not the destination.
+Post-quantum cryptography is one renewable component of this architecture, not the destination. The long-horizon objective extends to independently constituted legal trusts, productive assets and intergenerational stewardship. Participants retain defined beneficial interests and voluntarily cooperate under shared standards without transferring ownership to the Federation. Jurisdiction-specific instruments, lawful tax planning, fiduciary duties, beneficiary remedies and Indigenous nations’ own authorized governance remain essential.
 
 ## Twelve pillars of enduring trust
 
@@ -20,13 +20,13 @@ Post-quantum cryptography is one renewable component of this architecture, not t
 | 02 | Cryptography | Quantum-ready, algorithm-agile security |
 | 03 | Privacy | Selective disclosure, confidential computing, and zero-knowledge proofs |
 | 04 | Memory | Encrypted, portable, user-controlled knowledge |
-| 05 | Intelligence | Verifiable AI actions and explicitly delegated authority |
+| 05 | Intelligence | Event-driven contractual proposals, verifiable AI actions and explicitly delegated authority |
 | 06 | Governance | Transparent consent, dissent, accountability, and constitutional constraints |
 | 07 | Resilience | Distributed recovery without centralized points of failure |
-| 08 | Economy | Sustainable circulation, transparent accounting, and bounded obligations |
+| 08 | Economy | Productive assets, lawful tax efficiency, sustainable circulation, transparent accounting and bounded obligations |
 | 09 | Interoperability | Open protocols across applications, agents, and computing environments |
 | 10 | Verification | Independently reproducible evidence and software provenance |
-| 11 | Continuity | Multigenerational migration, preservation, and technological renewal |
+| 11 | Continuity | Multigenerational succession, preservation of productive assets and technological renewal |
 | 12 | Sovereignty | Human authority over identities, assets, information, and AI |
 
 These pillars are design constraints for future work. Implementation of any pillar requires a claimed work item on Issue #82, reuse of existing components, preservation of existing accounts and ownership, and independently verifiable evidence.
@@ -67,7 +67,7 @@ Near-term (2026–2027): hybrid TLS (X25519MLKEM768) at the edge, algorithm meta
 
 Hermes, Mysterion, Aetherion, and future Federation agents operate under verifiable, limited delegations of authority. Each agent is intended to have its own machine identity, authorized capabilities, spending ceilings, expiration periods, revocation mechanisms, and signed execution receipts.
 
-An agent’s intelligence does not confer authority. Authority remains with the humans whose interests the agent serves.
+An agent’s intelligence does not confer authority. Authority remains with legally authorized humans and institutions. Aetherion should learn from attorney-reviewed situations, precedents and simulated outcomes to propose human-readable agreements and machine-executable DAO governance rules. BookSmith maintains versioned legal instruments; FIAM verifies roles and consent; Monolithic0de enforces deterministic authorization; Qrypt protects confidential records; CircleUnchain preserves signed provenance and execution receipts. These are proposed integrations, not existing legal services. No model may independently create legal rights, amend executed trusts, or authorize asset transfers. Independent review, lawful remedies and fiduciary accountability remain available.
 
 ## Living system movements
 
@@ -76,14 +76,14 @@ The following mappings are design metaphors, not mathematical or security proofs
 | Movement | Engineering manifestation |
 |----------|---------------------------|
 | Blackshift | Failure recognition, containment, and recovery |
-| Redshift | Historical memory, provenance, and accountability |
-| Greenshift | Present operation, equilibrium, and consent |
-| Blueshift | Future planning, innovation, and anticipation |
-| Purpleshift | Integration, synthesis, and technological migration |
+| Redshift | Biological intelligence: lived experience, relationships, historical memory and moral awareness |
+| Greenshift | Creative Intelligence: emergent cooperative solutions through synthesis, equilibrium and consent |
+| Blueshift | Artificial intelligence: computational reasoning, verification, planning and anticipation |
+| Purpleshift | Integration and technological migration; synthesis is a process, not the name of emergent intelligence |
 | Whiteshift | Expanded capability bounded by governance |
 | Return | Renewal, correction, and restoration of balance |
 
-Symbolic architecture guides adaptive, accountable design. It is not evidence of security.
+Symbolic architecture guides adaptive, accountable design. It is not evidence of security. The appearance of evil or a credible potential vulnerability may motivate evolutionary remediation without constituting proof of wrongdoing. Distinguish documented events, allegations and hypothetical risks; translate vulnerabilities into testable safeguards, including safeguards against institutional capture by the Federation itself.
 
 ## Multigenerational engineering roadmap
 
@@ -96,10 +96,10 @@ Complete FIAM, Booksmith integration, shared identity, passkeys, hybrid TLS, rec
 Portable credentials, encrypted vaults, distributed recovery, confidential computing, compatible post-quantum signatures, and interoperable applications.
 
 **Federation · 2029–2035**
-Independent trust operators, decentralized infrastructure, cryptographic migration, portable AI agents, and sustainable economic coordination.
+Independent trust operators, decentralized infrastructure, cryptographic migration, portable AI agents and sustainable economic coordination. Explore attorney-reviewed modular trust instruments, affordable formation workflows and adaptive DAO governance with jurisdiction-specific validation.
 
 **Continuity · 2035 onward**
-Multigenerational preservation, succession, technological independence, and continual adaptation to emerging computing paradigms.
+Multigenerational preservation, succession, technological independence and continual adaptation. Preserve ancestral and productive assets where lawful and financially sustainable, with defined beneficial interests, trustee accountability and exceptions for legitimate beneficiary needs.
 
 ## Implementation rules
 
@@ -108,7 +108,8 @@ Multigenerational preservation, succession, technological independence, and cont
 - Reuse the existing AccountStore and identity authority. Do not create duplicate identity databases.
 - Preserve existing accounts, manuscripts, permissions, and user ownership.
 - Public language must not claim capabilities that lack independent evidence.
-- Agent review does not substitute for required authorized human review.
+- Agent review does not substitute for required authorized human or professional legal review. Validate legal corpus versions, contract schemas, negative authorization controls, succession and dispute simulations, and signed evidence before any authorized operational pilot.
+- Revise living documentation in place, preserving exact prior revisions through Git and binding accepted changes to existing evidence mechanisms where available.
 - Completion means operational, independently verified systems, not redesigned pages or isolated tests.
 
 ## Unifying principle
