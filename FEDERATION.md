@@ -6,11 +6,11 @@
 
 ## Role
 
-public portal and mission-facing federation surface
+Public gateway to the Federation’s living computational, legal and economic architecture.
 
 ## Operating Principle
 
-This repository is part of the AI Freedom Trust Federation operating system. It remains sovereign in its own repo while participating in the shared federation control plane.
+This repository is part of the AI Freedom Trust Federation operating system. It retains its own repository boundaries while participating in shared, accountable Federation coordination. The Federation’s broader mission is to enable independent individuals, households, organizations and communities to preserve their assets, knowledge and agency across generations through voluntary cooperation, not centralized ownership. These are architectural objectives, not claims of operational legal or financial services.
 
 ## Control Plane
 
