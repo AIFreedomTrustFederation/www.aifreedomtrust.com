@@ -20,7 +20,7 @@ import { PolicyError } from './policy.mjs';
 
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 export const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
-export const TURNSTILE_ACTIONS = Object.freeze({ register: 'register', login: 'login', 'recover-password': 'recover' });
+export const TURNSTILE_ACTIONS = Object.freeze({ register: 'register', 'register-native': 'register', login: 'login', 'recover-password': 'recover' });
 const TEST_SECRET = /^[123]x0{31}AA$/;
 const ACTION_RE = /^[A-Za-z0-9_-]{1,32}$/;
 

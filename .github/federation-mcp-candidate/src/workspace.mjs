@@ -554,6 +554,12 @@ export class WorkspaceLogic {
 
   // Purge everything (account deletion). Returns a summary first; the DO
   // wrapper calls storage.deleteAll() afterwards.
+  health() {
+    const row = this.sql.exec('SELECT 1 AS ok').toArray()[0];
+    if (!row || row.ok !== 1) throw new PolicyError(503, 'workspace_unavailable', 'workspace store health check failed');
+    return { ok: true };
+  }
+
   purgeSummary() {
     const count = (t) => this.sql.exec(`SELECT COUNT(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0;
     return {

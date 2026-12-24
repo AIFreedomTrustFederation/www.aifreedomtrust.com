@@ -145,8 +145,10 @@ export class FetchEmailSender extends EmailSender {
       // Bind the implementation: the Workers runtime's global fetch throws
       // "Illegal invocation" when called as a detached `this.fetchImpl`.
       const doFetch = this.fetchImpl ? this.fetchImpl.bind(globalThis) : globalThis.fetch;
-      const res = await doFetch(this.url, { method: 'POST', headers, body, signal: controller.signal });
-      if (!res.ok) throw new Error(`email webhook responded ${res.status}`);
+      let res;
+      try { res = await doFetch(this.url, { method: 'POST', headers, body, signal: controller.signal }); }
+      catch { throw new PolicyError(503, 'email_delivery_unreachable', 'email delivery service is unreachable'); }
+      if (!res.ok) throw new PolicyError(503, 'email_delivery_unreachable', `email webhook responded ${res.status}`);
       return { sent: true };
     } finally {
       clearTimeout(timer);
@@ -203,4 +205,36 @@ export function resetLink(baseUrl, token) {
 }
 export function emailChangeLink(baseUrl, token) {
   return `${stripTrailingSlashes(String(baseUrl))}/login#confirm-email=${encodeURIComponent(token)}`;
+}
+// Structured capability descriptor separating configured sender presence from
+// independently verified, fresh commissioning evidence. Fails closed on missing,
+// stale, or commit-mismatched commissioning claims.
+export function describeEmailCapability(emailSender, env = {}, { now = Date.now() } = {}) {
+  const senderConfigured = Boolean(emailSender && emailSender.configured);
+  const attemptedConfig = Boolean(env.EMAIL_WEBHOOK_URL || env.EMAIL_DESTINATION_GATE === 'cloudflare');
+  const senderStatus = senderConfigured ? 'configured_unverified' : (attemptedConfig ? 'misconfigured' : 'uncommissioned');
+  const claimedCommissioned = env.EMAIL_COMMISSIONED === 'verified';
+  const evidenceCommit = typeof env.EMAIL_COMMISSIONING_COMMIT === 'string' ? env.EMAIL_COMMISSIONING_COMMIT.trim() : '';
+  const sourceCommit = typeof env.SOURCE_COMMIT === 'string' ? env.SOURCE_COMMIT.trim() : '';
+  const verifiedAt = typeof env.EMAIL_COMMISSIONING_VERIFIED_AT === 'string' ? env.EMAIL_COMMISSIONING_VERIFIED_AT.trim() : '';
+  const reviewer = typeof env.EMAIL_COMMISSIONING_REVIEWER === 'string' ? env.EMAIL_COMMISSIONING_REVIEWER.trim() : '';
+  const rawMaxAge = Number(env.EMAIL_COMMISSIONING_MAX_AGE_SECONDS || 86400);
+  const maxAgeSeconds = Number.isInteger(rawMaxAge) && rawMaxAge >= 60 && rawMaxAge <= 604800 ? rawMaxAge : 86400;
+  let commissioningStatus = 'uncommissioned';
+  if (claimedCommissioned) {
+    const verifiedMs = Date.parse(verifiedAt);
+    const commitValid = /^[0-9a-f]{40}$/.test(evidenceCommit) && (!sourceCommit || evidenceCommit === sourceCommit);
+    if (!senderConfigured || !reviewer || !evidenceCommit || !Number.isFinite(verifiedMs)) commissioningStatus = 'missing_evidence';
+    else if (!commitValid || verifiedMs > now + 60000 || (now - verifiedMs) > maxAgeSeconds * 1000) commissioningStatus = 'stale_evidence';
+    else commissioningStatus = 'verified_commissioned';
+  }
+  const status = commissioningStatus === 'verified_commissioned' ? 'verified_commissioned' : (['missing_evidence', 'stale_evidence'].includes(commissioningStatus) ? commissioningStatus : senderStatus);
+  return {
+    capability: 'optional_email', status, senderConfigured, commissioningStatus, failClosed: true,
+    emailBasedRegistrationAvailable: senderConfigured && commissioningStatus === 'verified_commissioned',
+    deliveryMode: senderConfigured ? 'federation_webhook' : 'disabled_fail_closed',
+    destinationGate: env.EMAIL_DESTINATION_GATE === 'cloudflare' ? 'cloudflare-verified' : 'none',
+    commissioningEvidence: { commit: evidenceCommit || null, verifiedAt: verifiedAt || null, independentReviewer: reviewer || null, maxAgeSeconds },
+    operations: ['register_verification', 'resend_verification', 'forgot_password', 'email_change'],
+  };
 }

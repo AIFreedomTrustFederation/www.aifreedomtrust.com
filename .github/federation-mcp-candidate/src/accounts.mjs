@@ -268,6 +268,36 @@ export class AccountsLogic {
     this.sql.exec('INSERT INTO register_windows_v1(window, n) VALUES(?, 1) ON CONFLICT(window) DO UPDATE SET n = n + 1', w);
   }
 
+  health() {
+    const row = this.sql.exec('SELECT 1 AS ok').toArray()[0];
+    if (!row || row.ok !== 1) throw new PolicyError(503, 'account_store_unavailable', 'account store health check failed');
+    return { ok: true };
+  }
+
+  async registerNative({ username, password }, ip = 'unknown') {
+    validateUsername(username);
+    validatePassword(password);
+    if (!this._checkRegistrationRate(this._registerWindow(ip))) throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
+    const id = this.uuid();
+    const salt = randomToken(16);
+    const hash = await this._hash(password, salt, this.iterations);
+    const created = nowIso(this.clock());
+    const recoveryKey = randomToken(32);
+    const recoveryKeyHash = await sha256Hex(recoveryKey);
+    const outcome = this.storage.transactionSync(() => {
+      const window = this._registerWindow(ip);
+      if (!this._checkRegistrationRate(window)) return 'rate_limited';
+      if (this._account(username)) return 'duplicate_username';
+      this.sql.exec('INSERT INTO accounts_v1(id, username, password_hash, salt, iterations, created_at, email, email_verified_at, kdf) VALUES(?,?,?,?,?,?,?,?,?)', id, username, hash, salt, this.iterations, created, null, null, PASSWORD_KDF);
+      this.sql.exec('INSERT INTO recovery_keys_v1(account_id, key_hash, created_at, key_alg) VALUES(?,?,?,?)', id, recoveryKeyHash, created, RECOVERY_KEY_HASH_ALG);
+      this._bumpRegistrationRate(window);
+      return 'created';
+    });
+    if (outcome === 'rate_limited') throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
+    if (outcome === 'duplicate_username') throw new PolicyError(409, 'username_taken', 'this username is already in use');
+    return { accountId: id, username, email: null, recoveryKey, recoveryMethod: 'recovery-key', createdAt: created };
+  }
+
   async register({ username, password, email }, ip = 'unknown') {
     this._requireLinks();
     validateUsername(username);
@@ -324,7 +354,7 @@ export class AccountsLogic {
       } catch (err) {
         // The account remains unverified so a resend can work. Never log the
         // address, the token or the message body.
-        if (err?.name === 'PolicyError' && err.code === 'email_sender_unavailable') throw err;
+        if (err?.name === 'PolicyError' && (err.code === 'email_sender_unavailable' || err.code === 'email_sender_misconfigured' || err.code === 'email_delivery_unreachable')) throw err;
         console?.error?.('email_send_failed', { code: err?.code || 'send_failed', cause: err?.cause?.code, message: String(err?.message || '').slice(0, 200) });
       }
     }
@@ -674,6 +704,10 @@ export class AccountsLogic {
   async resendVerification({ email }, ip = 'unknown') {
     this._requireLinks();
     const normalized = normalizeEmail(email);
+    if (!this.emailSender?.configured) {
+      throw new PolicyError(503, 'email_sender_unavailable', 'email delivery is not configured');
+    }
+
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
     const emailHash = await sha256Hex(normalized);
@@ -705,6 +739,10 @@ export class AccountsLogic {
   async forgotPassword({ email }, ip = 'unknown') {
     this._requireLinks();
     const normalized = normalizeEmail(email);
+    if (!this.emailSender?.configured) {
+      throw new PolicyError(503, 'email_sender_unavailable', 'email delivery is not configured');
+    }
+
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
     const emailHash = await sha256Hex(normalized);
@@ -790,6 +828,10 @@ export class AccountsLogic {
   async requestEmailChange(bearer, { email, password }, ip = 'unknown') {
     this._requireLinks();
     const normalized = normalizeEmail(email);
+    if (!this.emailSender?.configured) {
+      throw new PolicyError(503, 'email_sender_unavailable', 'email delivery is not configured');
+    }
+
     const proof = await this._passwordProof(bearer, password, true);
     const token = randomToken(32);
     const tokenHash = await sha256Hex(token);
