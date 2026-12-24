@@ -33,8 +33,15 @@ import {
 export const MAX_LOGIN_FAILURES = 8;
 export const LOCKOUT_MS = 15 * 60 * 1000;
 export const REGISTER_PER_IP_PER_HOUR = 10;
+export const REGISTER_WINDOW_MS = 3600000;
+// Preserve accumulated partial failures for a full inactive day, and never
+// remove a still-active lock. Per-client throttles remain independent.
+export const LOGIN_FAILURE_RETENTION_MS = 24 * 3600000;
 export const SECURITY_ATTEMPTS_PER_WINDOW = 8;
 export const SECURITY_WINDOW_MS = 15 * 60 * 1000;
+// Email send-limit windows (see _emailAllowance and _pruneEmailSendWindows).
+export const EMAIL_HOUR_WINDOW_MS = 3600000;
+export const EMAIL_DAY_WINDOW_MS = 86400000;
 // FIAM-03 II.7: per-client limits taken atomically BEFORE any hashing, and a
 // ceiling on concurrent key-derivation work in this single account store.
 export const LOGIN_PER_CLIENT_PER_WINDOW = 30;
@@ -78,11 +85,14 @@ const SCHEMA_STATEMENTS = [
     scopes TEXT NOT NULL, created_at TEXT NOT NULL, expires_ms INTEGER NOT NULL,
     revoked_at TEXT, hash_alg TEXT NOT NULL DEFAULT '${TOKEN_HASH_ALG}')`,
   `CREATE INDEX IF NOT EXISTS tokens_v1_account ON tokens_v1(account_id)`,
+  `CREATE INDEX IF NOT EXISTS tokens_v1_expiry ON tokens_v1(expires_ms)`,
   `CREATE TABLE IF NOT EXISTS login_failures_v1 (
     username TEXT PRIMARY KEY, fails INTEGER NOT NULL, locked_until_ms INTEGER NOT NULL DEFAULT 0,
     updated_ms INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS login_failures_updated_v1 ON login_failures_v1(updated_ms)`,
   `CREATE TABLE IF NOT EXISTS security_attempts_v1 (
     account_id TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS security_attempts_window_v1 ON security_attempts_v1(window_start_ms)`,
   `CREATE TABLE IF NOT EXISTS session_containment_attempts_v1 (
     token_hash TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS session_containment_window_v1 ON session_containment_attempts_v1(window_start_ms)`,
@@ -92,6 +102,11 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS client_limits_v1 (
     bucket TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_ms INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS client_limits_expiry_v1 ON client_limits_v1(expires_ms)`,
+  // Durable, minimal erasure receipts. No manuscript text, credential or error detail.
+  `CREATE TABLE IF NOT EXISTS workspace_erasure_v1 (
+    account_id TEXT PRIMARY KEY, requested_at TEXT NOT NULL, state TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, next_attempt_ms INTEGER NOT NULL,
+    confirmed_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS register_windows_v1 (
     window TEXT PRIMARY KEY, n INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS email_tokens_v1 (
@@ -103,6 +118,7 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS email_send_windows_v1 (
     key TEXT PRIMARY KEY, window_start_ms INTEGER NOT NULL, count INTEGER NOT NULL,
     last_sent_ms INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS email_send_windows_start_v1 ON email_send_windows_v1(window_start_ms)`,
 ];
 
 // Ported verbatim from 276a9fec (PR #95, feat/fiam-02-recovery-key) so both
@@ -198,6 +214,71 @@ export class AccountsLogic {
     this._ensureColumn('accounts_v1', 'email', 'email TEXT');
     this._ensureColumn('accounts_v1', 'email_verified_at', 'email_verified_at TEXT');
     this.sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_v1_email_unique ON accounts_v1(email) WHERE email IS NOT NULL');
+    // Old accepted deletion requests may have encountered a swallowed purge
+    // failure. Retry them idempotently, never schedule an active account.
+    this.sql.exec("INSERT OR IGNORE INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) SELECT id, deleted_at, 'pending', 0 FROM accounts_v1 WHERE deleted_at IS NOT NULL");
+    this._scrubLegacyTombstones();
+    this._pruneIdentityRetention(this.clock());
+  }
+
+  // Existing registration keys end in a decimal UTC hour, including IPv6
+  // keys that contain colons. Parse only the final digit suffix; retain
+  // current and future windows (clock rollback must not reset a quota).
+  _pruneRegistrationWindows(now) {
+    this.sql.exec(`DELETE FROM register_windows_v1
+      WHERE substr(rtrim(window, '0123456789'), -1) = ':'
+        AND length(window) > length(rtrim(window, '0123456789'))
+        AND CAST(substr(window, length(rtrim(window, '0123456789')) + 1) AS INTEGER) < ?`,
+    Math.floor(now / REGISTER_WINDOW_MS));
+  }
+
+  _pruneIdentityRetention(now) {
+    this._pruneRegistrationWindows(now);
+    this._pruneEmailSendWindows(now);
+    // Consumed links can never be replayed, expired ones already fail closed.
+    this.sql.exec('DELETE FROM email_tokens_v1 WHERE consumed_at IS NOT NULL OR expires_ms <= ?', now);
+    // Keep every unexpired session, even revoked sessions, so revocation and
+    // active-token denial semantics do not change. After expiry and cleanup,
+    // a formerly expired token is unknown (still HTTP 401).
+    this.sql.exec('DELETE FROM tokens_v1 WHERE expires_ms <= ?', now);
+    this.sql.exec('DELETE FROM login_failures_v1 WHERE updated_ms <= ? AND locked_until_ms <= ?', now - LOGIN_FAILURE_RETENTION_MS, now);
+    this.sql.exec('DELETE FROM client_limits_v1 WHERE expires_ms <= ?', now);
+    this.sql.exec('DELETE FROM security_attempts_v1 WHERE window_start_ms <= ?', now - SECURITY_WINDOW_MS);
+    this.sql.exec('DELETE FROM session_containment_attempts_v1 WHERE window_start_ms <= ?', now - SECURITY_WINDOW_MS);
+  }
+
+  // email_send_windows_v1 keys hold a deterministic email digest or a source
+  // network key plus the window index. Only the current hour and day windows
+  // enforce a limit (_windowRow resets any row from an older window), so a
+  // row whose window has ended carries no abuse control and is deleted:
+  // hour rows once their hour is over, day rows once their day is over.
+  // Rows for the current windows are kept, so live limits never reset early.
+  // Runs on store open and before each send decision.
+  _pruneEmailSendWindows(now) {
+    this.sql.exec(`DELETE FROM email_send_windows_v1
+      WHERE window_start_ms <= ? OR (instr(key, ':h:') > 0 AND window_start_ms <= ?)`,
+    now - EMAIL_DAY_WINDOW_MS, now - EMAIL_HOUR_WINDOW_MS);
+  }
+
+  // Accounts deleted before the deletion transaction cleared personal data
+  // can still hold an email, its verification time, a password hash and salt,
+  // email links, a recovery key or unrevoked sessions, and they can never call
+  // delete again. Reduce every deleted account to the same minimal tombstone
+  // a new deletion leaves (id, username, created/deleted timestamps).
+  // Idempotent: each statement matches only deleted accounts that still hold
+  // something, so a clean store is left unchanged. This clears the gateway's
+  // own rows only; it is not a claim of physical erasure from storage media
+  // or of removal from any mail provider (see forget() in email-destinations).
+  _scrubLegacyTombstones() {
+    const deleted = 'SELECT id FROM accounts_v1 WHERE deleted_at IS NOT NULL';
+    this.storage.transactionSync(() => {
+      this.sql.exec(`UPDATE accounts_v1 SET email = NULL, email_verified_at = NULL, password_hash = '', salt = ''
+        WHERE deleted_at IS NOT NULL AND (email IS NOT NULL OR email_verified_at IS NOT NULL OR password_hash <> '' OR salt <> '')`);
+      this.sql.exec(`DELETE FROM email_tokens_v1 WHERE account_id IN (${deleted})`);
+      this.sql.exec(`DELETE FROM recovery_keys_v1 WHERE account_id IN (${deleted})`);
+      this.sql.exec(`UPDATE tokens_v1 SET revoked_at = (SELECT deleted_at FROM accounts_v1 a WHERE a.id = tokens_v1.account_id)
+        WHERE revoked_at IS NULL AND account_id IN (${deleted})`);
+    });
   }
 
   _ensureColumn(table, column, ddl) {
@@ -255,7 +336,7 @@ export class AccountsLogic {
   }
 
   _registerWindow(ip) {
-    const hour = Math.floor(this.clock() / 3600000);
+    const hour = Math.floor(this.clock() / REGISTER_WINDOW_MS);
     return `ip:${clientKey(ip)}:${hour}`;
   }
 
@@ -276,6 +357,7 @@ export class AccountsLogic {
     if (!this.emailSender?.configured) {
       throw new PolicyError(503, 'email_sender_unavailable', 'email delivery is not configured');
     }
+    this._pruneIdentityRetention(this.clock());
     if (!this._checkRegistrationRate(this._registerWindow(ip))) {
       throw new PolicyError(429, 'rate_limited', 'too many accounts created from this address; try again later');
     }
@@ -342,6 +424,7 @@ export class AccountsLogic {
     if (!/^[a-z0-9][a-z0-9-]{2,31}$/.test(username)) {
       throw new PolicyError(401, 'invalid_credentials', 'username or password is incorrect');
     }
+    this._pruneIdentityRetention(this.clock());
     const readLock = () => this.sql.exec('SELECT fails, locked_until_ms FROM login_failures_v1 WHERE username = ?', username).toArray()[0];
     const lockedError = () => new PolicyError(429, 'rate_limited', 'too many failed attempts; this account name is locked for a few minutes');
     if ((readLock()?.locked_until_ms ?? 0) > this.clock()) throw lockedError();
@@ -649,14 +732,15 @@ export class AccountsLogic {
   // do not reveal whether an account exists. Call inside a transaction.
   _emailAllowance(emailHash, ipKey) {
     const now = this.clock();
-    const hour = Math.floor(now / 3600000);
-    const day = Math.floor(now / 86400000);
-    const emailHour = this._windowRow(`email:${emailHash}:h:${hour}`, hour * 3600000);
+    this._pruneIdentityRetention(now);
+    const hour = Math.floor(now / EMAIL_HOUR_WINDOW_MS);
+    const day = Math.floor(now / EMAIL_DAY_WINDOW_MS);
+    const emailHour = this._windowRow(`email:${emailHash}:h:${hour}`, hour * EMAIL_HOUR_WINDOW_MS);
     if (emailHour.count >= EMAIL_SENDS_PER_EMAIL_PER_HOUR) return false;
     if (now - emailHour.last_sent_ms < EMAIL_RESEND_MIN_INTERVAL_MS) return false;
-    const emailDay = this._windowRow(`email:${emailHash}:d:${day}`, day * 86400000);
+    const emailDay = this._windowRow(`email:${emailHash}:d:${day}`, day * EMAIL_DAY_WINDOW_MS);
     if (emailDay.count >= EMAIL_SENDS_PER_EMAIL_PER_DAY) return false;
-    const ipHour = this._windowRow(`ip:${ipKey}:h:${hour}`, hour * 3600000);
+    const ipHour = this._windowRow(`ip:${ipKey}:h:${hour}`, hour * EMAIL_HOUR_WINDOW_MS);
     if (ipHour.count >= EMAIL_SENDS_PER_IP_PER_HOUR) return false;
     for (const row of [emailHour, emailDay, ipHour]) {
       this.sql.exec('UPDATE email_send_windows_v1 SET count = count + 1, last_sent_ms = ? WHERE key = ?', now, row.key);
@@ -853,10 +937,15 @@ export class AccountsLogic {
     return { emailChanged: true };
   }
 
-  // Permanently delete the account (password re-confirmation required).
-  // The caller is responsible for purging the author's workspace.
-  async delete(bearer, { password }) {
+  // Revoke the account and durably queue workspace erasure in one SQL
+  // transaction. Schedule the alarm before committing, after password proof,
+  // so a scheduling failure cannot leave a newly disabled account unqueued.
+  // Personal account data is cleared in the same transaction; only a minimal
+  // tombstone (id, username, created/deleted timestamps) remains so the
+  // username cannot be re-registered to impersonate the former author.
+  async delete(bearer, { password }, schedule = async () => {}) {
     const proof = await this._passwordProof(bearer, password);
+    await schedule();
     let retiredEmail = null;
     const out = this.storage.transactionSync(() => {
       const auth = this._recheckPasswordProof(proof);
@@ -865,12 +954,39 @@ export class AccountsLogic {
       this.sql.exec("UPDATE accounts_v1 SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec("UPDATE tokens_v1 SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL", deletedAt, auth.accountId);
       this.sql.exec('DELETE FROM recovery_keys_v1 WHERE account_id = ?', auth.accountId);
-      return { deleted: true, accountId: auth.accountId, deletedAt };
+      this.sql.exec('DELETE FROM email_tokens_v1 WHERE account_id = ?', auth.accountId);
+      this.sql.exec("UPDATE accounts_v1 SET email = NULL, email_verified_at = NULL, password_hash = '', salt = '' WHERE id = ?", auth.accountId);
+      this.sql.exec("INSERT INTO workspace_erasure_v1(account_id, requested_at, state, next_attempt_ms) VALUES(?, ?, 'pending', ?)", auth.accountId, deletedAt, this.clock());
+      return { deleted: true, accountId: auth.accountId, deletedAt, workspacePurge: 'pending' };
     });
-    // Mail v1: retire the member's Cloudflare destination address (best effort,
-    // after the deletion has committed; the sender never logs the address).
+    // Mail v1: tell the sender the address is no longer used by this account.
+    // The current sender deliberately RETAINS the provider destination (it may
+    // be shared; ownership is unverified), so the address can remain with the
+    // mail provider after deletion until an operator reconciles it. Nothing
+    // here retries, and nothing claims the provider copy was removed.
     if (retiredEmail) await this._forgetDestination(retiredEmail);
     return out;
+  }
+  hasPendingPurges() {
+    return !!this.sql.exec("SELECT account_id FROM workspace_erasure_v1 WHERE state = 'pending' LIMIT 1").toArray()[0];
+  }
+
+  duePurges(limit = 20) {
+    return this.sql.exec("SELECT account_id FROM workspace_erasure_v1 WHERE state = 'pending' AND next_attempt_ms <= ? ORDER BY next_attempt_ms, account_id LIMIT ?", this.clock(), Math.min(20, Math.max(1, limit | 0))).toArray().map(r => r.account_id);
+  }
+
+  confirmPurge(accountId) {
+    this.sql.exec("UPDATE workspace_erasure_v1 SET state = 'purged', confirmed_at = ? WHERE account_id = ? AND state = 'pending'", nowIso(this.clock()), accountId);
+  }
+
+  deferPurge(accountId) {
+    this.storage.transactionSync(() => {
+      const row = this.sql.exec("SELECT attempts FROM workspace_erasure_v1 WHERE account_id = ? AND state = 'pending'", accountId).toArray()[0];
+      if (!row) return;
+      const attempts = row.attempts + 1;
+      const next = this.clock() + Math.min(3600000, 60000 * 2 ** Math.min(6, attempts - 1));
+      this.sql.exec("UPDATE workspace_erasure_v1 SET attempts = ?, next_attempt_ms = ? WHERE account_id = ? AND state = 'pending'", attempts, next, accountId);
+    });
   }
 
   async _forgetDestination(email) {

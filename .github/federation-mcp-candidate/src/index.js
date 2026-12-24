@@ -231,9 +231,7 @@ async function route(request, env) {
     }
     if (action === 'delete') {
       const bearer = bearerFrom(request);
-      const out = await callAccounts(env, 'delete', { bearer, password: body.password });
-      try { await callWorkspace(env, out.accountId, 'purge', {}); } catch { /* tokens already revoked; workspace is unreachable */ }
-      return json(out);
+      return json(await callAccounts(env, 'delete', { bearer, password: body.password }));
     }
     return json(errBody('not_found', 'unknown account action'), 404);
   }
@@ -296,6 +294,43 @@ export class AccountStore extends DurableObject {
       emailSender: buildGatedEmailSender(env),
       emailBaseUrl: env.EMAIL_PUBLIC_BASE_URL || '',
     });
+    this.purgeEnv = env;
+    this.purgeInFlight = new Set();
+    ctx.blockConcurrencyWhile(async () => {
+      if (this.logic.hasPendingPurges()) await this.ensurePurgeAlarm();
+    });
+  }
+
+  async ensurePurgeAlarm() {
+    const target = Date.now() + 60000;
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > target) await this.ctx.storage.setAlarm(target);
+  }
+
+  async tryPurge(accountId) {
+    if (this.purgeInFlight.has(accountId)) return 'pending';
+    this.purgeInFlight.add(accountId);
+    try {
+      const receipt = await callWorkspace(this.purgeEnv, accountId, 'purge', {});
+      if (receipt?.purged !== true || receipt.tombstoned !== true || receipt.remaining !== 0) {
+        throw new Error('unconfirmed workspace erasure');
+      }
+      this.logic.confirmPurge(accountId);
+      return 'purged';
+    } catch {
+      // The account remains revoked and its durable request remains pending.
+      this.logic.deferPurge(accountId);
+      return 'pending';
+    } finally {
+      this.purgeInFlight.delete(accountId);
+    }
+  }
+
+  async alarm() {
+    if (!this.logic.hasPendingPurges()) return;
+    // Re-arm before external calls, so an interrupted batch can be retried.
+    await this.ctx.storage.setAlarm(Date.now() + 60000);
+    for (const id of this.logic.duePurges()) await this.tryPurge(id);
   }
 
   async fetch(req) {
@@ -319,7 +354,10 @@ export class AccountStore extends DurableObject {
         case 'enrollRecoveryKey': return json(await this.logic.enrollRecoveryKey(args.bearer, args));
         case 'revokeRecoveryKey': return json(await this.logic.revokeRecoveryKey(args.bearer, args));
         case 'recoverPassword': return json(await this.logic.recoverPassword(args, args?.ip));
-        case 'delete': return json(await this.logic.delete(args.bearer, args));
+        case 'delete': {
+          const out = await this.logic.delete(args.bearer, args, () => this.ensurePurgeAlarm());
+          return json({ ...out, workspacePurge: await this.tryPurge(out.accountId) });
+        }
         case 'authorize': return json(await this.logic.authorize(args.bearer));
         default: return json(errBody('not_found', `unknown account method ${method}`), 404);
       }
@@ -334,26 +372,38 @@ export class WorkspaceStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.logic = new WorkspaceLogic(ctx.storage);
+    this.serial = Promise.resolve();
+    this.pending = 0;
   }
 
+  // Serialize the whole workspace operation, including asynchronous hashes and
+  // exports, so a previously authorized request cannot write after erasure.
   async fetch(req) {
+    if (this.pending >= 64) return json(errBody('workspace_busy', 'workspace temporarily busy'), 429);
+    this.pending++;
+    const work = this.serial.then(() => this.dispatch(req));
+    this.serial = work.catch(() => {});
+    try { return await work; } finally { this.pending--; }
+  }
+
+  async dispatch(req) {
     try {
       const body = await readBoundedJSON(req, MAX_BODY);
       const { method, args } = body;
       switch (method) {
         case 'invoke': {
+          this.logic.assertActive();
           const tool = TOOL_LOOKUP[args.tool];
           if (!tool) return json(errBody('unknown_tool', `unknown tool ${args.tool}`), 404);
           const result = await executeTool(tool, this.logic, args.arguments ?? {}, args.scopes ?? []);
           return json(result);
         }
         case 'ai_budget': {
+          this.logic.assertActive();
           return json(this.logic.spendAiBudget(AI_CALLS_PER_HOUR, AI_WINDOW_MS));
         }
         case 'purge': {
-          const summary = this.logic.purgeSummary();
-          await this.ctx.storage.deleteAll();
-          return json({ purged: true, summary });
+          return json(this.logic.purge());
         }
         default: return json(errBody('not_found', `unknown workspace method ${method}`), 404);
       }
