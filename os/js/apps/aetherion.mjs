@@ -40,7 +40,7 @@ export async function mount(body, ctx) {
       <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" size="9"></label>
       <button type="submit" class="primary">Pair</button>
 </form>
-    <details class="ae-os-status"><summary>Federation Automation (local OS)</summary>
+    <details class="ae-os-status"><summary>Mysterion Zenith (local OS observation)</summary>
       <p class="small muted">Optional read-only observation of aggregate queue counts. Requires a paired browser and separate device-owner authorization. Does not start the model or execute tasks.</p>
       <button type="button" class="ae-os-check">Check local automation</button>
       <p class="ae-os-result small" role="status">Not checked in this session.</p></details>

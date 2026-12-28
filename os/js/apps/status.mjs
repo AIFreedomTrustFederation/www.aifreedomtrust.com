@@ -17,7 +17,7 @@ export function mount(body, ctx) {
       ['Covenant Library pin', os.library ? `${escapeHtml(os.library.source.repository)}@${os.library.source.commit.slice(0, 12)} · ${os.library.documents.length} documents` : 'not loaded'],
       ['Network', s.online ? 'online (navigator.onLine)' : 'offline'],
       ['Aetherion', `${escapeHtml(s.aetherion)}${s.aetherionDetail ? ` — ${escapeHtml(s.aetherionDetail)}` : ''}`],
-      ['Federation Automation', observed ? escapeHtml(automationSummary(observed.snapshot) + ' · last checked ' + observed.checkedAt) : 'Not checked — open Aetherion and select Check local automation'],
+      ['Mysterion Zenith (Federation Automation)', observed ? escapeHtml(automationSummary(observed.snapshot) + ' · last checked ' + observed.checkedAt) : 'Not checked — open Aetherion and select Check local automation'],
       ['Last health run', escapeHtml(s.health || 'not run in this session')],
       ['Open windows', `${os.wm.list().length} · workspace ${os.wm.workspace()}`],
       ['Content-Security-Policy', 'Enforced for /os/ by the site headers (scripts and styles from this site only)'],
