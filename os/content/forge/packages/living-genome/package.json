@@ -1,0 +1,13 @@
+{
+  "name": "@aift/living-genome",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Deterministic revision-bound Living Genome package for AIFT-Forge.",
+  "main": "src/cli.mjs",
+  "scripts": {
+    "build": "node src/cli.mjs build",
+    "verify": "node src/cli.mjs verify",
+    "check": "node src/cli.mjs check"
+  }
+}
