@@ -1,5 +1,7 @@
 """Offline regression tests for the protected CI acceptance bridge."""
 import copy
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -26,6 +28,32 @@ class InboxCIBridgeTests(unittest.TestCase):
         with patch.dict(bridge.os.environ, {}, clear=True):
             with self.assertRaises(ValueError):
                 bridge.config()
+
+    def test_preflight_configuration_reason_codes_are_safe_and_no_network(self):
+        base = {
+            "FIAM_INBOX_COMMISSIONED": "verified",
+            "FIAM_INBOX_IMAP_HOST": "private-host.invalid",
+            "FIAM_INBOX_IMAP_USER": "private-user",
+            "FIAM_INBOX_IMAP_PASSWORD": "private-password",
+            "FIAM_ACCEPTANCE_ADDRESSES": ",".join(
+                f"private-{i}@mail.aifreedomtrust.com" for i in range(6)
+            ),
+        }
+        cases = [
+            ({**base, "FIAM_INBOX_COMMISSIONED": ""}, "COMMISSIONING_FLAG_REQUIRED"),
+            ({**base, "FIAM_INBOX_IMAP_HOST": ""}, "IMAP_CONFIGURATION_REQUIRED"),
+            ({**base, "FIAM_INBOX_IMAP_PASSWORD": ""}, "IMAP_CONFIGURATION_REQUIRED"),
+            ({**base, "FIAM_INBOX_IMAP_PORT": "private-invalid-port"}, "IMAP_PORT_INVALID"),
+            ({**base, "FIAM_ACCEPTANCE_ADDRESSES": "private@example.test"}, "DEDICATED_ADDRESS_POOL_INVALID"),
+        ]
+        for env, expected in cases:
+            with self.subTest(reason=expected), patch.dict(bridge.os.environ, env, clear=True), \
+                    patch.object(bridge, "preflight") as preflight, \
+                    patch.object(sys, "argv", ["fiam_inbox_ci.py", "preflight"]), \
+                    contextlib.redirect_stderr(io.StringIO()) as stderr:
+                self.assertEqual(bridge.main(), 1)
+                self.assertEqual(stderr.getvalue().strip(), f"FIAM CI blocked: {expected}")
+                preflight.assert_not_called()
 
     def test_duplicate_or_test_addresses_refused(self):
         with patch.dict(bridge.os.environ, {

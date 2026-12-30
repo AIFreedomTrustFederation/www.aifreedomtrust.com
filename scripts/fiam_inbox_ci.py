@@ -27,24 +27,32 @@ ORIGINS = {
 }
 
 
+class CommissioningError(ValueError):
+    """Fixed, public-safe reason code for configuration rejection."""
+
+
+
 def config():
     if os.environ.get("FIAM_INBOX_COMMISSIONED") != "verified":
-        raise ValueError("commissioning flag absent")
+        raise CommissioningError("COMMISSIONING_FLAG_REQUIRED")
     host, user, password, pool, port_s = (
         os.environ.get(name, "") for name in (
             "FIAM_INBOX_IMAP_HOST", "FIAM_INBOX_IMAP_USER",
             "FIAM_INBOX_IMAP_PASSWORD", "FIAM_ACCEPTANCE_ADDRESSES",
             "FIAM_INBOX_IMAP_PORT")
     )
-    port = int(port_s) if port_s else 993
+    try:
+        port = int(port_s) if port_s else 993
+    except ValueError:
+        raise CommissioningError("IMAP_PORT_INVALID") from None
     if not 1 <= port <= 65535:
-        raise ValueError("invalid IMAP port")
+        raise CommissioningError("IMAP_PORT_INVALID")
     addresses = [normalize_address(value) for value in pool.split(",") if value.strip()]
     if not host or not user or not password:
-        raise ValueError("mailbox configuration absent")
+        raise CommissioningError("IMAP_CONFIGURATION_REQUIRED")
     if (len(addresses) < 6 or len(addresses) != len(set(addresses))
             or any(not valid_address(a) or a.endswith("@example.test") for a in addresses)):
-        raise ValueError("invalid dedicated address pool")
+        raise CommissioningError("DEDICATED_ADDRESS_POOL_INVALID")
     return host, user, password, port
 
 
@@ -140,6 +148,10 @@ def main():
         (out / "ci-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         print("Verified real-mode API/browser receipt for exact SHA.")
         return 0
+    except CommissioningError as exc:
+        # Only static reason codes defined in config() reach this branch.
+        print(f"FIAM CI blocked: {exc}", file=sys.stderr)
+        return 1
     except (ValueError, OSError, RuntimeError, imaplib.IMAP4.error, subprocess.SubprocessError) as exc:
         # Exception messages can include private mailbox or transport details.
         print(f"FIAM CI blocked: {type(exc).__name__}", file=sys.stderr)
