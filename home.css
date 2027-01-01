@@ -32,6 +32,8 @@
 .home-hero__tree figcaption a{color:#bff3d6;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
 .tree-motion{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(4,6,11,.6);color:#eef2ff;font:600 13px var(--text);cursor:pointer}
 .tree-motion:hover{border-color:#bff3d6}
+/* Keep the Play button's slot while it waits for home-tree.mjs, so the caption does not reflow (layout shift) when it appears. Reduced motion and calm mode never show it, so they keep no slot. */
+@media (prefers-reduced-motion:no-preference){html:not([data-calm]) .tree-motion[hidden]{display:inline-block;visibility:hidden}}
 @media (prefers-reduced-motion: reduce){.home-hero__tree .home-hero__live{display:none}}
 .home-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0}
 .ghost{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:999px;border:1px solid #bff3d655;background:transparent;color:#bff3d6;font:600 16px var(--text);text-decoration:none;cursor:pointer}

@@ -118,6 +118,28 @@ test('at first paint the HUD covers and intercepts no control at any supported v
   }
 });
 
+// The Play button is unhidden by home-tree.mjs after first paint. Its slot is reserved in
+// home.css, so the caption links must sit exactly where they were before any script ran.
+test('the Tree caption does not reflow when the Play button appears', async () => {
+  const caption = () => [...document.querySelectorAll('.home-hero__tree figcaption a')]
+    .map(a => { const r = a.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; });
+  for (const [width, height] of [...PHONES, [768, 1024], [1280, 800]]) {
+    const still = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: false });
+    const live = await browser.newContext({ viewport: { width, height } });
+    try {
+      const before = await still.newPage();
+      await before.goto(`${base}/`, { waitUntil: 'networkidle' });
+      const after = await live.newPage();
+      await after.goto(`${base}/`, { waitUntil: 'networkidle' });
+      await after.waitForFunction(() => !document.querySelector('.tree-motion').hidden, null, { timeout: 4000 });
+      assert.deepEqual(await after.evaluate(caption), await before.evaluate(caption), `caption reflowed at ${width}x${height}`);
+    } finally {
+      await still.close();
+      await live.close();
+    }
+  }
+});
+
 test('real taps on the hero, Tree and Math controls reach them on narrow phones', async () => {
   for (const [width, height] of PHONES) {
     const { context, page } = await phone(width, height);
