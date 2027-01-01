@@ -250,7 +250,7 @@
       "role": "Interactive Intelligence, Living Genome & DreamWeaver Workspace",
       "url": "https://mysterion.aifreedomtrust.com/",
       "installUrl": "https://mysterion.aifreedomtrust.com/?intent=install",
-      "dreamWeaverUrl": "https://mysterion.aifreedomtrust.com/#dreamweaver",
+      "dreamWeaverUrl": "https://mysterion.aifreedomtrust.com/dreamweaver",
       "status": "live",
       "distribution": "Installable Web App (PWA where supported); native OS binaries not yet released",
       "phase": "blueshift"

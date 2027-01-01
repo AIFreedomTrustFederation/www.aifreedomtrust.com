@@ -84,5 +84,12 @@ html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after { animati
 }
 .world-hud [hidden] { display: none !important; }
 .world-hud.is-top { bottom: auto; }
+/* Homepage below 1024px (world.mjs): a reserved row at the top of <main> holds the HUD
+   while the hero is on screen, so it never sits over the Tree, "Mathematical foundations",
+   Play or the first actions. Past the Tree figure it floats bottom right as on other pages.
+   The row keeps its height either way, so nothing below it moves. */
+main > .world-hud-slot { display: flex; justify-content: flex-end; align-items: center; min-height: 46px; margin: 0 0 10px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.world-hud.is-docked { position: static; opacity: 1; }
+@media (min-width: 1024px) { main > .world-hud-slot { display: contents; } }
 .world-panel.is-top { bottom: auto; max-height: calc(100vh - 140px); }
 @media print { .world-hud, .world-panel { display: none; } }
