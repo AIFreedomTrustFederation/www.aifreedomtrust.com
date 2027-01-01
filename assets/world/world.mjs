@@ -233,8 +233,9 @@ function build(here) {
   // top of the page and floats only once the Tree figure has been scrolled past.
   const main = homepage ? document.querySelector('main') : null;
   const figure = homepage ? document.querySelector('[data-live-tree]') : null;
-  const slot = main && figure ? el('div', { class: 'world-hud-slot' }) : null;
-  if (slot) { slot.append(hud); main.prepend(slot); document.body.append(panel); } else document.body.append(hud, panel);
+  // index.html ships the row, so world.css reserves its height at first paint (no layout shift).
+  const slot = main && figure ? (main.querySelector(':scope > .world-hud-slot') || el('div', { class: 'world-hud-slot' })) : null;
+  if (slot) { slot.append(hud); if (!slot.isConnected) main.prepend(slot); document.body.append(panel); } else document.body.append(hud, panel);
   let docked = false;
   const placePanel = () => {
     if (!hud.classList.contains('is-top') && !docked) { panel.classList.remove('is-top'); panel.style.top = ''; panel.style.maxHeight = ''; return; }
