@@ -9,6 +9,7 @@ registry/*.cypher
 registry/*.dot
 registry/*.graphml
 registry/*.json
+!registry/universal-infrastructure-registry.v1.json
 registry/*.rdf
 reports/
 var/events/
