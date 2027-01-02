@@ -31,6 +31,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { json, errBody, PolicyError, readBoundedJSON, SERVICE, PROTOCOL, isGitCommit, MAX_BODY } from './policy.mjs';
 import { verifyTurnstile, turnstilePublic, turnstileCspSources, TURNSTILE_ACTIONS, TURNSTILE_ORIGIN } from './turnstile.mjs';
 import { AccountsLogic, bearerFrom } from './accounts.mjs';
+import { FuipProvider, providerConfig, fuipHttp } from './fuip-provider.mjs';
+import { fuipBrowser, IDENTITY_ORIGIN } from './fuip-browser.mjs';
+import { runFederationRp } from './fuip-rp.mjs';
 import { buildGatedEmailSender } from './email-destinations.mjs';
 import { WorkspaceLogic } from './workspace.mjs';
 import { handleRpcMessage } from './mcp.mjs';
@@ -127,6 +130,25 @@ async function route(request, env) {
     }
     return json(errBody('https_required', 'HTTPS is required'), 400);
   }
+  // Identity hostname never falls through to the legacy Booksmith UI/routes.
+  if (url.origin === IDENTITY_ORIGIN && !path.startsWith('/identity/v1/')) {
+    return fuipBrowser(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
+      token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)}));
+  }
+  if (['/federation/booksmith','/federation/booksmith/callback'].includes(path)) {
+    const provider=providerConfig(env),c=provider?.booksmithClient;
+    const call=(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)});
+    const verify=token=>verifyTurnstile(env,{token,action:'login',ip:clientIp(request)});
+    return runFederationRp(request,c?{enabled:true,origin:'https://booksmith.aifreedomtrust.com',path:'/federation/booksmith',redirectUri:'https://booksmith.aifreedomtrust.com/federation/booksmith/callback',title:'Booksmith AI — Federation sign-in',clientId:c.id,clientSecret:c.client_secret,resourceServerId:c.resource_server,resourceSecret:c.resource_secret,sessionKey:env.FUIP_BOOKSMITH_SESSION_KEY,audience:'aift-booksmith',tenant:'self',resource:'workspace',scope:'booksmith:read'}:null,
+      req=>new URL(req.url).pathname.startsWith('/identity/v1/')?fuipHttp(req,env,call,body=>verify(body.turnstileToken)):fuipBrowser(req,env,call,verify),
+      async ({access,subject})=>{
+        const auth=await call('booksmith-resource',{access,subject});
+        const result=await callWorkspace(env,auth.accountId,'invoke',{tool:'booksmith.list_books',arguments:{},scopes:auth.scopes});
+        const books=result.structuredContent?.books;
+        if(!Array.isArray(books))throw new Error('Booksmith resource unavailable');
+        return books.length?books.slice(0,500).map(book=>String(book.title||book.slug||'Untitled')):['Your private library is empty.'];
+      });
+  }
   const assetPath = path === '/login' ? '/' : path;
   if (method === 'GET' && Object.prototype.hasOwnProperty.call(UI_ASSETS, assetPath)) {
     const asset = UI_ASSETS[assetPath];
@@ -162,6 +184,11 @@ async function route(request, env) {
       identity: { turnstile: turnstilePublic(env).state },
       app: { web: '/', aetherion: AETHERION_ENGINE, aetherionHosted: hostedStatus(env), exports: ['markdown', 'epub', 'docx', 'pdf'], illustrations: 'author-supplied-jpeg' },
     });
+  }
+
+  if (path.startsWith('/identity/v1/')) {
+    return fuipHttp(request,env,(action,args)=>callAccounts(env,'fuip',{action,args,ip:clientIp(request)}),
+      body=>verifyTurnstile(env,{token:body.turnstileToken,action:'login',ip:clientIp(request)}));
   }
 
   if (path.startsWith('/accounts/v1/')) {
@@ -231,9 +258,7 @@ async function route(request, env) {
     }
     if (action === 'delete') {
       const bearer = bearerFrom(request);
-      const out = await callAccounts(env, 'delete', { bearer, password: body.password });
-      try { await callWorkspace(env, out.accountId, 'purge', {}); } catch { /* tokens already revoked; workspace is unreachable */ }
-      return json(out);
+      return json(await callAccounts(env, 'delete', { bearer, password: body.password }));
     }
     return json(errBody('not_found', 'unknown account action'), 404);
   }
@@ -296,6 +321,50 @@ export class AccountStore extends DurableObject {
       emailSender: buildGatedEmailSender(env),
       emailBaseUrl: env.EMAIL_PUBLIC_BASE_URL || '',
     });
+    const config = providerConfig(env);
+    this.fuip = config ? new FuipProvider(ctx.storage, this.logic, config) : null;
+    this.purgeEnv = env;
+    this.purgeInFlight = new Set();
+    ctx.blockConcurrencyWhile(async () => {
+      if (this.logic.hasPendingPurges()) await this.ensurePurgeAlarm();
+      else if (this.fuip && await this.ctx.storage.getAlarm() === null) {
+        await this.ctx.storage.setAlarm(Date.now() + 3600000);
+      }
+    });
+  }
+
+  async ensurePurgeAlarm() {
+    const target = Date.now() + 60000;
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > target) await this.ctx.storage.setAlarm(target);
+  }
+
+  async tryPurge(accountId) {
+    if (this.purgeInFlight.has(accountId)) return 'pending';
+    this.purgeInFlight.add(accountId);
+    try {
+      const receipt = await callWorkspace(this.purgeEnv, accountId, 'purge', {});
+      if (receipt?.purged !== true || receipt.tombstoned !== true || receipt.remaining !== 0) {
+        throw new Error('unconfirmed workspace erasure');
+      }
+      this.logic.confirmPurge(accountId);
+      return 'purged';
+    } catch {
+      // The account remains revoked and its durable request remains pending.
+      this.logic.deferPurge(accountId);
+      return 'pending';
+    } finally {
+      this.purgeInFlight.delete(accountId);
+    }
+  }
+
+  async alarm() {
+    const pending = this.logic.hasPendingPurges();
+    if (!pending && !this.fuip) return;
+    // Share the durable alarm; re-arm before cleanup or external calls.
+    await this.ctx.storage.setAlarm(Date.now() + (pending ? 60000 : 3600000));
+    if (pending) for (const id of this.logic.duePurges()) await this.tryPurge(id);
+    if (this.fuip) this.logic.pruneFederationRetention();
   }
 
   async fetch(req) {
@@ -305,6 +374,10 @@ export class AccountStore extends DurableObject {
       switch (method) {
         case 'register': return json(await this.logic.register(args, args?.ip));
         case 'login': return json(await this.logic.login(args, args?.ip));
+        case 'fuip': {
+          if(!this.fuip)throw new PolicyError(503,'fuip_unavailable','identity provider unavailable');
+          return json(await this.fuip.dispatch(args.action,args.args,args.ip));
+        }
         case 'resendVerification': return json(await this.logic.resendVerification(args, args?.ip));
         case 'forgotPassword': return json(await this.logic.forgotPassword(args, args?.ip));
         case 'verifyEmail': return json(await this.logic.verifyEmail(args));
@@ -319,7 +392,10 @@ export class AccountStore extends DurableObject {
         case 'enrollRecoveryKey': return json(await this.logic.enrollRecoveryKey(args.bearer, args));
         case 'revokeRecoveryKey': return json(await this.logic.revokeRecoveryKey(args.bearer, args));
         case 'recoverPassword': return json(await this.logic.recoverPassword(args, args?.ip));
-        case 'delete': return json(await this.logic.delete(args.bearer, args));
+        case 'delete': {
+          const out = await this.logic.delete(args.bearer, args, () => this.ensurePurgeAlarm());
+          return json({ ...out, workspacePurge: await this.tryPurge(out.accountId) });
+        }
         case 'authorize': return json(await this.logic.authorize(args.bearer));
         default: return json(errBody('not_found', `unknown account method ${method}`), 404);
       }
@@ -334,26 +410,38 @@ export class WorkspaceStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.logic = new WorkspaceLogic(ctx.storage);
+    this.serial = Promise.resolve();
+    this.pending = 0;
   }
 
+  // Serialize the whole workspace operation, including asynchronous hashes and
+  // exports, so a previously authorized request cannot write after erasure.
   async fetch(req) {
+    if (this.pending >= 64) return json(errBody('workspace_busy', 'workspace temporarily busy'), 429);
+    this.pending++;
+    const work = this.serial.then(() => this.dispatch(req));
+    this.serial = work.catch(() => {});
+    try { return await work; } finally { this.pending--; }
+  }
+
+  async dispatch(req) {
     try {
       const body = await readBoundedJSON(req, MAX_BODY);
       const { method, args } = body;
       switch (method) {
         case 'invoke': {
+          this.logic.assertActive();
           const tool = TOOL_LOOKUP[args.tool];
           if (!tool) return json(errBody('unknown_tool', `unknown tool ${args.tool}`), 404);
           const result = await executeTool(tool, this.logic, args.arguments ?? {}, args.scopes ?? []);
           return json(result);
         }
         case 'ai_budget': {
+          this.logic.assertActive();
           return json(this.logic.spendAiBudget(AI_CALLS_PER_HOUR, AI_WINDOW_MS));
         }
         case 'purge': {
-          const summary = this.logic.purgeSummary();
-          await this.ctx.storage.deleteAll();
-          return json({ purged: true, summary });
+          return json(this.logic.purge());
         }
         default: return json(errBody('not_found', `unknown workspace method ${method}`), 404);
       }

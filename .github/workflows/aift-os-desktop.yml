@@ -104,6 +104,15 @@ jobs:
           if [ "$ready" != 1 ]; then echo "::error::Isolated identity worker did not start"; exit 1; fi
           node "$root/e2e/web.e2e.mjs" http://127.0.0.1:8787 artifacts/aift-os/identity
           echo "Identity browser acceptance used local workerd at $(git rev-parse HEAD); not a production deployment." >> "$GITHUB_STEP_SUMMARY"
+      - name: Durable erasure after isolated Worker restart
+        env:
+          CI: "1"
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/erasure-wrangler"
+          npm install --prefix "$RUNNER_TEMP/erasure-wrangler" --no-save --no-package-lock --no-audit --no-fund wrangler@4.171.0
+          node .github/federation-mcp-candidate/e2e/erasure-restart.mjs "$RUNNER_TEMP/erasure-wrangler"
       - name: Serve the staged public site locally (with _headers, so the CSP is enforced)
         run: |
           python scripts/stage_public_site.py --out _site
