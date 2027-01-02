@@ -160,15 +160,39 @@ const host = typeof document !== 'undefined' ? document.querySelector('[data-tor
 if (host) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => document.documentElement.hasAttribute('data-calm') || reduce.matches;
-  const field = createTorusField(host, { animate: false });
+  let field;
   let optedIn = false;
   let visible = true;
-  const apply = () => { if (optedIn && !calm() && visible && !document.hidden) { field.setAnimate(true); field.start(); } else field.stop(); };
+
+  const apply = () => {
+    if (!field) return;
+    if (optedIn && !calm() && visible && !document.hidden) {
+      field.setAnimate(true);
+      field.start();
+    } else {
+      field.stop();
+    }
+  };
+  const initialize = () => {
+    if (field) return;
+    field = createTorusField(host, { animate: false });
+    window.__torusField = field;
+    apply();
+  };
+
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; apply(); }, { threshold: 0.02 }).observe(host);
   document.addEventListener('visibilitychange', apply);
   addEventListener('aift:calm', apply);
-  addEventListener('aift:hero-motion', e => { optedIn = !!e.detail?.enabled; apply(); });
+  addEventListener('aift:hero-motion', e => {
+    optedIn = !!e.detail?.enabled;
+    if (optedIn && !field) initialize();
+    else apply();
+  });
   reduce.addEventListener?.('change', apply);
-  apply();
-  window.__torusField = field;
+
+  // Give the hero image a chance to paint before rasterizing the decorative field.
+  const image = host.parentElement?.querySelector('.home-hero__still img');
+  const imageReady = image?.decode?.() ?? Promise.resolve();
+  const afterPaint = () => requestAnimationFrame(() => requestAnimationFrame(initialize));
+  imageReady.then(afterPaint, afterPaint);
 }

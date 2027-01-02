@@ -25,6 +25,9 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://aifreedomtrust.com/assets/aift-share-tree.jpg">
     <link rel="icon" href="assets/living-spectrum/icon.svg" type="image/svg+xml">
+    <link rel="preload" as="image"
+      imagesrcset="assets/immutable/tree-of-emergence-600.a6ce94b99e.webp 600w, assets/immutable/tree-of-emergence-1200.9ccb8775b5.webp 1200w"
+      imagesizes="(max-width: 860px) 84vw, 46vw" fetchpriority="high">
     <link rel="stylesheet" href="tree/tree.css">
     <link rel="stylesheet" href="assets/living-spectrum/universal-uxi.css">
     <link rel="stylesheet" href="home.css">
@@ -649,6 +652,17 @@
         throw lastError || new Error("No Explorer module URL was available.");
       }
 
+      function loadExplorerStyles() {
+        return new Promise((resolve, reject) => {
+          const stylesheet = document.createElement("link");
+          stylesheet.rel = "stylesheet";
+          stylesheet.href = "home-tree-explorer.css";
+          stylesheet.addEventListener("load", resolve, { once: true });
+          stylesheet.addEventListener("error", () => reject(new Error("Explorer stylesheet could not be loaded.")), { once: true });
+          document.head.append(stylesheet);
+        });
+      }
+
       function showExplorerError(error) {
         if (!explorerRoot) return;
         explorerRoot.replaceChildren();
@@ -664,7 +678,7 @@
         if (trigger) trigger.disabled = true;
         explorerRoot.replaceChildren(Object.assign(document.createElement("div"), { className: "aift-tree-explorer__loading", textContent: "Opening the living Tree..." }));
         try {
-          const { mountTreeExplorer } = await importExplorerModule();
+          const [{ mountTreeExplorer }] = await Promise.all([importExplorerModule(), loadExplorerStyles()]);
           await mountTreeExplorer({
             root: explorerRoot,
             manifestUrl:

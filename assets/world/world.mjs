@@ -235,6 +235,7 @@ function build(here) {
   const figure = homepage ? document.querySelector('[data-live-tree]') : null;
   // index.html ships the row, so world.css reserves its height at first paint (no layout shift).
   const slot = main && figure ? (main.querySelector(':scope > .world-hud-slot') || el('div', { class: 'world-hud-slot' })) : null;
+  const initiallyDocked = Boolean(slot) && !wide.matches && scrollY === 0 && !location.hash;
   if (slot) { slot.append(hud); if (!slot.isConnected) main.prepend(slot); document.body.append(panel); } else document.body.append(hud, panel);
   let docked = false;
   const placePanel = () => {
@@ -260,7 +261,14 @@ function build(here) {
     }
     if (!panel.hidden) placePanel();
   };
-  layoutHud(); addEventListener('resize', layoutHud, { passive: true });
+  // At the top of the mobile homepage, the reserved row fixes the initial HUD position.
+  if (initiallyDocked) {
+    docked = true;
+    hud.classList.add('is-docked');
+  } else {
+    layoutHud();
+  }
+  addEventListener('resize', layoutHud, { passive: true });
   if (slot) {
     let queued = false;
     addEventListener('scroll', () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; layoutHud(); }); }, { passive: true });
