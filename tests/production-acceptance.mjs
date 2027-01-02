@@ -67,7 +67,17 @@ for(const path of ['index.html','vision/index.html']){
       const lcp=lhr.audits['largest-contentful-paint']?.numericValue??null;
       const cls=lhr.audits['cumulative-layout-shift']?.numericValue??null;
       const tbt=lhr.audits['total-blocking-time']?.numericValue??null;
-      result.lighthouse.push({path,mode,scores,lcpMs:lcp,cls,tbtMs:tbt});
+      // Read-only diagnostics: which element is the LCP, its phase timings and the
+      // longest critical request chain, so a moved LCP can be explained from the log.
+      const lcpDiagnostics=(()=>{try{
+        const tables=[].concat(lhr.audits['largest-contentful-paint-element']?.details?.items??[]);
+        const rows=tables.flatMap(t=>t?.items??[]);
+        const node=rows.find(r=>r?.node)?.node;
+        const phases=rows.filter(r=>r?.phase).map(r=>({phase:r.phase,ms:Math.round(r.timing)}));
+        const chain=lhr.audits['critical-request-chains']?.details?.longestChain??null;
+        return {element:node?{selector:node.selector??null,snippet:(node.snippet??'').slice(0,160)}:null,phases,longestChain:chain};
+      }catch(e){return {error:String(e)};}})();
+      result.lighthouse.push({path,mode,scores,lcpMs:lcp,cls,tbtMs:tbt,lcpDiagnostics});
       for(const [k,min] of Object.entries({performance:90,accessibility:95,'best-practices':95,seo:95}))if(!Number.isFinite(scores[k])||scores[k]<min)fail(path+' '+mode,k+' '+scores[k]+' < '+min);
       if(lcp===null||lcp>2500)fail(path+' '+mode,'LCP '+lcp);
       if(cls===null||cls>0.1)fail(path+' '+mode,'CLS '+cls);
