@@ -1,0 +1,39 @@
+name: Dependabot auto-merge self-test
+
+# Runs every step of dependabot-automerge.yml offline against a fake GitHub
+# API, so the classify, wait, merge and release-dispatch path is proven on each
+# change instead of only when a minor or patch update happens to arrive. It also
+# fails any workflow change that would make runs fail at startup here: the
+# pull_request_target trigger, or an action the repository's Actions policy
+# does not allow. Nothing is merged, dispatched or changed; no secrets are used.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/**
+      - tests/test_dependabot_automerge.py
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/**
+      - tests/test_dependabot_automerge.py
+  schedule:
+    # Mondays, after Dependabot's weekly GitHub Actions check.
+    - cron: "30 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  self-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Run auto-merge step tests and startup guards
+        run: python -m unittest tests.test_dependabot_automerge -v
