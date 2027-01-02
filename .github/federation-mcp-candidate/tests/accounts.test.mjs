@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { AccountsLogic } from '../src/accounts.mjs';
+import { AccountsLogic, REGISTER_WINDOW_MS, LOGIN_FAILURE_RETENTION_MS } from '../src/accounts.mjs';
 import { TestEmailSender } from '../src/email.mjs';
 
 function makeStorage() {
@@ -11,7 +11,7 @@ function makeStorage() {
   const sql = {
     exec(query, ...args) {
       const stmt = db.prepare(query);
-      if (/^SELECT/i.test(query)) return { toArray: () => stmt.all(...args) };
+      if (/^\s*(SELECT|PRAGMA)/i.test(query)) return { toArray: () => stmt.all(...args) };
       stmt.run(...args);
       return { toArray: () => [] };
     },
@@ -32,7 +32,9 @@ function setup() {
   const clock = () => now;
   const uuid = () => `id-${String(++n).padStart(4, '0')}`;
   const mail = new TestEmailSender();
-  const store = new AccountsLogic(makeStorage(), { clock, uuid, iterations: 100000, ttlMs: 12 * 3600000, emailSender: mail, emailBaseUrl: 'https://mail.example.test' });
+  const storage = makeStorage();
+  const config = { clock, uuid, iterations: 100000, ttlMs: 12 * 3600000, emailSender: mail, emailBaseUrl: 'https://mail.example.test' };
+  const store = new AccountsLogic(storage, config);
   // FIAM-03 registration requires a verified email. The test helper keeps the
   // existing unit-test intent (account + login) by completing the verification
   // step through the same test double; the adversarial flows are covered in
@@ -50,7 +52,9 @@ function setup() {
     return { ...result, username, accountId: row?.id ?? null, email };
   }
   return {
-    store, mail, clock, uuid,
+    store, mail, clock, uuid, storage,
+    // A fresh AccountsLogic over the same durable storage (DO restart/eviction).
+    reopen() { return new AccountsLogic(storage, config); },
     advance(ms) { now += ms; },
     register,
     async login(username, password) { return store.login({ username, password }); },
@@ -376,4 +380,234 @@ test('me reports recovery-key status without exposing the key or its digest', as
   assert.ok(!serialized.includes(recoveryKey) && !serialized.includes(row.key_hash));
   await s.store.revokeRecoveryKey(session.token, { password: pw });
   assert.equal((await s.store.me(session.token)).recoveryKey.enrolled, false);
+});
+
+test('erasure queue persists through transient failures and store re-instantiation', async () => {
+  const s = setup();
+  const account = await s.register('erase-retry', 'strong-password-123');
+  const other = await s.register('other-author', 'another-password-123');
+  const session = await s.login('erase-retry', 'strong-password-123');
+  const otherSession = await s.login('other-author', 'another-password-123');
+  // Fault: the alarm cannot be scheduled -> nothing is committed, account stays usable.
+  await assert.rejects(() => s.store.delete(session.token, { password: 'strong-password-123' }, async () => { throw new Error('alarm unavailable'); }), /alarm unavailable/);
+  assert.equal((await s.store.authorize(session.token)).accountId, account.accountId);
+  assert.equal(s.store.hasPendingPurges(), false);
+  let scheduled = false;
+  const deleted = await s.store.delete(session.token, { password: 'strong-password-123' }, async () => { scheduled = true; });
+  assert.equal(scheduled, true);
+  assert.equal(deleted.workspacePurge, 'pending');
+  assert.deepEqual(s.store.duePurges(), [account.accountId]);
+  // Fault: purge failed -> backoff, not due yet; survives a restart.
+  s.store.deferPurge(account.accountId);
+  assert.deepEqual(s.store.duePurges(), []);
+  let store = s.reopen();
+  assert.equal(store.hasPendingPurges(), true);
+  s.advance(60000);
+  assert.deepEqual(store.duePurges(), [account.accountId]);
+  await assert.rejects(() => store.authorize(session.token), (e) => e.code === 'account_deleted');
+  assert.equal((await store.authorize(otherSession.token)).accountId, other.accountId);
+  store.confirmPurge(account.accountId);
+  assert.equal(store.hasPendingPurges(), false);
+  store = s.reopen();
+  assert.deepEqual(store.duePurges(), []);
+});
+
+test('previously disabled accounts are backfilled but active accounts are not', async () => {
+  const s = setup();
+  const old = await s.register('old-delete', 'strong-password-123');
+  await s.register('still-active', 'strong-password-456');
+  s.storage.sql.exec('UPDATE accounts_v1 SET deleted_at = ? WHERE id = ?', '2026-01-01T00:00:00Z', old.accountId);
+  assert.deepEqual(s.reopen().duePurges(), [old.accountId]);
+});
+
+test('accounts deleted before PII clearing are reduced to a tombstone on reopen, idempotently', async () => {
+  const s = setup();
+  const old = await s.register('legacy-pii', 'strong-password-old', { email: 'legacy@example.test' });
+  const live = await s.register('legacy-live', 'strong-password-live', { email: 'live@example.test' });
+  const oldSession = await s.login('legacy-pii', 'strong-password-old');
+  const liveSession = await s.login('legacy-live', 'strong-password-live');
+  const sql = s.storage.sql;
+  // Simulate the pre-#103 deletion: only deleted_at was set; PII, a pending
+  // email link, a recovery key and the session stayed behind.
+  sql.exec("INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES('h-old', ?, 'reset_password', 'legacy@example.test', '2026-01-01T00:00:00Z', 9e15)", old.accountId);
+  sql.exec("INSERT INTO recovery_keys_v1(account_id, key_hash, created_at) VALUES(?, 'rk-old', '2026-01-01T00:00:00Z')", old.accountId);
+  sql.exec("INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES('h-live', ?, 'reset_password', 'live@example.test', '2026-01-01T00:00:00Z', 9e15)", live.accountId);
+  sql.exec('UPDATE accounts_v1 SET deleted_at = ? WHERE id = ?', '2026-01-01T00:00:00Z', old.accountId);
+  const before = sql.exec('SELECT email, password_hash FROM accounts_v1 WHERE id = ?', old.accountId).toArray()[0];
+  assert.equal(before.email, 'legacy@example.test');
+  assert.notEqual(before.password_hash, '');
+
+  const store = s.reopen();
+  const row = sql.exec('SELECT id, username, created_at, deleted_at, email, email_verified_at, password_hash, salt FROM accounts_v1 WHERE id = ?', old.accountId).toArray()[0];
+  assert.deepEqual([row.email, row.email_verified_at, row.password_hash, row.salt], [null, null, '', '']);
+  assert.equal(row.username, 'legacy-pii');
+  assert.equal(row.deleted_at, '2026-01-01T00:00:00Z');
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM email_tokens_v1 WHERE account_id = ?', old.accountId).toArray()[0].n, 0);
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM recovery_keys_v1 WHERE account_id = ?', old.accountId).toArray()[0].n, 0);
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM tokens_v1 WHERE account_id = ? AND revoked_at IS NULL', old.accountId).toArray()[0].n, 0);
+  await assert.rejects(() => store.authorize(oldSession.token), (e) => e.code === 'account_deleted');
+  await assert.rejects(() => store.login({ username: 'legacy-pii', password: 'strong-password-old' }));
+  // The freed address no longer collides with the unique email index.
+  assert.equal(sql.exec("SELECT COUNT(*) AS n FROM accounts_v1 WHERE email = 'legacy@example.test'").toArray()[0].n, 0);
+  assert.deepEqual(store.duePurges(), [old.accountId]);
+
+  // Active accounts are untouched.
+  const liveRow = sql.exec('SELECT email, email_verified_at, password_hash FROM accounts_v1 WHERE id = ?', live.accountId).toArray()[0];
+  assert.equal(liveRow.email, 'live@example.test');
+  assert.ok(liveRow.email_verified_at);
+  assert.notEqual(liveRow.password_hash, '');
+  assert.equal(sql.exec("SELECT COUNT(*) AS n FROM email_tokens_v1 WHERE token_hash = 'h-live'").toArray()[0].n, 1);
+  assert.equal((await store.authorize(liveSession.token)).accountId, live.accountId);
+
+  // A second reopen changes nothing.
+  const snapshot = () => JSON.stringify([
+    sql.exec('SELECT * FROM accounts_v1 ORDER BY id').toArray(),
+    sql.exec('SELECT * FROM tokens_v1 ORDER BY token_hash').toArray(),
+    sql.exec('SELECT * FROM email_tokens_v1 ORDER BY token_hash').toArray(),
+    sql.exec('SELECT * FROM recovery_keys_v1 ORDER BY account_id').toArray(),
+  ]);
+  const first = snapshot();
+  s.reopen();
+  assert.equal(snapshot(), first);
+});
+
+test('fault injection: retry backoff grows, caps at one hour and never schedules other authors', async () => {
+  const s = setup();
+  const a = await s.register('backoff-a', 'strong-password-aaa');
+  await s.register('backoff-b', 'strong-password-bbb');
+  const sa = await s.login('backoff-a', 'strong-password-aaa');
+  await s.store.delete(sa.token, { password: 'strong-password-aaa' });
+  const waits = [];
+  for (let i = 0; i < 9; i++) {
+    s.store.deferPurge(a.accountId);
+    const row = s.store.sql.exec('SELECT attempts, next_attempt_ms FROM workspace_erasure_v1 WHERE account_id = ?', a.accountId).toArray()[0];
+    waits.push(row.next_attempt_ms - s.clock());
+    assert.equal(row.attempts, i + 1);
+  }
+  assert.deepEqual(waits.slice(0, 3), [60000, 120000, 240000]);
+  assert.ok(waits.every((w) => w <= 3600000) && waits.at(-1) === 3600000);
+  s.advance(3600000);
+  assert.deepEqual(s.store.duePurges(), [a.accountId]);
+  // Defer/confirm on an unknown or other account is a no-op.
+  s.store.deferPurge('not-an-account');
+  s.store.confirmPurge('not-an-account');
+  assert.equal(s.store.sql.exec('SELECT COUNT(*) AS n FROM workspace_erasure_v1').toArray()[0].n, 1);
+});
+
+test('concurrent duplicate deletions commit exactly one erasure request', async () => {
+  const s = setup();
+  const a = await s.register('dup-delete', 'strong-password-dup');
+  const session = await s.login('dup-delete', 'strong-password-dup');
+  const results = await Promise.allSettled([
+    s.store.delete(session.token, { password: 'strong-password-dup' }),
+    s.store.delete(session.token, { password: 'strong-password-dup' }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const rejected = results.find((r) => r.status === 'rejected');
+  assert.ok(rejected && rejected.reason.status === 401, 'second delete must be refused, not crash');
+  assert.deepEqual(s.store.duePurges(), [a.accountId]);
+});
+
+test('deletion clears personal account data, email links and the mail destination; tombstone stays minimal', async () => {
+  const s = setup();
+  let forgotten = [];
+  s.mail.forget = async (email) => { forgotten.push(email); };
+  const a = await s.register('pii-author', 'strong-password-pii');
+  const b = await s.register('pii-neighbour', 'strong-password-nbr');
+  const session = await s.login('pii-author', 'strong-password-pii');
+  // A pending email-change link holds the target address.
+  s.store.sql.exec("INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms) VALUES('h', ?, 'change_email', 'next@example.test', '2026-01-01T00:00:00Z', ?)", a.accountId, s.clock() + 3600000);
+  await s.store.delete(session.token, { password: 'strong-password-pii' });
+  const row = s.store.sql.exec('SELECT username, email, email_verified_at, password_hash, salt, deleted_at FROM accounts_v1 WHERE id = ?', a.accountId).toArray()[0];
+  assert.equal(row.username, 'pii-author');
+  assert.equal(row.email, null);
+  assert.equal(row.email_verified_at, null);
+  assert.equal(row.password_hash, '');
+  assert.equal(row.salt, '');
+  assert.ok(row.deleted_at);
+  assert.equal(s.store.sql.exec('SELECT COUNT(*) AS n FROM email_tokens_v1 WHERE account_id = ?', a.accountId).toArray()[0].n, 0);
+  assert.deepEqual(forgotten, [a.email]);
+  // The neighbour is untouched and can still sign in.
+  const nb = s.store.sql.exec('SELECT email, password_hash FROM accounts_v1 WHERE id = ?', b.accountId).toArray()[0];
+  assert.equal(nb.email, b.email);
+  assert.ok(nb.password_hash.length > 0);
+  assert.ok((await s.login('pii-neighbour', 'strong-password-nbr')).token);
+  // The erased account cannot sign in or be re-registered under the same username.
+  await assert.rejects(() => s.login('pii-author', 'strong-password-pii'));
+  await assert.rejects(() => s.register('pii-author', 'strong-password-new', { email: 'fresh@example.test' }));
+});
+
+test('registration retention prunes ended IPv4 and IPv6 windows without resetting live or future quotas', async () => {
+  const s = setup();
+  const sql = s.store.sql;
+  const hour = Math.floor(s.clock() / REGISTER_WINDOW_MS);
+  const live = s.store._registerWindow('2001:db8:1:2::1');
+  for (const [key, n] of [
+    ['ip:198.51.100.7:' + (hour - 1), 10],
+    [live.slice(0, live.lastIndexOf(':') + 1) + (hour - 1), 10],
+    [live, 10],
+    ['ip:unknown:' + (hour + 1), 4],
+  ]) sql.exec('INSERT INTO register_windows_v1(window, n) VALUES(?, ?)', key, n);
+  s.reopen();
+  assert.deepEqual(sql.exec('SELECT window FROM register_windows_v1 ORDER BY window').toArray().map(r => r.window), [live, 'ip:unknown:' + (hour + 1)].sort());
+  await assert.rejects(() => s.store.register({username: 'retention-user', password: 'strong-password-retention', email: 'retention@example.test'}, '2001:db8:1:2::2'), e => e.code === 'rate_limited');
+  s.advance(REGISTER_WINDOW_MS - s.clock() % REGISTER_WINDOW_MS);
+  await s.store.register({username: 'retention-user', password: 'strong-password-retention', email: 'retention@example.test'}, '2001:db8:1:2::2');
+  assert.equal(sql.exec('SELECT n FROM register_windows_v1 WHERE window = ?', live).toArray().length, 0);
+});
+
+test('identity retention removes expired credentials and stale failure rows but keeps active controls', async () => {
+  const s = setup();
+  const account = await s.register('retention-account', 'strong-password-retention');
+  const expired = await s.login('retention-account', 'strong-password-retention');
+  const sql = s.store.sql;
+  // The first login created the sole session for this account. Read its
+  // stored identifier directly instead of handling the raw bearer as a hash input.
+  const initialSessions = sql.exec('SELECT token_hash FROM tokens_v1 WHERE account_id = ?', account.accountId).toArray();
+  assert.equal(initialSessions.length, 1);
+  const expiredHash = initialSessions[0].token_hash;
+  const now = s.clock();
+  sql.exec('UPDATE tokens_v1 SET expires_ms = ? WHERE token_hash = ?', now, expiredHash);
+  await assert.rejects(() => s.store.authorize(expired.token), e => e.code === 'token_expired');
+  // Insert pending, expired and already-consumed link fixtures with no real address.
+  for (const [id, expiry, consumed] of [['expired-link', now, null], ['consumed-link', now+60000, 'used'], ['live-link', now+60000, null]]) {
+    sql.exec('INSERT INTO email_tokens_v1(token_hash, account_id, purpose, target_email, created_at, expires_ms, consumed_at) VALUES(?,?,?,?,?,?,?)', id, account.accountId, 'reset_password', 'fixture@example.test', 'fixture', expiry, consumed);
+  }
+  for (const [name, updated, lock] of [['stale-name', now-LOGIN_FAILURE_RETENTION_MS, 0], ['active-lock', now-LOGIN_FAILURE_RETENTION_MS, now+60000], ['recent-name', now-LOGIN_FAILURE_RETENTION_MS+1, 0]]) {
+    sql.exec('INSERT INTO login_failures_v1(username, fails, locked_until_ms, updated_ms) VALUES(?,?,?,?)', name, 7, lock, updated);
+  }
+  const active = await s.login('retention-account', 'strong-password-retention');
+  await s.store.logout(active.token);
+  const live = await s.login('retention-account', 'strong-password-retention');
+  const reopened = s.reopen();
+  assert.equal(sql.exec('SELECT token_hash FROM tokens_v1 WHERE token_hash = ?', expiredHash).toArray().length, 0);
+  await assert.rejects(() => reopened.authorize(expired.token), e => e.code === 'invalid_token');
+  await assert.rejects(() => reopened.authorize(active.token), e => e.code === 'token_revoked');
+  assert.equal((await reopened.authorize(live.token)).accountId, account.accountId);
+  assert.deepEqual(sql.exec('SELECT token_hash FROM email_tokens_v1 ORDER BY token_hash').toArray().map(r => r.token_hash), ['live-link']);
+  assert.deepEqual(sql.exec('SELECT username FROM login_failures_v1 ORDER BY username').toArray().map(r => r.username), ['active-lock', 'recent-name']);
+  await assert.rejects(() => reopened.login({username:'active-lock',password:'wrong-password'}), e => e.code === 'rate_limited');
+  s.advance(60000);
+  s.reopen();
+  assert.equal(sql.exec('SELECT token_hash FROM email_tokens_v1').toArray().length, 0);
+  assert.equal(sql.exec('SELECT username FROM login_failures_v1').toArray().length, 0);
+});
+
+test('retention indexes are installed idempotently on store reopen', () => {
+  const s = setup();
+  const indexes = [
+    ['tokens_v1', 'tokens_v1_expiry', 'expires_ms'],
+    ['login_failures_v1', 'login_failures_updated_v1', 'updated_ms'],
+    ['security_attempts_v1', 'security_attempts_window_v1', 'window_start_ms'],
+  ];
+  // Simulate upgrading an existing store that predates these indexes.
+  for (const [, name] of indexes) s.store.sql.exec('DROP INDEX ' + name);
+  for (let i = 0; i < 2; i++) {
+    const reopened = s.reopen();
+    for (const [table, name, column] of indexes) {
+      const list = reopened.sql.exec('PRAGMA index_list(' + table + ')').toArray();
+      assert.equal(list.filter(row => row.name === name).length, 1);
+      assert.deepEqual(reopened.sql.exec('PRAGMA index_info(' + name + ')').toArray().map(row => row.name), [column]);
+    }
+  }
 });

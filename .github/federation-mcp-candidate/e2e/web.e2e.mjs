@@ -136,7 +136,7 @@ async function deleteTestAccount(user, token) {
     else delete headers.authorization;
     const response = await fetch(`${base}/accounts/v1/delete`, { method: 'POST', headers, body: JSON.stringify({ password: user.p }) });
     const body = await response.json().catch(() => ({}));
-    return { ok: response.status === 200 && body.deleted === true, status: response.status };
+    return { ok: response.status === 200 && body.deleted === true, status: response.status, workspacePurge: body.workspacePurge };
   };
   let result = await attempt(token ? `Bearer ${token}` : null);
   if (!result.ok) {
@@ -152,6 +152,22 @@ async function cleanupAccounts() {
   for (const [user, token] of [[users[0], tokenA], [users[1], tokenB]]) {
     const result = await deleteTestAccount(user, token);
     check(`cleanup: ${user.u} deleted`, result.ok, result.status);
+    // The local Worker is a disposable, isolated fixture. Do not impose the
+    // candidate-only erasure receipt contract on existing production releases.
+    if (loopback && inboxMode === 'local' && result.ok && token) {
+      check('local Worker confirms logical workspace purge', result.workspacePurge === 'purged');
+      const stale = await fetch(`${base}/accounts/v1/me`, { headers: { authorization: `Bearer ${token}` } });
+      check('deleted account bearer is revoked', stale.status === 401, stale.status);
+      const repeated = await fetch(`${base}/accounts/v1/delete`, {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ password: user.p }),
+      });
+      check('deleted account cannot repeat deletion with stale bearer', repeated.status === 401, repeated.status);
+      if (user === users[0] && tokenB) {
+        const neighbour = await fetch(`${base}/accounts/v1/me`, { headers: { authorization: `Bearer ${tokenB}` } });
+        check('deleting one account preserves the other account session', neighbour.status === 200, neighbour.status);
+      }
+    }
   }
 }
 // Console errors are classified at the end, after every document response

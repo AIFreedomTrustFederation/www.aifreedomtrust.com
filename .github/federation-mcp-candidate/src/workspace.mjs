@@ -32,6 +32,8 @@ export const MAX_REVISIONS_PER_CHAPTER = 200;
 export const EXPORT_KINDS = new Set(['markdown', 'epub', 'docx', 'pdf']);
 
 const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS workspace_purge_v1 (
+    singleton INTEGER PRIMARY KEY CHECK(singleton = 1), purged_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS books_v1 (
     id TEXT PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
@@ -552,8 +554,29 @@ export class WorkspaceLogic {
     };
   }
 
-  // Purge everything (account deletion). Returns a summary first; the DO
-  // wrapper calls storage.deleteAll() afterwards.
+  assertActive() {
+    if (this.sql.exec('SELECT singleton FROM workspace_purge_v1 WHERE singleton = 1').toArray()[0]) {
+      throw new PolicyError(410, 'workspace_erased', 'this workspace has been erased');
+    }
+  }
+
+  // Atomic logical erasure plus a persistent deny marker. Enumerate the
+  // declared schema so future workspace data tables are covered as well.
+  // Backups and provider retention are a separate policy obligation.
+  purge() {
+    return this.storage.transactionSync(() => {
+      const tables = SCHEMA_STATEMENTS.map(s => /^CREATE TABLE IF NOT EXISTS ([a-z0-9_]+)/i.exec(s)?.[1]).filter(t => t && t !== 'workspace_purge_v1');
+      for (const table of tables) this.sql.exec(`DELETE FROM ${table}`);
+      for (const table of tables) {
+        const row = this.sql.exec(`SELECT COUNT(*) AS n FROM ${table}`).toArray()[0];
+        if (row?.n !== 0) throw new Error('workspace erasure verification failed');
+      }
+      this.sql.exec('INSERT OR IGNORE INTO workspace_purge_v1(singleton, purged_at) VALUES(1, ?)', nowIso(this.clock()));
+      return { purged: true, tombstoned: true, remaining: 0 };
+    });
+  }
+
+  // Report current logical workspace counts.
   purgeSummary() {
     const count = (t) => this.sql.exec(`SELECT COUNT(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0;
     return {

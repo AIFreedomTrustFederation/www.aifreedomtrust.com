@@ -181,7 +181,7 @@ test('the gate is opt-in and fails closed when requested but not configured', ()
 function makeStorage() {
   const db = new DatabaseSync(':memory:');
   return {
-    sql: { exec(query, ...args) { const s = db.prepare(query); if (/^SELECT/i.test(query)) return { toArray: () => s.all(...args) }; s.run(...args); return { toArray: () => [] }; } },
+    sql: { exec(query, ...args) { const s = db.prepare(query); if (/^\s*(SELECT|PRAGMA)/i.test(query)) return { toArray: () => s.all(...args) }; s.run(...args); return { toArray: () => [] }; } },
     transactionSync(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } },
   };
 }
