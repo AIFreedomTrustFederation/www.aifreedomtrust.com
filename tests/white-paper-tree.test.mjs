@@ -26,6 +26,39 @@ test('White Paper is a source-linked six-chapter reading document, not a claim o
  assert.doesNotMatch(html,/>14 verified worlds</);
 });
 
+// The proposed Flight Paper edition may link only to these exact navigation
+// targets, immutable document revisions and dated development records.
+// This checks link integrity, not editorial approval or production readiness.
+const flightAnchors=['aetherion-flight-paper','flight-architecture','flight-spectrum','flight-natives','flight-economy','flight-organs','flight-horizon'];
+const flightReferences=[
+ 'https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/55254b399c99a8fe766166c6140ab09b9eff4020/docs/aetherion-flight-paper-post-quantum-sovereign-network.md',
+ 'https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/d9ab45734ebfe0b59c0bdae4cdc15f95d7049676/docs/aetherion-flight-paper-post-quantum-sovereign-network.md',
+ 'https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/d9ab45734ebfe0b59c0bdae4cdc15f95d7049676/docs/biozoe-civilization-engine.md',
+ 'https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/d9ab45734ebfe0b59c0bdae4cdc15f95d7049676/docs/v70-biozoegraphics-circleunchain-redshift.md',
+ 'https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/blob/b4f7b31b1f45450dcec8ec3a6060dab24ef948fe/MONETARY-CONSTITUTION.md',
+ ...['Aether_Coin_biozonecurrency/56','c-848263/35','AIFT-Runtime/36','www.aifreedomtrust.com/109','AIFT-OS/224','VPS/78','booksmith-ai/38','AIFT-Forge/50','www.aifreedomtrust.com/115'].map(entry=>{
+  const [repo,number]=entry.split('/');
+  return 'https://github.com/AIFreedomTrustFederation/'+repo+'/pull/'+number;
+ }),
+ 'https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82',
+];
+
+test('Flight Paper navigation resolves uniquely and references remain explicit and proposed',()=>{
+ for(const anchor of flightAnchors){
+  assert.equal(html.split('id="'+anchor+'"').length-1,1,'Unique Flight Paper target: '+anchor);
+  assert.ok(html.includes('href="#'+anchor+'"'),'Missing Flight Paper navigation: '+anchor);
+ }
+ const start=html.indexOf('<section class="flight-living"');
+ assert.ok(start>=0);
+ const edition=html.slice(start,html.indexOf('</section>',start));
+ for(const reference of flightReferences)assert.ok(edition.includes('href="'+reference+'"'),'Missing Flight Paper reference: '+reference);
+ assert.match(edition,/Proposed editorial revision/);
+ assert.match(edition,/not an audited protocol, live currency, investment offer, legal adoption or a production readiness certificate/);
+ for(const [,href] of edition.matchAll(/href="([^"]+)"/g)){
+  assert.ok(flightReferences.includes(href)||flightAnchors.some(a=>href==='#'+a)||href==='#white-paper-atlas','Unexpected Flight Paper reference: '+href);
+ }
+});
+
 test('Every chapter cites the published website or approved public documentation',()=>{
  const block=html.slice(html.indexOf('<section id="white-paper-atlas"'),html.indexOf('<section id="seven-movements"'));
  const links=[...block.matchAll(/href="([^"]+)"/g)].map(x=>x[1]);
@@ -40,7 +73,8 @@ test('Every chapter cites the published website or approved public documentation
     href.startsWith('https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/main/docs/')||
     href.startsWith('https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/blob/main/')||
     ['atlas.html','constellations.html','index.html','lineage-data.js'].includes(href)||
-    href.startsWith('#wp-chapter-')||href==='#white-paper-atlas'||href==='#tree-of-emergence'||href==='#wp-library'||href==='#wp-source-inspector'||href==='#wp-source-register',
+    href.startsWith('#wp-chapter-')||href==='#white-paper-atlas'||href==='#tree-of-emergence'||href==='#wp-library'||href==='#wp-source-inspector'||href==='#wp-source-register'||
+    flightAnchors.some(anchor=>href==='#'+anchor)||flightReferences.includes(href),
     'Unexpected citation or chapter link: '+href);
   assert.doesNotMatch(href,/javascript:|data:/i);
  }
