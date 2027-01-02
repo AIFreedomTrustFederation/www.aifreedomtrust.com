@@ -1,0 +1,268 @@
+{
+  "schemaVersion": "aift.www.visual-qa.manifest.v1",
+  "site": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+  "targetUrl": "https://aifreedomtrust.com",
+  "capturedAtIso": "2026-12-18T06:33:46.205Z",
+  "engine": "playwright-cli-chromium",
+  "chromiumBinary": "/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell",
+  "screenshotCount": 10,
+  "httpFailureCount": 0,
+  "overflowFailureCount": 0,
+  "emptyPageFailureCount": 0,
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "screenshots": [
+    {
+      "id": "01-home-desktop",
+      "label": "Homepage — Hero & Living Tree (Desktop 1440×900)",
+      "route": "index.html",
+      "url": "https://aifreedomtrust.com/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "01-home-desktop.png",
+      "bytes": 689593,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "e5d7b5b80b8c30db206da4ef75ae85a670c8e8d3723c04f7eec946a10023e13b",
+      "title": "AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 10982,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "02-home-desktop-full",
+      "label": "Homepage — Full Scroll (Desktop 1440×900)",
+      "route": "index.html",
+      "url": "https://aifreedomtrust.com/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": true,
+      "file": "02-home-desktop-full.png",
+      "bytes": 2987309,
+      "dimensions": {
+        "width": 1440,
+        "height": 10131
+      },
+      "sha256": "fede1bc525f98244f98f962ecb7889a65495038e4482fa77ee5248d34c45ff5f",
+      "title": "AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 10982,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "03-home-mobile",
+      "label": "Homepage — Mobile Portrait (390×844)",
+      "route": "index.html",
+      "url": "https://aifreedomtrust.com/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "fullPage": false,
+      "file": "03-home-mobile.png",
+      "bytes": 281148,
+      "dimensions": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "1e9d65d41b755ae10d7ee34aa7a0a98fb2ab2d19fa05833637f9e88f63813c6b",
+      "title": "AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 10982,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "04-vision-desktop",
+      "label": "Our Vision — Founder-Approved Vision (Desktop)",
+      "route": "vision/index.html",
+      "url": "https://aifreedomtrust.com/vision/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "04-vision-desktop.png",
+      "bytes": 370598,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "5647f2ed4491ebc2c02670defcefe8cbf30467acae3170ff29f9e466aacdaf52",
+      "title": "Our Vision — AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 35840,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "05-tree-desktop",
+      "label": "The Tree of Emergence (Desktop)",
+      "route": "tree/index.html",
+      "url": "https://aifreedomtrust.com/tree/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "05-tree-desktop.png",
+      "bytes": 556170,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "029a6e9a1c6e83d8eb415ae3326f1f93b22aa7bfd2292bdffd6bc11d5d18d6ee",
+      "title": "The Tree of Emergence — AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 10880,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "06-works-desktop",
+      "label": "Our Works — Federation Branches (Desktop)",
+      "route": "works/index.html",
+      "url": "https://aifreedomtrust.com/works/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "06-works-desktop.png",
+      "bytes": 323906,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "676d436bdd44e9a2a47997daba629970a7fe6b7ceb96206e4a638a263fec80df",
+      "title": "Our works — AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 5445,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "07-library-desktop",
+      "label": "Library — Living Memory Treasury (Desktop)",
+      "route": "library/index.html",
+      "url": "https://aifreedomtrust.com/library/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "07-library-desktop.png",
+      "bytes": 275922,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "6098afd336bc084ddd74ba0d40c03ac5aae4cf5d92775b62760e5e8922227ee8",
+      "title": "Library — AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 7632,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "08-booksmith-desktop",
+      "label": "Booksmith AI Portal (Desktop)",
+      "route": "booksmith/index.html",
+      "url": "https://aifreedomtrust.com/booksmith/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "08-booksmith-desktop.png",
+      "bytes": 464949,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "a313aa3e718f9448a79589c688e5b044791c959a1e5cf6ff1ed2067af26d57f5",
+      "title": "Booksmith AI | The creative studio of Infinitarian Press",
+      "overflowPx": 0,
+      "bodyTextLength": 6225,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "09-living-spectrum-desktop",
+      "label": "Living Spectrum Interactive View (Desktop)",
+      "route": "living-spectrum.html",
+      "url": "https://aifreedomtrust.com/living-spectrum.html",
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "isMobile": false,
+      "fullPage": false,
+      "file": "09-living-spectrum-desktop.png",
+      "bytes": 642161,
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "01718737f9b822d2cc774b42ec3dec4530f46d45cfda42e393d5d7a117d418e5",
+      "title": "Tree of Emergence — AIFT Living Spectrum",
+      "overflowPx": 0,
+      "bodyTextLength": 442,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "id": "10-explore-mobile",
+      "label": "Explore Portal — Mobile Portrait (390×844)",
+      "route": "explore/index.html",
+      "url": "https://aifreedomtrust.com/explore/index.html",
+      "status": 200,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "fullPage": false,
+      "file": "10-explore-mobile.png",
+      "bytes": 127227,
+      "dimensions": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "d9af62d50492c30ff9ca4fd70bbbb035936b73d98e679375a3a728a252966470",
+      "title": "Explore — AI Freedom Trust Federation",
+      "overflowPx": 0,
+      "bodyTextLength": 1177,
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  ]
+}
