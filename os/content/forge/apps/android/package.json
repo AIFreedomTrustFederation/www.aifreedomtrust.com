@@ -15,14 +15,14 @@
   },
   "dependencies": {
     "@capacitor/android": "8.4.3",
-    "@capacitor/app": "latest",
+    "@capacitor/app": "^9.0.2",
     "@capacitor/core": "8.4.3",
-    "@capacitor/device": "latest",
-    "@capacitor/filesystem": "latest",
-    "@capacitor/network": "latest",
-    "@capacitor/preferences": "latest",
-    "vite": "latest",
-    "typescript": "latest"
+    "@capacitor/device": "^9.0.2",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/network": "^9.0.2",
+    "@capacitor/preferences": "^9.0.2",
+    "vite": "^8.4.1",
+    "typescript": "^7.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "8.4.3"

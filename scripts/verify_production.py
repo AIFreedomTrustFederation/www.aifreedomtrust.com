@@ -20,6 +20,10 @@ What it checks, without relying on cache-busting query strings for the verdict:
    headers, including zone HSTS; http:// redirects to https://.
 5. Browsers (--browser): desktop Chromium 1280x800 and an emulated Android phone
    load key pages with a visible h1, no script errors and no sideways scroll.
+   On /living-universe they also wait (bounded) for the source-map summary and
+   the Genesis correspondence cards and compare them with the staged projection
+   and the Genesis Atlas manifest read at check time; failed source requests
+   are recorded. An unreadable Atlas fails the check rather than passing it.
 
 Evidence is written as JSON (schema aift.deploy-evidence/1). Exit 0 = pass.
 
@@ -66,9 +70,17 @@ PREVIEW_MODE = False
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2")
 KEY_ASSETS = ("styles.css", "home.css", "tree/tree.css", "site-bar.css", "fruit-atlas.js",
               "assets/aift-federation-hero.png", "assets/living-spectrum/icon.svg", "data/search-index.json",
-              "assets/world/world.mjs", "assets/world/world.css", "home-tree.mjs", "assets/world/torus-field.mjs", "explorer/data/genesis.json", "explorer/data/corrections.json")
+              "assets/world/world.mjs", "assets/world/world.css", "home-tree.mjs", "assets/world/torus-field.mjs", "explorer/data/genesis.json", "explorer/data/corrections.json",
+              "data/living-universe.json", "genesis-bridge.js")
 BROWSER_PATHS = ("/", "/pages", "/tree/", "/works/", "/works/aift-os", "/library/", "/explore/",
                  "/living-universe", "/living-spectrum", "/explorer/")
+# /living-universe renders from two sources: the same-origin projection (digest
+# checked above) and the Genesis Living Atlas, fetched cross-origin by
+# genesis-bridge.js. The browser pass checks the page against both.
+LIVING_UNIVERSE = "/living-universe"
+PROJECTION = "data/living-universe.json"
+ATLAS_URL = "https://raw.githubusercontent.com/AIFreedomTrustFederation/AIFT-Genesis/main/manifests/living-atlas.manifest.json"
+NODE_KINDS = ("root", "branch", "leaf", "fruit")  # order of the #stats cards
 
 
 # ---------------------------------------------------------------- cache policy
@@ -352,7 +364,70 @@ def check_www_redirect(www: str, base: str) -> dict:
             "well_known_status": well.status, "ok": got.status == 301 and got.headers.get("location") == want and not well_redirects_to_apex}
 
 
-def browser_pass(base: str, out_dir: Path) -> list[dict]:
+def living_universe_expectations(site: Path, atlas_url: str = ATLAS_URL) -> dict:
+    """What /living-universe should show, read from the sources at check time (no frozen counts)."""
+    projection = json.loads((site / PROJECTION).read_text(encoding="utf-8"))
+    expected: dict = {"stats": [sum(1 for n in projection.get("nodes", []) if n.get("kind") == k) for k in NODE_KINDS],
+                      "atlas_url": atlas_url, "genesis_cards": None, "atlas_error": None}
+    got = fetch(atlas_url)
+    if got.error or got.status != 200:
+        expected["atlas_error"] = f"HTTP {got.status} {got.error or ''}".strip()
+        return expected
+    try:
+        atlas = json.loads(got.body)
+        expected["genesis_cards"] = sum(1 for e in atlas["entities"] if e.get("visibility") == "public")
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        expected["atlas_error"] = f"unreadable Atlas manifest: {error}"[:200]
+    return expected
+
+
+_LU_SETTLED = """() => {
+  const status = (document.getElementById('status') || {}).textContent || '';
+  const genesis = (document.querySelector('#genesis-bridge [role=status]') || {}).textContent || '';
+  const stats = document.querySelectorAll('#stats .stat').length > 0 || /^Unable/.test(status.trim());
+  return stats && genesis.trim() !== '' && !/^Loading/.test(genesis.trim());
+}"""
+_LU_OBSERVE = """() => ({
+  stats: [...document.querySelectorAll('#stats .stat strong')].map(e => Number(e.textContent)),
+  status: ((document.getElementById('status') || {}).textContent || '').trim().slice(0, 200),
+  genesis_cards: document.querySelectorAll('#genesis-bridge .genesis-grid article.genesis-card').length,
+  genesis_status: ((document.querySelector('#genesis-bridge [role=status]') || {}).textContent || '').trim().slice(0, 200),
+})"""
+
+
+def observe_living_universe(page, timeout_ms: int = 20000) -> dict:
+    """Wait (bounded) for both data panels to settle, then read what they show."""
+    settled = True
+    try:
+        page.wait_for_function(_LU_SETTLED, timeout=timeout_ms)
+    except Exception:  # noqa: BLE001 - a panel that never settles is itself the finding
+        settled = False
+    return {"settled": settled, **page.evaluate(_LU_OBSERVE)}
+
+
+def living_universe_problems(observed: dict, expected: dict, failed_requests: list[str]) -> list[str]:
+    problems = []
+    if not observed.get("settled"):
+        problems.append("data panels did not finish loading within the time limit")
+    if observed.get("stats") != expected["stats"]:
+        problems.append(f"source-map summary shows {observed.get('stats')}, projection has {expected['stats']} "
+                        f"({'/'.join(NODE_KINDS)}); status: {observed.get('status')!r}")
+    if expected.get("atlas_error"):
+        problems.append(f"Genesis Atlas unreadable by the verifier: {expected['atlas_error']}")
+    elif observed.get("genesis_cards") != expected["genesis_cards"]:
+        problems.append(f"Genesis correspondence shows {observed.get('genesis_cards')} cards, Atlas has "
+                        f"{expected['genesis_cards']} public entities; status: {observed.get('genesis_status')!r}")
+    for source in (PROJECTION, expected["atlas_url"]):
+        problems += [f"source request failed: {f}" for f in failed_requests if source in f]
+    return problems
+
+
+def _watch_requests(page, failed: list[str]) -> None:
+    page.on("requestfailed", lambda r: failed.append(f"{r.url} ({r.failure})"[:300]))
+    page.on("response", lambda r: r.status >= 400 and failed.append(f"{r.url} (HTTP {r.status})"[:300]))
+
+
+def browser_pass(base: str, out_dir: Path, living_universe: dict | None = None) -> list[dict]:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -371,11 +446,15 @@ def browser_pass(base: str, out_dir: Path) -> list[dict]:
             for path in BROWSER_PATHS:
                 page = context.new_page()
                 errors: list[str] = []
+                failed: list[str] = []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)[:200]))
+                _watch_requests(page, failed)
                 entry = {"profile": profile, "path": path}
                 try:
                     response = page.goto(base.rstrip("/") + path, wait_until="load", timeout=45000)
                     page.wait_for_timeout(800)
+                    if path == LIVING_UNIVERSE and living_universe:
+                        entry["data"] = observe_living_universe(page)
                     entry.update(
                         status=response.status if response else 0,
                         h1=((page.locator("h1").first.text_content(timeout=5000) or "").strip()[:80] or None) if page.locator("h1").count() else None,
@@ -387,7 +466,11 @@ def browser_pass(base: str, out_dir: Path) -> list[dict]:
                     entry["screenshot"] = shot.name
                 except Exception as error:  # noqa: BLE001 - recorded as evidence
                     entry.update(status=0, error=str(error)[:200])
-                entry["ok"] = entry.get("status") == 200 and bool(entry.get("h1")) and entry.get("overflow_px", 99) <= 1 and not entry.get("page_errors")
+                entry["failed_requests"] = failed
+                if path == LIVING_UNIVERSE and living_universe:
+                    entry["data_problems"] = living_universe_problems(entry.get("data", {}), living_universe, failed)
+                entry["ok"] = (entry.get("status") == 200 and bool(entry.get("h1")) and entry.get("overflow_px", 99) <= 1
+                               and not entry.get("page_errors") and not entry.get("data_problems"))
                 results.append(entry)
                 page.close()
             context.close()
@@ -434,7 +517,10 @@ def verify(args) -> dict:
         # alias: the zone's Bot Fight Mode answers headless Chrome from CI with a
         # 403 challenge. Freshness of the custom domain is covered above.
         evidence["browser_base"] = args.browser_base or args.base
-        evidence["browser"] = browser_pass(evidence["browser_base"], args.evidence.parent / "screenshots")
+        if (site / PROJECTION).is_file():
+            evidence["living_universe_expected"] = living_universe_expectations(site)
+        evidence["browser"] = browser_pass(evidence["browser_base"], args.evidence.parent / "screenshots",
+                                           evidence.get("living_universe_expected"))
 
     counts: dict[str, int] = {}
     for r in results:
@@ -474,7 +560,8 @@ def summary_markdown(evidence: dict) -> str:
     if bad_browser:
         lines += ["", "Browser failures:"] + [
             f"- {b['profile']} `{b['path']}`: status {b.get('status')}, h1 {b.get('h1')!r}, overflow {b.get('overflow_px')}px, "
-            f"errors {b.get('page_errors') or b.get('error') or 'none'}" for b in bad_browser]
+            f"errors {b.get('page_errors') or b.get('error') or 'none'}"
+            + (f", data {'; '.join(b['data_problems'])}" if b.get("data_problems") else "") for b in bad_browser]
     rewrites = sorted({w for r in evidence["results"] for w in r.get("edge_rewrites", [])})
     if rewrites:
         lines.append(f"- Cloudflare edge rewrites undone before comparing: {', '.join(rewrites)}")

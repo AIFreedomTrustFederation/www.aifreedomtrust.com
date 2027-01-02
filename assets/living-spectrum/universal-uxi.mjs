@@ -29,11 +29,12 @@ const STATIC_PORTAL_TARGETS = Object.freeze({
     intent: 'install',
     hash: '',
   }),
+  // Cortex's Mind Map → DreamWeaver opens the /dreamweaver route; '/#dreamweaver' has no target.
   dreamweaver: Object.freeze({
     origin: 'https://mysterion.aifreedomtrust.com',
-    pathname: '/',
+    pathname: '/dreamweaver',
     intent: null,
-    hash: '#dreamweaver',
+    hash: '',
   }),
 });
 

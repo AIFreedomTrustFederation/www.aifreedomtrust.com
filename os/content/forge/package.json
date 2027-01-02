@@ -7,12 +7,17 @@
   "scripts": {
     "qa:local": "npm run lint && npm run typecheck && npm run test && npm run build",
     "lint": "eslint .",
-    "test": "vitest run --passWithNoTests && node --test tests/provider-registry.check.mjs && node --test tests/ci-commit-binding.check.mjs",
+    "test": "vitest run --passWithNoTests && node --test tests/provider-registry.check.mjs && node --test tests/ci-commit-binding.check.mjs && node --test tests/public-artifact-preflight.check.mjs && node --test packages/living-genome/test/*.test.mjs",
     "typecheck": "tsc --noEmit -p apps/product-web/tsconfig.package-store.json",
     "build": "node scripts/aift-build-check.mjs",
     "deps:doctor": "node scripts/aift-termux-doctor.mjs",
     "provider:smoke": "node scripts/aift-provider-registry-smoke.mjs",
-    "pipeline": "./scripts/aift-platform-pipeline.sh"
+    "pipeline": "./scripts/aift-platform-pipeline.sh",
+    "verify:public-artifact": "node scripts/public-artifact-preflight.mjs",
+    "living-genome:build": "node packages/living-genome/src/cli.mjs build",
+    "living-genome:verify": "node packages/living-genome/src/cli.mjs verify",
+    "living-genome:check": "node packages/living-genome/src/cli.mjs check",
+    "living-genome:test": "node --test packages/living-genome/test/*.test.mjs"
   },
   "devDependencies": {
     "eslint": "^9.0.0",

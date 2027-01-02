@@ -8,6 +8,20 @@ on:
       - 'tests/public-route-browser.mjs'
       - 'cinematic-seven-movements.*'
       - 'tests/living-universe-browser.mjs'
+      - 'tests/living-home-hud.test.mjs'
+      - 'assets/world/**'
+      - 'assets/living-spectrum/universal-uxi.mjs'
+      - 'home-tree.mjs'
+      - '.github/workflows/living-universe-browser.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'home.css'
+      - 'home-tree.mjs'
+      - 'assets/world/**'
+      - 'assets/living-spectrum/universal-uxi.mjs'
+      - 'tests/living-home-hud.test.mjs'
       - '.github/workflows/living-universe-browser.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +45,8 @@ jobs:
           # Hosted Ubuntu provides core Chromium libraries; avoid intermittent apt mirror 503s.
           # Install the Playwright-pinned browser executable before launching acceptance.
           npx playwright install chromium
+      - name: Living Home HUD never intercepts the homepage's controls
+        run: node --test tests/living-home-hud.test.mjs
       - name: Serve canonical HTML locally
         run: |
           python3 -m http.server 4178 --bind 127.0.0.1 >/tmp/aift-browser-server.log 2>&1 &

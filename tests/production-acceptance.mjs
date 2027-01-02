@@ -67,7 +67,26 @@ for(const path of ['index.html','vision/index.html']){
       const lcp=lhr.audits['largest-contentful-paint']?.numericValue??null;
       const cls=lhr.audits['cumulative-layout-shift']?.numericValue??null;
       const tbt=lhr.audits['total-blocking-time']?.numericValue??null;
-      result.lighthouse.push({path,mode,scores,lcpMs:lcp,cls,tbtMs:tbt});
+      // Read-only diagnostics: which element is the LCP, its phase timings and the
+      // longest critical request chain, so a moved LCP can be explained from the log.
+      const lcpDiagnostics=(()=>{try{
+        const tables=[].concat(lhr.audits['largest-contentful-paint-element']?.details?.items??[]);
+        const rows=tables.flatMap(t=>t?.items??[]);
+        const node=rows.find(r=>r?.node)?.node;
+        const phases=rows.filter(r=>r?.phase).map(r=>({phase:r.phase,ms:Math.round(r.timing)}));
+        const chain=lhr.audits['critical-request-chains']?.details?.longestChain??null;
+        // Lantern's simulated LCP depends on which requests the unthrottled trace saw
+        // before the observed LCP, so log those requests (path, start, end, priority).
+        const observed=lhr.audits.metrics?.details?.items?.[0]??{};
+        const observedLcpMs=Number.isFinite(observed.observedLargestContentfulPaint)?Math.round(observed.observedLargestContentfulPaint):null;
+        const requests=(lhr.audits['network-requests']?.details?.items??[])
+          .filter(r=>observedLcpMs===null||r.networkRequestTime<=observedLcpMs)
+          .sort((a,b)=>(a.networkEndTime??0)-(b.networkEndTime??0)).slice(0,40)
+          .map(r=>{let u=String(r.url??'');try{const x=new URL(u);u=x.origin===new URL(base).origin?x.pathname:u;}catch{}
+            return {url:u.slice(0,100),startMs:Math.round(r.networkRequestTime??-1),endMs:Math.round(r.networkEndTime??-1),priority:r.priority??null,type:r.resourceType??null,bytes:r.transferSize??null};});
+        return {element:node?{selector:node.selector??null,snippet:(node.snippet??'').slice(0,160)}:null,phases,longestChain:chain,observedLcpMs,observedFcpMs:Number.isFinite(observed.observedFirstContentfulPaint)?Math.round(observed.observedFirstContentfulPaint):null,requestsStartedBeforeObservedLcp:requests};
+      }catch(e){return {error:String(e)};}})();
+      result.lighthouse.push({path,mode,scores,lcpMs:lcp,cls,tbtMs:tbt,lcpDiagnostics});
       for(const [k,min] of Object.entries({performance:90,accessibility:95,'best-practices':95,seo:95}))if(!Number.isFinite(scores[k])||scores[k]<min)fail(path+' '+mode,k+' '+scores[k]+' < '+min);
       if(lcp===null||lcp>2500)fail(path+' '+mode,'LCP '+lcp);
       if(cls===null||cls>0.1)fail(path+' '+mode,'CLS '+cls);

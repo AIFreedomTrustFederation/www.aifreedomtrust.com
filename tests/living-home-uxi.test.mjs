@@ -219,3 +219,17 @@ test('Visual Observatory uses a persistent Ed25519 signer, binds exact revisions
     if (savedKey !== undefined) process.env.AIFT_OBSERVATORY_ED25519_PRIVATE_KEY_PEM = savedKey;
   }
 });
+
+test('DreamWeaver entrances use the working /dreamweaver route, not the untargeted /#dreamweaver fragment', () => {
+  const entrances = html.match(/<a\b[^>]*data-uxi-portal="dreamweaver"[^>]*>/g) || [];
+  assert.equal(entrances.length, 2);
+  for (const a of entrances) {
+    assert.ok(a.includes('href="https://mysterion.aifreedomtrust.com/dreamweaver"'), a);
+    assert.ok(a.includes('data-uxi-carry-shift'), a);
+  }
+  assert.ok(!/#dreamweaver/.test(html));
+  assert.match(uxiJs, /dreamweaver: Object\.freeze\(\{\s*origin: 'https:\/\/mysterion\.aifreedomtrust\.com',\s*pathname: '\/dreamweaver',\s*intent: null,\s*hash: '',/);
+  const cortex = spec.federationSurfaces?.find?.(s => s.id === 'mysterion-cortex') || JSON.stringify(spec);
+  assert.ok(!JSON.stringify(cortex).includes('#dreamweaver'));
+  assert.ok(!JSON.stringify(sceneGraph).includes('#dreamweaver'));
+});

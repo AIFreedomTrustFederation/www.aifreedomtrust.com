@@ -1,6 +1,7 @@
 // The Living Universe world layer: one persistent navigation environment on every page.
 //
-// A small compass (bottom right) opens a world panel with:
+// A small compass (bottom right; on the homepage below 1024px it rests in a row above the
+// hero until the Tree is scrolled past) opens a world panel with:
 //   - a miniature world map of the Federation, drawn as the Tree, with "you are here";
 //   - return to the Tree from anywhere;
 //   - universal search over data/search-index.json (loaded only when searching);
@@ -213,7 +214,7 @@ function build(here) {
       el('p', { class: 'world-links' }, el('a', { href: url('tree/index.html'), text: 'Return to the Tree' }), ' · ', el('a', { href: url('works/aift-os.html'), text: 'AIFT-OS (in development)' }), ' · ', el('a', { href: url('pages.html'), text: 'Every page' }), ' · ', el('a', { href: url('vision/index.html'), text: 'Our vision' }), ' · ', el('a', { href: url('library/founders-covenant.html'), text: 'Founder’s Covenant' }))));
   panel.append(headerRow, tabs);
 
-  const open = () => { panel.hidden = false; compass.setAttribute('aria-expanded', 'true'); renderJourney(); q.focus({ preventScroll: true }); };
+  const open = () => { placePanel(); panel.hidden = false; compass.setAttribute('aria-expanded', 'true'); renderJourney(); q.focus({ preventScroll: true }); };
   const shut = (focus = true) => { panel.hidden = true; compass.setAttribute('aria-expanded', 'false'); if (focus) compass.focus({ preventScroll: true }); };
   compass.addEventListener('click', () => (panel.hidden ? open() : shut()));
   close.addEventListener('click', () => shut());
@@ -225,21 +226,45 @@ function build(here) {
   document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !compass.contains(e.target)) shut(false); });
 
   const hud = el('nav', { class: 'world-hud', 'aria-label': 'Living Universe navigation' }, tree, compass);
-  document.body.append(hud, panel);
+  const homepage = location.pathname === '/' || location.pathname === '/index.html';
+  const wide = window.matchMedia('(min-width: 1024px)');
+  // Homepage below 1024px: the hero's Tree, "Mathematical foundations", Play and first
+  // actions sit where a floating HUD would be, so the HUD rests in a reserved row at the
+  // top of the page and floats only once the Tree figure has been scrolled past.
+  const main = homepage ? document.querySelector('main') : null;
+  const figure = homepage ? document.querySelector('[data-live-tree]') : null;
+  // index.html ships the row, so world.css reserves its height at first paint (no layout shift).
+  const slot = main && figure ? (main.querySelector(':scope > .world-hud-slot') || el('div', { class: 'world-hud-slot' })) : null;
+  if (slot) { slot.append(hud); if (!slot.isConnected) main.prepend(slot); document.body.append(panel); } else document.body.append(hud, panel);
+  let docked = false;
+  const placePanel = () => {
+    if (!hud.classList.contains('is-top') && !docked) { panel.classList.remove('is-top'); panel.style.top = ''; panel.style.maxHeight = ''; return; }
+    const r = hud.getBoundingClientRect();
+    const onScreen = r.bottom > 0 && r.top < innerHeight;
+    const topPx = Math.max(8, Math.round(r.bottom + 10));
+    panel.classList.toggle('is-top', onScreen);
+    panel.style.top = onScreen ? topPx + 'px' : '';
+    panel.style.maxHeight = onScreen ? `calc(100vh - ${topPx + 12}px)` : '';
+  };
   const layoutHud = () => {
-    const homepage = location.pathname === '/' || location.pathname === '/index.html';
-    const top = TOP_HUD.test(location.pathname) || (homepage && window.matchMedia('(min-width: 1024px)').matches);
+    const top = TOP_HUD.test(location.pathname) || (homepage && wide.matches);
+    docked = Boolean(slot) && !wide.matches && figure.getBoundingClientRect().bottom > 0;
+    hud.classList.toggle('is-docked', docked);
     hud.classList.toggle('is-top', top);
-    panel.classList.toggle('is-top', top);
     if (top) {
       const bar = document.querySelector('.aift-bar, header.site');
       const topPx = Math.max(8, Math.round((bar?.getBoundingClientRect().bottom ?? 0) + 10));
-      hud.style.top = topPx + 'px'; panel.style.top = (topPx + 56) + 'px';
+      hud.style.top = topPx + 'px';
     } else {
-      hud.style.top = ''; panel.style.top = '';
+      hud.style.top = '';
     }
+    if (!panel.hidden) placePanel();
   };
   layoutHud(); addEventListener('resize', layoutHud, { passive: true });
+  if (slot) {
+    let queued = false;
+    addEventListener('scroll', () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; layoutHud(); }); }, { passive: true });
+  }
 }
 
 function resumeChip(here) {
