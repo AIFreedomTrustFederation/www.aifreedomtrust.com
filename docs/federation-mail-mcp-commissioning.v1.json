@@ -1,0 +1,40 @@
+{
+  "schema": "aift.federation.mail-mcp-commissioning.v2",
+  "directiveRef": "https://github.com/AIFreedomTrustFederation/www.aifreedomtrust.com/issues/82#issuecomment-7855360037",
+  "gmailResolutionPolicy": "explicitly_prohibited_native_federation_mail_required",
+  "candidates": {
+    "wwwPr129": {
+      "repo": "AIFreedomTrustFederation/www.aifreedomtrust.com",
+      "pr": 129,
+      "baseCommit": "1d43a2ae9e981e39ed015b53fb1a88ed46bc3600",
+      "status": "candidate_under_review_not_merged"
+    },
+    "vpsPr81": {
+      "repo": "AIFreedomTrustFederation/VPS",
+      "pr": 81,
+      "stackedOnPr": 78,
+      "baseCommit": "343c1935e361d7520c89bb354603b9f73f36c2bf",
+      "status": "candidate_under_review_not_merged"
+    },
+    "aiftOsPr252": {
+      "repo": "AIFreedomTrustFederation/AIFT-OS",
+      "pr": 252,
+      "headCommit": "e748ad1c5e0db94040f5d0e597c48e582208a1be",
+      "status": "draft_candidate_not_yet_commissioned_authority"
+    }
+  },
+  "maturityState": {
+    "localAdversarialTestsPassed": true,
+    "publicMailHostProvisioned": false,
+    "publicDnsApplied": false,
+    "mtaStsHttpsPolicyLive": false,
+    "fiamServiceInboxCommissioned": false,
+    "independentPublicReadbackVerified": false
+  },
+  "founderInterventionRequired": [
+    "authorize_eligible_public_mail_host_tcp_25_465_587_993_static_ip_ptr",
+    "apply_paginated_rollback_safe_cloudflare_dns_and_mta_sts_https_policy",
+    "provision_dedicated_fiam_service_inbox_and_protected_github_cloudflare_secrets",
+    "record_steward_policy_approval_and_independent_non_author_public_acceptance_on_issue_82"
+  ]
+}

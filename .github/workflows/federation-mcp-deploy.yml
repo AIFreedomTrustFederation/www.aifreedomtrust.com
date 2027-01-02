@@ -32,6 +32,14 @@ on:
         description: "Type DEPLOY after reviewing the production commissioning document"
         required: true
         type: string
+      deploy_profile:
+        description: "full_with_verified_email (default) or core_mcp_only (requires MCP_CORE_ONLY_DEPLOY_ALLOWED=enabled)"
+        required: false
+        default: "full_with_verified_email"
+        type: choice
+        options:
+          - full_with_verified_email
+          - core_mcp_only
 permissions:
   contents: read
 concurrency:
@@ -222,8 +230,20 @@ jobs:
           npm init -y > /dev/null
           npm install --no-audit --no-fund playwright@1.56.1 > /dev/null
           npx playwright install --with-deps chromium-headless-shell > /dev/null
+      - name: Enforce canonical Monolithic0de authorization for core_mcp_only promotion
+        if: steps.freshness.outputs.current == 'true' && github.event_name == 'workflow_dispatch' && inputs.deploy_profile == 'core_mcp_only'
+        working-directory: .github/federation-mcp-candidate
+        env:
+          CORE_ONLY_ALLOWED: ${{ vars.MCP_CORE_ONLY_DEPLOY_ALLOWED }}
+          MCP_CORE_PROMOTION_AUTHORIZATION_JSON: ${{ secrets.MCP_CORE_PROMOTION_AUTHORIZATION_JSON }}
+          MCP_STEWARD_TRUST_ROOT_PEM: ${{ vars.MCP_STEWARD_TRUST_ROOT_PEM }}
+          MCP_REVOKED_LEASE_IDS: ${{ vars.MCP_REVOKED_LEASE_IDS }}
+        run: |
+          set -euo pipefail
+          test "$CORE_ONLY_ALLOWED" = "enabled"
+          node scripts/verify-core-promotion.mjs >> "$GITHUB_STEP_SUMMARY"
       - name: Require commissioned dedicated IMAP inbox before any deployment
-        if: steps.freshness.outputs.current == 'true'
+        if: steps.freshness.outputs.current == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.deploy_profile == 'core_mcp_only')
         env:
           FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}
           FIAM_INBOX_IMAP_HOST: ${{ secrets.FIAM_INBOX_IMAP_HOST }}
@@ -291,8 +311,14 @@ jobs:
           done
           echo "::error::Deployment health/provenance unconfirmed."
           exit 1
+      - name: Behavioral live verification of core MCP and fail-closed email posture
+        if: steps.publish_freshness.outputs.current == 'true' && github.event_name == 'workflow_dispatch' && inputs.deploy_profile == 'core_mcp_only'
+        working-directory: .github/federation-mcp-candidate
+        run: |
+          set -euo pipefail
+          node scripts/verify-core-mcp-live.mjs "$GATEWAY_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Live real-inbox API and browser acceptance
-        if: steps.publish_freshness.outputs.current == 'true'
+        if: steps.publish_freshness.outputs.current == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.deploy_profile == 'core_mcp_only')
         id: acceptance
         env:
           FIAM_INBOX_COMMISSIONED: ${{ vars.FIAM_INBOX_COMMISSIONED }}

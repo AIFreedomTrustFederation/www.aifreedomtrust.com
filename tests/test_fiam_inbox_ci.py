@@ -105,5 +105,31 @@ class InboxCIBridgeTests(unittest.TestCase):
                 self.assertIsNone(bridge.verified_receipt(raw, self.sha))
 
 
+    def test_precommissioning_probe_keeps_production_preflight_fail_closed(self):
+        env = {
+            "FIAM_INBOX_IMAP_HOST": "mail.aifreedomtrust.com",
+            "FIAM_INBOX_IMAP_USER": "fiam-service@mail.aifreedomtrust.com",
+            "FIAM_INBOX_IMAP_PASSWORD": "fixture-password",
+            "FIAM_INBOX_IMAP_PORT": "993",
+        }
+        with patch.dict(bridge.os.environ, env, clear=True):
+            self.assertEqual(
+                bridge.probe_config(),
+                ("mail.aifreedomtrust.com", "fiam-service@mail.aifreedomtrust.com", "fixture-password", 993),
+            )
+            # Production preflight MUST still fail closed without FIAM_INBOX_COMMISSIONED=verified
+            with self.assertRaises(ValueError):
+                bridge.config()
+
+    def test_build_ssl_context_rejects_missing_ca_file_and_enforces_cert_required(self):
+        with patch.dict(bridge.os.environ, {"FIAM_INBOX_CA_FILE": "/nonexistent/ca.pem"}, clear=True):
+            with self.assertRaises(ValueError):
+                bridge.build_ssl_context()
+        with patch.dict(bridge.os.environ, {}, clear=True):
+            ctx = bridge.build_ssl_context()
+            self.assertTrue(ctx.check_hostname)
+            self.assertEqual(ctx.verify_mode, bridge.ssl.CERT_REQUIRED)
+
+
 if __name__ == "__main__":
     unittest.main()
