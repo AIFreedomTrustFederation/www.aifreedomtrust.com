@@ -652,6 +652,17 @@
         throw lastError || new Error("No Explorer module URL was available.");
       }
 
+      function loadExplorerStyles() {
+        return new Promise((resolve, reject) => {
+          const stylesheet = document.createElement("link");
+          stylesheet.rel = "stylesheet";
+          stylesheet.href = "home-tree-explorer.css";
+          stylesheet.addEventListener("load", resolve, { once: true });
+          stylesheet.addEventListener("error", () => reject(new Error("Explorer stylesheet could not be loaded.")), { once: true });
+          document.head.append(stylesheet);
+        });
+      }
+
       function showExplorerError(error) {
         if (!explorerRoot) return;
         explorerRoot.replaceChildren();
@@ -667,7 +678,7 @@
         if (trigger) trigger.disabled = true;
         explorerRoot.replaceChildren(Object.assign(document.createElement("div"), { className: "aift-tree-explorer__loading", textContent: "Opening the living Tree..." }));
         try {
-          const { mountTreeExplorer } = await importExplorerModule();
+          const [{ mountTreeExplorer }] = await Promise.all([importExplorerModule(), loadExplorerStyles()]);
           await mountTreeExplorer({
             root: explorerRoot,
             manifestUrl:
